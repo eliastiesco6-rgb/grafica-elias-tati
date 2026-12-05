@@ -336,6 +336,10 @@
                                     <input type="text" id="obsInput" placeholder="Ex: 100 cartões de visita, Banner 1x1m" required autocomplete="off"
                                            class="w-full input-bg accent-ring border rounded-xl px-3.5 py-2 text-sm focus:outline-none focus:ring-2">
                                 </div>
+                                <div>
+                                    <label class="block text-xs font-bold text-subtle mb-1">Data</label>
+                                    <input type="date" id="dataInput" class="w-full input-bg accent-ring border rounded-xl px-3.5 py-2 text-sm focus:outline-none focus:ring-2">
+                                </div>
                                 <div class="sm:col-span-3 flex justify-end">
                                     <button type="submit" id="btnSalvar" class="w-full sm:w-auto bg-slate-900 hover:bg-slate-800 text-white text-sm font-bold px-6 py-2.5 rounded-xl transition-all shadow flex items-center justify-center gap-2">
                                         <span>Adicionar Entrada</span>
@@ -376,6 +380,10 @@
                                 <label class="block text-xs font-bold text-subtle mb-1">Descrição</label>
                                 <input type="text" id="saidaObs" placeholder="Ex: Resma de papel A4, conta de luz, tinta..." required autocomplete="off"
                                        class="w-full input-bg accent-ring border rounded-xl px-3.5 py-2 text-sm focus:outline-none focus:ring-2">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-subtle mb-1">Data</label>
+                                <input type="date" id="saidaData" class="w-full input-bg accent-ring border rounded-xl px-3.5 py-2 text-sm focus:outline-none focus:ring-2">
                             </div>
                             <div>
                                 <label class="block text-xs font-bold text-subtle mb-1">Categoria</label>
@@ -958,30 +966,94 @@
         // ---------- VENDAS ----------
         // Com o modo offline ligado, o registo aparece na hora e sobe para a nuvem quando houver internet.
         // Por isso não esperamos a confirmação do servidor (offline ela só chegaria depois).
+        var editandoVendaId = null;
+        var editandoSaidaId = null;
+
+        function hojeInput() {
+            var d = new Date();
+            var m = ('0' + (d.getMonth() + 1)).slice(-2);
+            var dia = ('0' + d.getDate()).slice(-2);
+            return d.getFullYear() + '-' + m + '-' + dia;
+        }
+        function dataParaInput(iso) {
+            var d = new Date(iso);
+            if (isNaN(d)) return hojeInput();
+            var m = ('0' + (d.getMonth() + 1)).slice(-2);
+            var dia = ('0' + d.getDate()).slice(-2);
+            return d.getFullYear() + '-' + m + '-' + dia;
+        }
+        function inputParaData(valorCampo) {
+            if (!valorCampo) return new Date().toISOString();
+            return new Date(valorCampo + 'T12:00:00').toISOString();
+        }
+        window.addEventListener('load', function () {
+            var d = document.getElementById('dataInput');
+            if (d && !d.value) d.value = hojeInput();
+            var s = document.getElementById('saidaData');
+            if (s && !s.value) s.value = hojeInput();
+        });
+
+        function iniciarEdicaoVenda(id) {
+            var v = vendasMes.find(function (x) { return x.id === id; });
+            if (!v) return;
+            editandoVendaId = id;
+            document.getElementById('valorInput').value = Number(v.valor).toFixed(2).replace('.', ',');
+            document.getElementById('obsInput').value = v.obs || '';
+            document.getElementById('dataInput').value = dataParaInput(v.data);
+            pagamentoSelecionado = v.pagamento || 'pix';
+            if (typeof montarBotoesPagamento === 'function') montarBotoesPagamento();
+            document.getElementById('btnSalvar').innerHTML = '<span>Salvar edição</span>';
+            document.getElementById('vendaForm').scrollIntoView({ behavior: 'smooth' });
+            document.getElementById('valorInput').focus();
+        }
+        function iniciarEdicaoSaida(id) {
+            var s = saidasMes.find(function (x) { return x.id === id; });
+            if (!s) return;
+            editandoSaidaId = id;
+            document.getElementById('saidaValor').value = Number(s.valor).toFixed(2).replace('.', ',');
+            document.getElementById('saidaObs').value = s.obs || '';
+            document.getElementById('saidaData').value = dataParaInput(s.data);
+            document.getElementById('saidaCategoria').value = s.categoria || 'outros';
+            document.getElementById('saidaForma').value = s.forma || 'dinheiro';
+            document.getElementById('btnSalvarSaida').innerHTML = '<span>Salvar edição</span>';
+            document.getElementById('saidaForm').scrollIntoView({ behavior: 'smooth' });
+            document.getElementById('saidaValor').focus();
+        }
+
         function registrarVenda(event) {
             event.preventDefault();
             const valor = parseValor(document.getElementById('valorInput').value);
             const obs = document.getElementById('obsInput').value.trim();
-
             if (!isFinite(valor) || valor <= 0 || !obs) {
                 alert('Informe um valor válido (ex: 12,50) e a descrição.');
                 return;
             }
-
-            db.collection('vendas').add({
-                valor: Math.round(valor * 100) / 100,
-                obs: obs,
-                pagamento: pagamentoSelecionado,
-                data: new Date().toISOString(),
-                autor: (auth.currentUser && auth.currentUser.email) || ''
-            }).catch(function (err) {
-                alert('Erro ao guardar na nuvem: ' + err.message);
-            });
-
+            const dataISO = inputParaData(document.getElementById('dataInput').value);
+            if (editandoVendaId) {
+                db.collection('vendas').doc(editandoVendaId).update({
+                    valor: Math.round(valor * 100) / 100,
+                    obs: obs,
+                    pagamento: pagamentoSelecionado,
+                    data: dataISO
+                }).catch(function (err) {
+                    alert('Erro ao editar na nuvem: ' + err.message);
+                });
+                editandoVendaId = null;
+            } else {
+                db.collection('vendas').add({
+                    valor: Math.round(valor * 100) / 100,
+                    obs: obs,
+                    pagamento: pagamentoSelecionado,
+                    data: dataISO,
+                    autor: (auth.currentUser && auth.currentUser.email) || ''
+                }).catch(function (err) {
+                    alert('Erro ao guardar na nuvem: ' + err.message);
+                });
+            }
             document.getElementById('valorInput').value = '';
             document.getElementById('obsInput').value = '';
+            document.getElementById('dataInput').value = hojeInput();
             document.getElementById('valorInput').focus();
-
             const btn = document.getElementById('btnSalvar');
             btn.innerHTML = '<i class="fa-solid fa-check"></i> <span>Salvo!</span>';
             setTimeout(function () { btn.innerHTML = '<span>Adicionar Entrada</span>'; }, 1200);
@@ -1101,27 +1173,38 @@
             event.preventDefault();
             const valor = parseValor(document.getElementById('saidaValor').value);
             const obs = document.getElementById('saidaObs').value.trim();
-
             if (!isFinite(valor) || valor <= 0 || !obs) {
                 alert('Informe um valor válido (ex: 45,90) e a descrição.');
                 return;
             }
-
-            db.collection('saidas').add({
-                valor: Math.round(valor * 100) / 100,
-                obs: obs,
-                categoria: document.getElementById('saidaCategoria').value,
-                forma: document.getElementById('saidaForma').value,
-                data: new Date().toISOString(),
-                autor: (auth.currentUser && auth.currentUser.email) || ''
-            }).catch(function (err) {
-                alert('Erro ao guardar a saída: ' + err.message);
-            });
-
+            const dataISO = inputParaData(document.getElementById('saidaData').value);
+            if (editandoSaidaId) {
+                db.collection('saidas').doc(editandoSaidaId).update({
+                    valor: Math.round(valor * 100) / 100,
+                    obs: obs,
+                    categoria: document.getElementById('saidaCategoria').value,
+                    forma: document.getElementById('saidaForma').value,
+                    data: dataISO
+                }).catch(function (err) {
+                    alert('Erro ao editar a saída: ' + err.message);
+                });
+                editandoSaidaId = null;
+            } else {
+                db.collection('saidas').add({
+                    valor: Math.round(valor * 100) / 100,
+                    obs: obs,
+                    categoria: document.getElementById('saidaCategoria').value,
+                    forma: document.getElementById('saidaForma').value,
+                    data: dataISO,
+                    autor: (auth.currentUser && auth.currentUser.email) || ''
+                }).catch(function (err) {
+                    alert('Erro ao guardar a saída: ' + err.message);
+                });
+            }
             document.getElementById('saidaValor').value = '';
             document.getElementById('saidaObs').value = '';
+            document.getElementById('saidaData').value = hojeInput();
             document.getElementById('saidaValor').focus();
-
             const btn = document.getElementById('btnSalvarSaida');
             btn.innerHTML = '<i class="fa-solid fa-check"></i> <span>Salvo!</span>';
             setTimeout(function () { btn.innerHTML = '<span>Adicionar Saída</span>'; }, 1200);
@@ -1171,13 +1254,15 @@
         }
 
         // Histórico em lista (cabe no celular, sem rolagem lateral)
-        function itemLista(cls, titulo, detalhe, valorHtml, id) {
+        function itemLista(cls, titulo, detalhe, valorHtml, id, editCls) {
+            var btnEditar = editCls ? '<button type="button" data-id="' + escapeHtml(id) + '" class="' + editCls + ' no-print text-subtle hover:text-blue-600 p-2" title="Editar" aria-label="Editar"><i class="fa-solid fa-pen"></i></button>' : '';
             return '<div class="flex items-center gap-3 py-3 border-b border-subtle">' +
                 '<div class="min-w-0 flex-1">' +
                     '<div class="font-semibold text-sm break-words">' + titulo + '</div>' +
                     '<div class="text-[11px] text-subtle font-mono mt-0.5">' + detalhe + '</div>' +
                 '</div>' +
                 '<div class="font-mono font-bold text-sm whitespace-nowrap">' + valorHtml + '</div>' +
+                btnEditar +
                 '<button type="button" data-id="' + escapeHtml(id) + '" class="' + cls + ' no-print text-subtle hover:text-red-500 p-2 -mr-2" title="Excluir" aria-label="Excluir"><i class="fa-solid fa-trash-can"></i></button>' +
                 '</div>';
         }
@@ -1197,7 +1282,7 @@
                     escapeHtml(v.obs),
                     formatarDataHora(v.data) + ' · ' + escapeHtml(nomePagamento(v.pagamento)),
                     '<span class="accent-text">' + formatarReais(toCentavos(v.valor)) + '</span>',
-                    v.id);
+                    v.id, 'btn-editar-venda');
             }).join('');
         }
 
@@ -1225,7 +1310,7 @@
                     escapeHtml(s.obs),
                     formatarDataHora(s.data) + ' · ' + escapeHtml(nomeCategoria(s.categoria)) + ' · ' + (s.forma === 'dinheiro' ? 'do caixa' : 'Pix/Cartão/Conta'),
                     '<span style="color:#dc2626">- ' + formatarReais(toCentavos(s.valor)) + '</span>',
-                    s.id);
+                    s.id, 'btn-editar-saida');
             }).join('');
         }
 
@@ -1316,7 +1401,11 @@
 
         // ---------- CLIQUES (botões criados dinamicamente) ----------
         document.addEventListener('click', function (e) {
-            let b = e.target.closest('.btn-excluir');
+            let b = e.target.closest('.btn-editar-venda');
+            if (b) { iniciarEdicaoVenda(b.dataset.id); return; }
+            b = e.target.closest('.btn-editar-saida');
+            if (b) { iniciarEdicaoSaida(b.dataset.id); return; }
+            b = e.target.closest('.btn-excluir');
             if (b) { removerDoc('vendas', b.dataset.id); return; }
             b = e.target.closest('.btn-excluir-saida');
             if (b) { removerDoc('saidas', b.dataset.id); return; }
