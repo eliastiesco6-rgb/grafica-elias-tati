@@ -253,6 +253,11 @@
                             <div class="text-[11px] font-bold uppercase text-subtle mb-1.5">Entradas por forma de pagamento</div>
                             <div class="flex flex-wrap gap-2 text-xs font-bold" id="resumoPagamento"></div>
                         </div>
+                        <div class="no-print">
+                            <button type="button" onclick="baixarRelatorioCSV()" class="accent-bg text-white text-xs font-bold px-3 py-2 rounded-xl flex items-center gap-2">
+                                <i class="fa-solid fa-file-csv"></i> Baixar relatório do mês (CSV)
+                            </button>
+                        </div>
                     </section>
 
                     <section class="no-print grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -1227,6 +1232,53 @@
             document.getElementById('hojeSai').textContent = formatarReais(sai);
             corSaldo('hojeSal', ent - sai);
             document.getElementById('qtdHoje').textContent = vendasHoje.length + ' venda(s) · ' + saidasHoje.length + ' saída(s)';
+        }
+
+        function csvCampo(valor) {
+            var t = String(valor == null ? '' : valor);
+            if (t.indexOf(';') !== -1 || t.indexOf('"') !== -1 || t.indexOf('\n') !== -1) {
+                return '"' + t.replace(/"/g, '""') + '"';
+            }
+            return t;
+        }
+        function valorCSV(valor) {
+            return Number(valor || 0).toFixed(2).replace('.', ',');
+        }
+        function dataCSV(iso) {
+            var d = new Date(iso);
+            if (isNaN(d)) return '';
+            return pad(d.getDate()) + '/' + pad(d.getMonth() + 1) + '/' + d.getFullYear();
+        }
+        function baixarRelatorioCSV() {
+            var mes = mesSelecionado() || (new Date().getFullYear() + '-' + pad(new Date().getMonth() + 1));
+            var linhas = [];
+            linhas.push(['Data', 'Tipo', 'Descrição', 'Pagamento / Categoria', 'Forma', 'Valor (R$)'].join(';'));
+            var todos = [];
+            vendasMes.forEach(function (v) { todos.push({ tipo: 'Venda', data: v.data, obs: v.obs, detalhe: nomePagamento(v.pagamento), forma: '', valor: toCentavos(v.valor) }); });
+            saidasMes.forEach(function (s) { todos.push({ tipo: 'Saída', data: s.data, obs: s.obs, detalhe: nomeCategoria(s.categoria), forma: s.forma === 'dinheiro' ? 'Dinheiro do caixa' : 'Pix / Cartão / Conta', valor: -toCentavos(s.valor) }); });
+            todos.sort(function (a, b) { return new Date(a.data) - new Date(b.data); });
+            if (todos.length === 0) {
+                alert('Nenhum lançamento neste mês para baixar.');
+                return;
+            }
+            todos.forEach(function (r) {
+                linhas.push([dataCSV(r.data), r.tipo, csvCampo(r.obs), csvCampo(r.detalhe), csvCampo(r.forma), valorCSV(r.valor / 100)].join(';'));
+            });
+            var ent = somaCent(vendasMes);
+            var sai = somaCent(saidasMes);
+            linhas.push('');
+            linhas.push(['', 'Total de entradas', '', '', '', valorCSV(ent / 100)].join(';'));
+            linhas.push(['', 'Total de saídas', '', '', '', valorCSV(-sai / 100)].join(';'));
+            linhas.push(['', 'Lucro do mês', '', '', '', valorCSV((ent - sai) / 100)].join(';'));
+            var csv = '\uFEFF' + linhas.join('\r\n');
+            var blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+            var a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = 'relatorio-grafica-' + mes + '.csv';
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
         }
 
         function renderMes() {
