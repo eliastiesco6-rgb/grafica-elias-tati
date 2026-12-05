@@ -599,6 +599,14 @@
                             <i class="fa-solid fa-right-from-bracket"></i> Sair da conta
                         </button>
                     </section>
+
+                    <section class="card-bg p-5 rounded-2xl shadow-sm border space-y-3">
+                        <h3 class="text-sm font-bold">Backup</h3>
+                        <p class="text-xs text-subtle">Baixa tudo de uma vez: vendas, saídas, produtos e pedidos. Guarde o arquivo num lugar seguro (Drive, computador ou pen drive).</p>
+                        <button type="button" onclick="baixarBackupCompleto(this)" class="accent-bg text-white px-4 py-2.5 rounded-xl text-sm font-bold flex items-center gap-2">
+                            <i class="fa-solid fa-cloud-arrow-down"></i> Baixar backup completo (JSON)
+                        </button>
+                    </section>
                 </div>
 
             </div>
@@ -1550,6 +1558,32 @@
             var d = new Date(iso);
             if (isNaN(d)) return '';
             return pad(d.getDate()) + '/' + pad(d.getMonth() + 1) + '/' + d.getFullYear();
+        }
+        function baixarBackupCompleto(btn) {
+            if (btn) { btn.disabled = true; btn.textContent = 'A preparar backup...'; }
+            var colecoes = ['vendas', 'saidas', 'produtos', 'pedidos'];
+            var promessas = colecoes.map(function (c) { return db.collection(c).get(); });
+            Promise.all(promessas).then(function (snaps) {
+                var dados = { app: 'Gráfica e Papelaria Elias & Tati', exportadoEm: new Date().toISOString() };
+                snaps.forEach(function (snap, i) {
+                    dados[colecoes[i]] = [];
+                    snap.forEach(function (doc) { var d = doc.data(); d.id = doc.id; dados[colecoes[i]].push(d); });
+                });
+                var blob = new Blob([JSON.stringify(dados, null, 2)], { type: 'application/json;charset=utf-8' });
+                var a = document.createElement('a');
+                a.href = URL.createObjectURL(blob);
+                var hoje = new Date();
+                a.download = 'backup-grafica-' + hoje.getFullYear() + '-' + pad(hoje.getMonth() + 1) + '-' + pad(hoje.getDate()) + '.json';
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+                alert('Backup completo baixado: ' + dados.vendas.length + ' venda(s), ' + dados.saidas.length + ' saída(s), ' + dados.produtos.length + ' produto(s), ' + dados.pedidos.length + ' pedido(s). Guarde o arquivo num lugar seguro.');
+            }).catch(function (err) {
+                alert('Erro ao baixar o backup: ' + err.message);
+            }).finally(function () {
+                if (btn) { btn.disabled = false; btn.innerHTML = '<i class="fa-solid fa-cloud-arrow-down"></i> Baixar backup completo (JSON)'; }
+            });
         }
         function baixarRelatorioCSV() {
             var mes = mesSelecionado() || (new Date().getFullYear() + '-' + pad(new Date().getMonth() + 1));
