@@ -1,6 +1,10 @@
 // Service worker: deixa o app abrir mesmo sem internet.
 // Os dados das vendas ficam no cache do Firestore (enablePersistence).
-const VERSAO = 'grafica-v3';
+// Arquivos estáticos (app, ícones, Tailwind, Font Awesome e Firebase via CDN)
+// usam cache primeiro: o app abre na hora, mesmo com internet fraca, e a
+// cópia é atualizada em segundo plano. Chamadas ao Firebase nunca passam
+// pelo cache do service worker.
+const VERSAO = 'grafica-v4';
 const ARQUIVOS = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', function (e) {
@@ -17,6 +21,11 @@ self.addEventListener('activate', function (e) {
     self.clients.claim();
 });
 
+function ehEstatico(url) {
+    return url.origin === self.location.origin ||
+        /cdn\.tailwindcss\.com|cdnjs\.cloudflare\.com|gstatic\.com/.test(url.hostname);
+}
+
 self.addEventListener('fetch', function (e) {
     const req = e.request;
     if (req.method !== 'GET') return;
@@ -25,7 +34,26 @@ self.addEventListener('fetch', function (e) {
     // Chamadas ao Firebase (dados e login) nunca passam pelo cache do service worker
     if (/firestore\.googleapis\.com|identitytoolkit|securetoken|firebaseinstallations/.test(url.hostname)) return;
 
-    // Estratégia: tenta a rede e guarda cópia; se falhar (offline), usa o cache
+    if (ehEstatico(url)) {
+        // Cache primeiro, atualiza em segundo plano
+        e.respondWith(
+            caches.match(req).then(function (hit) {
+                const busca = fetch(req).then(function (resp) {
+                    if (resp && (resp.status === 200 || resp.type === 'opaque')) {
+                        const copia = resp.clone();
+                        caches.open(VERSAO).then(function (c) { c.put(req, copia); });
+                    }
+                    return resp;
+                }).catch(function () { return undefined; });
+                return hit || busca.then(function (resp) {
+                    return resp || (req.mode === 'navigate' ? caches.match('./index.html') : undefined);
+                });
+            })
+        );
+        return;
+    }
+
+    // Demais arquivos: tenta a rede e guarda cópia; se falhar (offline), usa o cache
     e.respondWith(
         fetch(req).then(function (resp) {
             if (resp && (resp.status === 200 || resp.type === 'opaque')) {

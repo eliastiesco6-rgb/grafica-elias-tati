@@ -1086,10 +1086,12 @@
 
         function escutarFiados() {
             cancelar('fiados');
-            unsubs.fiados = escutar('vendas', '2000-01-01T00:00:00.000Z', null, function (l) {
-                fiados = l.filter(function (v) { return v.pagamento === 'fiado' && !v.quitado; });
+            unsubs.fiados = db.collection('vendas').where('pagamento', '==', 'fiado').onSnapshot(function (snap) {
+                errosMostrados.delete('vendas');
+                fiados = snap.docs.map(function (d) { return Object.assign({ id: d.id }, d.data()); })
+                    .filter(function (v) { return !v.quitado; });
                 renderFiados();
-            });
+            }, tratarErro('vendas'));
         }
         function renderFiados() {
             var alvo = document.getElementById('listaFiados');
