@@ -24,21 +24,21 @@
 
     <style>
         /* TEMAS DE FUNDO */
-        body.theme-bg-branco { background-color: #f8fafc; color: #1e293b; }
-        body.theme-bg-branco .card-bg { background-color: #ffffff; border-color: #e2e8f0; color: #1e293b; }
-        body.theme-bg-branco .input-bg { background-color: #f8fafc; border-color: #cbd5e1; color: #0f172a; }
+        body.theme-bg-branco { background: linear-gradient(160deg, #eef2ff 0%, #f8fafc 45%, #fdf2f8 100%); background-color: #f8fafc; color: #1e293b; }
+        body.theme-bg-branco .card-bg { background: rgba(255, 255, 255, 0.62); -webkit-backdrop-filter: blur(18px) saturate(160%); backdrop-filter: blur(18px) saturate(160%); border-color: rgba(255, 255, 255, 0.85); box-shadow: 0 8px 30px rgba(15, 23, 42, 0.06); color: #1e293b; }
+        body.theme-bg-branco .input-bg { background: rgba(255, 255, 255, 0.72); border-color: #cbd5e1; color: #0f172a; }
         body.theme-bg-branco .text-subtle { color: #64748b; }
         body.theme-bg-branco .border-subtle { border-color: #f1f5f9; }
 
-        body.theme-bg-preto { background-color: #090d16; color: #f1f5f9; }
-        body.theme-bg-preto .card-bg { background-color: #111827; border-color: #1f2937; color: #f1f5f9; }
-        body.theme-bg-preto .input-bg { background-color: #1f2937; border-color: #374151; color: #ffffff; }
+        body.theme-bg-preto { background: radial-gradient(1200px 600px at 85% -10%, rgba(37, 99, 235, 0.22), transparent 60%), linear-gradient(160deg, #0b1120 0%, #090d16 100%); background-color: #090d16; color: #f1f5f9; }
+        body.theme-bg-preto .card-bg { background: rgba(17, 24, 39, 0.55); -webkit-backdrop-filter: blur(18px) saturate(160%); backdrop-filter: blur(18px) saturate(160%); border-color: rgba(255, 255, 255, 0.09); box-shadow: 0 8px 30px rgba(0, 0, 0, 0.35); color: #f1f5f9; }
+        body.theme-bg-preto .input-bg { background: rgba(31, 41, 55, 0.6); border-color: #374151; color: #ffffff; }
         body.theme-bg-preto .text-subtle { color: #9ca3af; }
         body.theme-bg-preto .border-subtle { border-color: #1f2937; }
 
-        body.theme-bg-marinho { background-color: #0b1329; color: #f1f5f9; }
-        body.theme-bg-marinho .card-bg { background-color: #172554; border-color: #1e3a8a; color: #f1f5f9; }
-        body.theme-bg-marinho .input-bg { background-color: #1e3a8a; border-color: #3b82f6; color: #ffffff; }
+        body.theme-bg-marinho { background: radial-gradient(1200px 600px at 85% -10%, rgba(59, 130, 246, 0.28), transparent 60%), linear-gradient(160deg, #0b1329 0%, #12224d 100%); background-color: #0b1329; color: #f1f5f9; }
+        body.theme-bg-marinho .card-bg { background: rgba(23, 37, 84, 0.5); -webkit-backdrop-filter: blur(18px) saturate(160%); backdrop-filter: blur(18px) saturate(160%); border-color: rgba(147, 197, 253, 0.2); box-shadow: 0 8px 30px rgba(2, 6, 23, 0.4); color: #f1f5f9; }
+        body.theme-bg-marinho .input-bg { background: rgba(30, 58, 138, 0.55); border-color: #3b82f6; color: #ffffff; }
         body.theme-bg-marinho .text-subtle { color: #93c5fd; }
         body.theme-bg-marinho .border-subtle { border-color: #1e3a8a; }
 
@@ -67,6 +67,28 @@
         .theme-accent-branco .accent-bg { background-color: #ffffff !important; color: #0f172a !important; }
         .theme-accent-branco .accent-bg:hover { background-color: #e2e8f0 !important; }
         .theme-accent-branco .accent-ring:focus { --tw-ring-color: #ffffff !important; }
+
+        /* ===== VISUAL MINIMALISTA COM VIDRO + ANIMAÇÕES ===== */
+        body { -webkit-font-smoothing: antialiased; letter-spacing: -0.01em; }
+        .card-bg { border-radius: 1.25rem; transition: transform .25s ease, box-shadow .25s ease, border-color .25s ease, background-color .25s ease; }
+        #sidebar, #topbar { -webkit-backdrop-filter: blur(20px) saturate(160%); backdrop-filter: blur(20px) saturate(160%); }
+        @keyframes abaEntrar { from { opacity: 0; transform: translateY(12px) scale(0.995); } to { opacity: 1; transform: translateY(0) scale(1); } }
+        #conteudo [id^="aba-"]:not(.hidden-app) { animation: abaEntrar .38s cubic-bezier(.22, .8, .32, 1) both; }
+        @media (hover: hover) {
+            section.card-bg:hover { transform: translateY(-2px); }
+        }
+        .nav-item { transition: background-color .2s ease, color .2s ease, transform .15s ease, box-shadow .2s ease; }
+        .nav-item:hover { transform: translateX(3px); }
+        .nav-item.accent-bg { box-shadow: 0 6px 18px rgba(37, 99, 235, 0.35); }
+        button, .btn-pag { transition: transform .15s ease, box-shadow .2s ease, background-color .2s ease, color .2s ease; }
+        button:active { transform: scale(0.97); }
+        .accent-bg { box-shadow: 0 6px 16px rgba(37, 99, 235, 0.28); }
+        input, select { transition: box-shadow .2s ease, border-color .2s ease, background-color .2s ease; }
+        input:focus, select:focus { box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15); }
+        @media (prefers-reduced-motion: reduce) {
+            #conteudo [id^="aba-"]:not(.hidden-app) { animation: none; }
+            .card-bg, .nav-item, button, input, select { transition: none; }
+        }
 
         .hidden-app { display: none !important; }
 
@@ -106,6 +128,8 @@
         }
 
         @media print {
+            [id^="aba-"] { animation: none !important; }
+            .card-bg { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
             .no-print, #sidebar, #topbar, #overlayMenu { display: none !important; }
             body { background: white !important; color: black !important; }
             #conteudo { margin-left: 0 !important; padding: 0 !important; }
