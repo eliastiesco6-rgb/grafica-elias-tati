@@ -370,6 +370,7 @@
                             </div>
                         </div>
                         <div class="text-xs font-mono font-semibold text-subtle mb-1" id="qtdVendas">A carregar...</div>
+                        <input type="search" id="buscaVendas" class="no-print input-bg border rounded-xl px-3 py-2 text-sm w-full mb-2" placeholder="Buscar venda por descrição ou cliente..." oninput="buscaVendasTxt = this.value; renderEntradas();">
                         <div id="listaVendas"></div>
                     </section>
                 </div>
@@ -426,6 +427,7 @@
                         </div>
                         <div class="text-xs font-mono font-semibold text-subtle mb-2" id="qtdSaidas">A carregar...</div>
                         <div class="flex flex-wrap gap-2 text-xs font-bold mb-1" id="resumoCategorias"></div>
+                        <input type="search" id="buscaSaidas" class="no-print input-bg border rounded-xl px-3 py-2 text-sm w-full mb-2" placeholder="Buscar saída por descrição..." oninput="buscaSaidasTxt = this.value; renderSaidas();">
                         <div id="listaSaidas"></div>
                     </section>
                 </div>
@@ -491,6 +493,7 @@
 
                     <section class="card-bg p-5 rounded-2xl shadow-sm border">
                         <h3 class="text-sm font-bold mb-1">Fiados a receber</h3>
+                        <input type="search" id="buscaFiados" class="no-print input-bg border rounded-xl px-3 py-2 text-sm w-full mb-2" placeholder="Buscar fiado por cliente..." oninput="buscaFiadosTxt = this.value; renderFiados();">
                         <div id="listaFiados"></div>
                     </section>
                 </div>
@@ -545,6 +548,7 @@
                             <h3 class="text-sm font-bold">Pedidos</h3>
                             <span class="text-xs font-mono font-semibold text-subtle" id="resumoPedidos"></span>
                         </div>
+                        <input type="search" id="buscaPedidos" class="no-print input-bg border rounded-xl px-3 py-2 text-sm w-full mb-2" placeholder="Buscar pedido por cliente ou descrição..." oninput="buscaPedidosTxt = this.value; renderPedidos();">
                         <div id="listaPedidos"></div>
                     </section>
                 </div>
@@ -984,10 +988,12 @@
                 if (ea !== eb) return ea < eb ? -1 : 1;
                 return new Date(b.data) - new Date(a.data);
             });
+            var termoBuscaP = buscaPedidosTxt.trim().toLowerCase();
+            if (termoBuscaP) { lista = lista.filter(function (p) { return contemBusca((p.cliente || '') + ' ' + (p.obs || ''), termoBuscaP); }); }
             var abertos = pedidos.filter(function (p) { return p.status === 'pendente' || p.status === 'pronto'; });
             document.getElementById('resumoPedidos').textContent = abertos.length + ' aberto(s) · ' + formatarReais(somaCent(abertos));
             if (lista.length === 0) {
-                alvo.innerHTML = '<div class="py-8 text-center text-subtle text-xs italic">Nenhum pedido registado.</div>';
+                alvo.innerHTML = '<div class="py-8 text-center text-subtle text-xs italic">' + (termoBuscaP ? 'Nenhum pedido encontrado para essa busca.' : 'Nenhum pedido registado.') + '</div>';
                 return;
             }
             alvo.innerHTML = lista.map(function (p) {
@@ -1111,6 +1117,9 @@
             var nomes = Object.keys(porCliente).sort(function (a, b) {
                 return somaCent(porCliente[b]) - somaCent(porCliente[a]);
             });
+            var termoBuscaF = buscaFiadosTxt.trim().toLowerCase();
+            if (termoBuscaF) { nomes = nomes.filter(function (n) { return n.toLowerCase().indexOf(termoBuscaF) !== -1; }); }
+            if (nomes.length === 0) { alvo.innerHTML = '<div class="py-8 text-center text-subtle text-xs italic">Nenhum fiado encontrado para essa busca.</div>'; return; }
             alvo.innerHTML = nomes.map(function (nome) {
                 var lista = porCliente[nome].slice().sort(function (a, b) { return new Date(b.data) - new Date(a.data); });
                 var itens = lista.map(function (v) {
@@ -1612,13 +1621,17 @@
                 '</div>';
         }
 
+        var buscaVendasTxt = '', buscaSaidasTxt = '', buscaFiadosTxt = '', buscaPedidosTxt = '';
+        function contemBusca(texto, termo) { return !termo || String(texto || '').toLowerCase().indexOf(String(termo).toLowerCase()) !== -1; }
         function renderEntradas() {
             const alvo = document.getElementById('listaVendas');
-            const lista = vendasMes.slice().sort(function (a, b) { return new Date(b.data) - new Date(a.data); });
+            let lista = vendasMes.slice().sort(function (a, b) { return new Date(b.data) - new Date(a.data); });
+            var termoBusca = buscaVendasTxt.trim().toLowerCase();
+            if (termoBusca) { lista = lista.filter(function (v) { return contemBusca((v.obs || '') + ' ' + (v.cliente || ''), termoBusca); }); }
             document.getElementById('qtdVendas').textContent = lista.length + ' registo(s)';
 
             if (lista.length === 0) {
-                alvo.innerHTML = '<div class="py-8 text-center text-subtle text-xs italic">Nenhuma entrada registada neste mês.</div>';
+                alvo.innerHTML = '<div class="py-8 text-center text-subtle text-xs italic">' + (termoBusca ? 'Nenhuma venda encontrada para essa busca.' : 'Nenhuma entrada registada neste mês.') + '</div>';
                 return;
             }
 
@@ -1633,7 +1646,9 @@
 
         function renderSaidas() {
             const alvo = document.getElementById('listaSaidas');
-            const lista = saidasMes.slice().sort(function (a, b) { return new Date(b.data) - new Date(a.data); });
+            let lista = saidasMes.slice().sort(function (a, b) { return new Date(b.data) - new Date(a.data); });
+            var termoBuscaS = buscaSaidasTxt.trim().toLowerCase();
+            if (termoBuscaS) { lista = lista.filter(function (s) { return contemBusca((s.obs || '') + ' ' + nomeCategoria(s.categoria), termoBuscaS); }); }
             document.getElementById('qtdSaidas').textContent = lista.length + ' registo(s)';
 
             const porCat = {};
@@ -1646,7 +1661,7 @@
             }).join('');
 
             if (lista.length === 0) {
-                alvo.innerHTML = '<div class="py-8 text-center text-subtle text-xs italic">Nenhuma saída registada neste mês.</div>';
+                alvo.innerHTML = '<div class="py-8 text-center text-subtle text-xs italic">' + (termoBuscaS ? 'Nenhuma saída encontrada para essa busca.' : 'Nenhuma saída registada neste mês.') + '</div>';
                 return;
             }
 
