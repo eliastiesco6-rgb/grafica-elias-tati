@@ -166,6 +166,7 @@
                 <button type="button" data-aba="inicio"  onclick="trocarAba('inicio')"  class="nav-item"><i class="fa-solid fa-house"></i> Início</button>
                 <button type="button" data-aba="vendas"  onclick="trocarAba('vendas')"  class="nav-item"><i class="fa-solid fa-cash-register"></i> Vendas</button>
                 <button type="button" data-aba="saidas"  onclick="trocarAba('saidas')"  class="nav-item"><i class="fa-solid fa-arrow-trend-down"></i> Saídas</button>
+                <button type="button" data-aba="fiados"  onclick="trocarAba('fiados')"  class="nav-item"><i class="fa-solid fa-handshake"></i> Fiados</button>
                 <button type="button" data-aba="caixa"   onclick="trocarAba('caixa')"   class="nav-item"><i class="fa-solid fa-calculator"></i> Caixa do dia</button>
                 <button type="button" data-aba="ajustes" onclick="trocarAba('ajustes')" class="nav-item"><i class="fa-solid fa-gear"></i> Ajustes</button>
             </nav>
@@ -345,6 +346,11 @@
                                     <label class="block text-xs font-bold text-subtle mb-1">Data</label>
                                     <input type="date" id="dataInput" class="w-full input-bg accent-ring border rounded-xl px-3.5 py-2 text-sm focus:outline-none focus:ring-2">
                                 </div>
+                                <div id="campoCliente" class="hidden-app sm:col-span-3">
+                                    <label class="block text-xs font-bold text-subtle mb-1">Cliente (fiado)</label>
+                                    <input type="text" id="clienteInput" placeholder="Ex: Maria Silva" autocomplete="off"
+                                        class="w-full input-bg accent-ring border rounded-xl px-3.5 py-2 text-sm focus:outline-none focus:ring-2">
+                                </div>
                                 <div class="sm:col-span-3 flex justify-end">
                                     <button type="submit" id="btnSalvar" class="w-full sm:w-auto bg-slate-900 hover:bg-slate-800 text-white text-sm font-bold px-6 py-2.5 rounded-xl transition-all shadow flex items-center justify-center gap-2">
                                         <span>Adicionar Entrada</span>
@@ -464,6 +470,27 @@
                             </div>
                         </div>
                         <div id="gavetaRes"></div>
+                    </section>
+                </div>
+
+                <!-- ============ PÁGINA: FIADOS ============ -->
+                <div id="aba-fiados" class="hidden-app space-y-5">
+                    <div class="hidden md:block">
+                        <h2 class="text-2xl font-black tracking-tight">Fiados</h2>
+                        <p class="text-xs text-subtle font-medium">Quem deve, quanto deve e o que já foi pago</p>
+                    </div>
+
+                    <section class="card-bg p-5 rounded-2xl shadow-sm border space-y-3">
+                        <div class="flex flex-wrap justify-between items-center gap-2">
+                            <span class="text-xs font-bold uppercase tracking-wider text-subtle">Total a receber</span>
+                            <span class="text-sm sm:text-2xl font-black font-mono accent-text break-words" id="fiadosTotal">R$ 0,00</span>
+                        </div>
+                        <p class="text-xs text-subtle">Só aparecem aqui as vendas em Fiado ainda não pagas. Quando o cliente pagar, toque em "Pago" — a venda continua no mês original, só sai desta lista.</p>
+                    </section>
+
+                    <section class="card-bg p-5 rounded-2xl shadow-sm border">
+                        <h3 class="text-sm font-bold mb-1">Fiados a receber</h3>
+                        <div id="listaFiados"></div>
                     </section>
                 </div>
 
@@ -598,6 +625,7 @@
             inicio:  'Início',
             vendas:  'Vendas',
             saidas:  'Saídas',
+            fiados:  'Fiados',
             caixa:   'Caixa do dia',
             ajustes: 'Ajustes'
         };
@@ -607,6 +635,7 @@
         let vendasHoje = [], saidasHoje = [];
         let vendasDia = [], saidasDia = [];
         let produtos = [];
+        let fiados = [];
         let pagamentoSelecionado = 'pix';
         let qtd = 1;
         let abaAtual = 'inicio';
@@ -714,6 +743,7 @@
             const salvo = localStorage.getItem('grafica_pagamento');
             if (salvo && FORMAS_PAGAMENTO.some(function (f) { return f.id === salvo; })) pagamentoSelecionado = salvo;
             atualizarBotoesPagamento();
+            atualizarCampoCliente();
 
             let abaSalva = 'inicio';
             try { abaSalva = localStorage.getItem('grafica_aba') || 'inicio'; } catch (e) {}
@@ -853,6 +883,7 @@
             escutarHoje();
             escutarDia();
             escutarProdutos();
+            escutarFiados();
         }
 
         function pararEscutas() {
@@ -861,6 +892,56 @@
             vendasHoje = []; saidasHoje = [];
             vendasDia = []; saidasDia = [];
             produtos = [];
+            fiados = [];
+        }
+
+        function escutarFiados() {
+            cancelar('fiados');
+            unsubs.fiados = escutar('vendas', '2000-01-01T00:00:00.000Z', null, function (l) {
+                fiados = l.filter(function (v) { return v.pagamento === 'fiado' && !v.quitado; });
+                renderFiados();
+            });
+        }
+        function renderFiados() {
+            var alvo = document.getElementById('listaFiados');
+            if (!alvo) return;
+            var total = somaCent(fiados);
+            document.getElementById('fiadosTotal').textContent = formatarReais(total);
+            if (fiados.length === 0) {
+                alvo.innerHTML = '<div class="py-8 text-center text-subtle text-xs italic">Nenhum fiado a receber.</div>';
+                return;
+            }
+            var porCliente = {};
+            fiados.forEach(function (v) {
+                var nome = String(v.cliente || '').trim() || 'Sem cliente';
+                if (!porCliente[nome]) porCliente[nome] = [];
+                porCliente[nome].push(v);
+            });
+            var nomes = Object.keys(porCliente).sort(function (a, b) {
+                return somaCent(porCliente[b]) - somaCent(porCliente[a]);
+            });
+            alvo.innerHTML = nomes.map(function (nome) {
+                var lista = porCliente[nome].slice().sort(function (a, b) { return new Date(b.data) - new Date(a.data); });
+                var itens = lista.map(function (v) {
+                    return '<div class="flex items-center gap-3 py-3 border-b border-subtle">' +
+                        '<div class="min-w-0 flex-1">' +
+                        '<div class="font-semibold text-sm break-words">' + escapeHtml(v.obs) + '</div>' +
+                        '<div class="text-[11px] text-subtle font-mono mt-0.5">' + dataCSV(v.data) + '</div>' +
+                        '</div>' +
+                        '<div class="font-mono font-bold text-sm whitespace-nowrap">' + formatarReais(toCentavos(v.valor)) + '</div>' +
+                        '<button type="button" data-id="' + escapeHtml(v.id) + '" class="btn-fiado-pago no-print accent-bg text-white text-xs font-bold px-3 py-1.5 rounded-lg" title="Marcar como pago">Pago</button>' +
+                        '</div>';
+                }).join('');
+                return '<div class="py-2"><div class="flex justify-between items-baseline gap-2"><span class="font-bold text-sm">' + escapeHtml(nome) + '</span><span class="font-mono font-bold text-sm">' + formatarReais(somaCent(lista)) + ' · ' + lista.length + ' venda(s)</span></div>' + itens + '</div>';
+            }).join('');
+        }
+        function marcarFiadoPago(id) {
+            var v = fiados.find(function (x) { return x.id === id; });
+            if (!v) return;
+            var nome = String(v.cliente || '').trim() || 'Sem cliente';
+            if (!confirm('Confirmar que ' + nome + ' pagou ' + formatarReais(toCentavos(v.valor)) + ' (' + v.obs + ')? A venda continua no mês original, só sai da lista de fiados.')) return;
+            db.collection('vendas').doc(id).update({ quitado: true })
+                .catch(function (err) { alert('Erro ao dar baixa: ' + err.message); });
         }
 
         function mesSelecionado() {
@@ -934,10 +1015,15 @@
             }).join('');
         }
 
+        function atualizarCampoCliente() {
+            var campo = document.getElementById('campoCliente');
+            if (campo) campo.classList.toggle('hidden-app', pagamentoSelecionado !== 'fiado');
+        }
         function selecionarPagamento(id) {
             pagamentoSelecionado = id;
             try { localStorage.setItem('grafica_pagamento', id); } catch (e) {}
             atualizarBotoesPagamento();
+            atualizarCampoCliente();
         }
 
         function atualizarBotoesPagamento() {
@@ -1004,9 +1090,11 @@
             editandoVendaId = id;
             document.getElementById('valorInput').value = Number(v.valor).toFixed(2).replace('.', ',');
             document.getElementById('obsInput').value = v.obs || '';
+            document.getElementById('clienteInput').value = v.cliente || '';
             document.getElementById('dataInput').value = dataParaInput(v.data);
             pagamentoSelecionado = v.pagamento || 'pix';
             if (typeof montarBotoesPagamento === 'function') montarBotoesPagamento();
+            atualizarCampoCliente();
             document.getElementById('btnSalvar').innerHTML = '<span>Salvar edição</span>';
             document.getElementById('vendaForm').scrollIntoView({ behavior: 'smooth' });
             document.getElementById('valorInput').focus();
@@ -1029,16 +1117,24 @@
             event.preventDefault();
             const valor = parseValor(document.getElementById('valorInput').value);
             const obs = document.getElementById('obsInput').value.trim();
+            const cliente = document.getElementById('clienteInput').value.trim();
             if (!isFinite(valor) || valor <= 0 || !obs) {
                 alert('Informe um valor válido (ex: 12,50) e a descrição.');
                 return;
             }
+            if (pagamentoSelecionado === 'fiado' && !cliente) {
+                alert('Informe o nome do cliente para o fiado.');
+                return;
+            }
             const dataISO = inputParaData(document.getElementById('dataInput').value);
+            const originalVenda = editandoVendaId ? vendasMes.find(function (x) { return x.id === editandoVendaId; }) : null;
             if (editandoVendaId) {
                 db.collection('vendas').doc(editandoVendaId).update({
                     valor: Math.round(valor * 100) / 100,
                     obs: obs,
                     pagamento: pagamentoSelecionado,
+                    cliente: pagamentoSelecionado === 'fiado' ? cliente : '',
+                    quitado: pagamentoSelecionado === 'fiado' ? (originalVenda && originalVenda.quitado ? true : false) : false,
                     data: dataISO
                 }).catch(function (err) {
                     alert('Erro ao editar na nuvem: ' + err.message);
@@ -1049,6 +1145,8 @@
                     valor: Math.round(valor * 100) / 100,
                     obs: obs,
                     pagamento: pagamentoSelecionado,
+                    cliente: pagamentoSelecionado === 'fiado' ? cliente : '',
+                    quitado: false,
                     data: dataISO,
                     autor: (auth.currentUser && auth.currentUser.email) || ''
                 }).catch(function (err) {
@@ -1057,7 +1155,9 @@
             }
             document.getElementById('valorInput').value = '';
             document.getElementById('obsInput').value = '';
+            document.getElementById('clienteInput').value = '';
             document.getElementById('dataInput').value = hojeInput();
+            atualizarCampoCliente();
             document.getElementById('valorInput').focus();
             const btn = document.getElementById('btnSalvar');
             btn.innerHTML = '<i class="fa-solid fa-check"></i> <span>Salvo!</span>';
@@ -1081,6 +1181,8 @@
                 valor: centavos / 100,
                 obs: obs,
                 pagamento: pagamentoSelecionado,
+                cliente: '',
+                quitado: false,
                 data: new Date().toISOString(),
                 autor: (auth.currentUser && auth.currentUser.email) || ''
             }).catch(function (err) {
@@ -1387,6 +1489,7 @@
             const porPag = { pix: 0, dinheiro: 0, cartao: 0, fiado: 0, outro: 0 };
             v.forEach(function (x) {
                 const k = Object.prototype.hasOwnProperty.call(porPag, x.pagamento) ? x.pagamento : 'outro';
+                if (k === 'fiado' && x.quitado) return;
                 porPag[k] += toCentavos(x.valor);
             });
             const totalEnt = somaCent(v);
@@ -1453,7 +1556,9 @@
 
         // ---------- CLIQUES (botões criados dinamicamente) ----------
         document.addEventListener('click', function (e) {
-            let b = e.target.closest('.btn-editar-venda');
+            let b = e.target.closest('.btn-fiado-pago');
+            if (b) { marcarFiadoPago(b.dataset.id); return; }
+            b = e.target.closest('.btn-editar-venda');
             if (b) { iniciarEdicaoVenda(b.dataset.id); return; }
             b = e.target.closest('.btn-editar-saida');
             if (b) { iniciarEdicaoSaida(b.dataset.id); return; }
