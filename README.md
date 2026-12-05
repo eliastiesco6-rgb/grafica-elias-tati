@@ -1,0 +1,57 @@
+# Gráfica e Papelaria Elias & Tati
+
+Controle de entradas, saídas e lucro da Gráfica e Papelaria Elias & Tati.
+App em um único arquivo, que funciona no celular como aplicativo (PWA) e
+também sem internet — os dados ficam salvos no aparelho e sincronizam
+quando a conexão volta.
+
+## O que o app faz
+
+- **Vendas:** registra valor, descrição, data e pagamento (Pix, Dinheiro,
+  Cartão ou Fiado). Dá para editar tudo depois, pelo mesmo formulário.
+- **Saídas:** registra valor, descrição, data, categoria (material, contas,
+  pessoal, manutenção, outros) e de onde saiu (dinheiro do caixa ou
+  Pix / Cartão / Conta). Também dá para editar.
+- **Fiados:** quando a venda é em Fiado, pede o nome do cliente. A página
+  Fiados mostra quem deve e quanto, por cliente, e o botão Pago dá baixa.
+- **Pedidos:** encomenda com cliente, valor, descrição, data de entrega e
+  pagamento na entrega. Status: Pendente → Pronto → Entregue. Ao marcar
+  Entregue, o pedido vira venda automaticamente (se for Fiado, entra na
+  lista de Fiados).
+- **Caixa do dia:** entradas por forma de pagamento, saídas e resultado
+  do dia, com conferência da gaveta.
+- **Relatório do mês:** botão "Baixar relatório do mês (CSV)" na página
+  inicial. O arquivo abre no Excel e no Planilhas Google, com data, tipo,
+  descrição, cliente, pagamento/categoria, forma, valor e os totais do mês.
+- **Produtos rápidos:** botões com os produtos mais vendidos para lançar
+  a venda com um toque.
+
+## Como usar
+
+1. Abra o app e entre com o e-mail e a senha da gráfica.
+2. Use o menu: Início, Vendas, Saídas, Fiados, Pedidos, Caixa do dia
+   e Ajustes.
+3. Para instalar no celular como aplicativo, abra Ajustes e toque em
+   Instalar app (ou use a opção "Adicionar à tela inicial" do navegador).
+
+## Arquivos
+
+- `index.html` — o aplicativo inteiro.
+- `sw.js` — service worker: deixa o app abrir offline e mais rápido.
+- `manifest.json`, `icon-192.png`, `icon-512.png` — instalação como app.
+
+## Segurança
+
+- Só as contas autorizadas da gráfica entram no app. As regras do
+  Firestore liberam as coleções `vendas`, `saidas`, `produtos` e
+  `pedidos` apenas para essas contas, validam valor maior que zero,
+  descrição obrigatória e só aceitam os pagamentos, categorias e
+  formas que o app usa. Qualquer outra coleção fica bloqueada.
+- As regras ficam no Firebase Console (Firestore Database > Regras),
+  não neste repositório. Depois de mudar as regras, clique em Publicar.
+- Nunca coloque senhas, chaves ou UIDs neste repositório — ele é público.
+
+## Backup
+
+- **GitHub:** Code > Download ZIP, de tempos em tempos.
+- **Relatório:** baixe o CSV do mês na página inicial e guarde o arquivo.
