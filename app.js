@@ -972,6 +972,7 @@
             if (!busca) return catalogo.slice();
             return catalogo.filter(function (p) {
                 return normalizarBusca(p.nome).indexOf(busca) !== -1 ||
+                    normalizarBusca(p.descricao).indexOf(busca) !== -1 ||
                     (digitos && String(p.codigoBarras || '').indexOf(digitos) !== -1);
             });
         }
@@ -1006,6 +1007,7 @@
         function limparFormularioCatalogo() {
             editandoCatalogoId = null;
             document.getElementById('catalogoNome').value = '';
+            document.getElementById('catalogoDescricao').value = '';
             document.getElementById('catalogoTipo').value = 'produto';
             document.getElementById('catalogoPreco').value = '';
             document.getElementById('descontosQuantidade').innerHTML = '';
@@ -1017,6 +1019,7 @@
         function salvarCatalogo(event) {
             event.preventDefault();
             var nome = document.getElementById('catalogoNome').value.trim();
+            var descricao = document.getElementById('catalogoDescricao').value.trim();
             var tipo = document.getElementById('catalogoTipo').value;
             var preco = parseValor(document.getElementById('catalogoPreco').value);
             var descontos = lerDescontosFormulario();
@@ -1030,6 +1033,7 @@
             var codigo = existente && existente.codigoBarras ? existente.codigoBarras : gerarCodigoBarras();
             var dados = {
                 nome: nome,
+                descricao: descricao,
                 tipo: tipo === 'servico' ? 'servico' : 'produto',
                 preco: Math.round(preco * 100) / 100,
                 codigoBarras: codigo,
@@ -1050,6 +1054,7 @@
             if (!item) return;
             editandoCatalogoId = id;
             document.getElementById('catalogoNome').value = item.nome || '';
+            document.getElementById('catalogoDescricao').value = item.descricao || '';
             document.getElementById('catalogoTipo').value = item.tipo || 'produto';
             document.getElementById('catalogoPreco').value = Number(item.preco || 0).toFixed(2).replace('.', ',');
             document.getElementById('descontosQuantidade').innerHTML = '';
@@ -1086,10 +1091,12 @@
                             '<div class="text-[11px] text-subtle font-bold mt-0.5">' + nomeTipoCatalogo(p.tipo) + ' · ' + escapeHtml(p.codigoBarras || '') + '</div></div>' +
                             '<div class="font-mono font-black accent-text">' + formatarReais(toCentavos(p.preco)) + '</div>' +
                         '</div>' +
+                        (p.descricao ? '<p class="text-xs text-subtle mt-2 whitespace-pre-wrap break-words">' + escapeHtml(p.descricao) + '</p>' : '') +
                         '<div class="catalogo-codigo my-2">' + codigoBarrasSVG(p.codigoBarras) + '</div>' +
                         '<div class="text-[11px] text-subtle font-medium mb-3">' + escapeHtml(textoDescontos(p)) + '</div>' +
                         '<div class="flex flex-wrap gap-2">' +
                             '<button type="button" data-id="' + escapeHtml(p.id) + '" class="btn-catalogo-adicionar accent-bg text-white text-xs font-bold px-3 py-2 rounded-xl"><i class="fa-solid fa-plus"></i> Orçamento</button>' +
+                            '<button type="button" data-id="' + escapeHtml(p.id) + '" class="btn-catalogo-detalhes input-bg border text-xs font-bold px-3 py-2 rounded-xl"><i class="fa-solid fa-circle-info"></i> Detalhes</button>' +
                             '<button type="button" data-id="' + escapeHtml(p.id) + '" class="btn-catalogo-etiqueta input-bg border text-xs font-bold px-3 py-2 rounded-xl"><i class="fa-solid fa-print"></i> Etiqueta</button>' +
                             '<button type="button" data-id="' + escapeHtml(p.id) + '" class="btn-catalogo-editar input-bg border text-xs font-bold px-3 py-2 rounded-xl"><i class="fa-solid fa-pen"></i> Editar</button>' +
                             '<button type="button" data-id="' + escapeHtml(p.id) + '" class="btn-catalogo-excluir input-bg border text-xs font-bold px-3 py-2 rounded-xl" style="color:#dc2626"><i class="fa-solid fa-trash-can"></i></button>' +
@@ -1108,7 +1115,8 @@
                 : lista.map(function (p) {
                     return '<div class="flex items-center gap-3 py-2 border-b border-subtle">' +
                         '<div class="min-w-0 flex-1"><div class="font-bold text-sm break-words">' + escapeHtml(p.nome) + '</div>' +
-                        '<div class="text-[11px] text-subtle font-mono">' + escapeHtml(p.codigoBarras || '') + ' · ' + escapeHtml(textoDescontos(p)) + '</div></div>' +
+                        '<div class="text-[11px] text-subtle font-mono">' + escapeHtml(p.codigoBarras || '') + ' · ' + escapeHtml(textoDescontos(p)) + '</div>' +
+                        (p.descricao ? '<div class="text-[11px] text-subtle mt-0.5 break-words">' + escapeHtml(p.descricao) + '</div>' : '') + '</div>' +
                         '<div class="font-mono font-bold text-sm">' + formatarReais(toCentavos(p.preco)) + '</div>' +
                         '<button type="button" data-id="' + escapeHtml(p.id) + '" class="btn-catalogo-adicionar accent-bg text-white text-xs font-bold px-3 py-2 rounded-xl">Adicionar</button></div>';
                 }).join('');
@@ -1218,6 +1226,7 @@
                     catalogoId: item.id,
                     codigoBarras: item.codigoBarras || '',
                     nome: item.nome,
+                    descricao: item.descricao || '',
                     tipo: item.tipo || 'produto',
                     precoUnitario: calc.unitario / 100,
                     quantidade: calc.quantidade,
@@ -1305,6 +1314,7 @@
             itens.forEach(function (p) {
                 for (var i = 0; i < copias; i++) {
                     etiquetas += '<div class="etiqueta"><div class="nome">' + escapeHtml(p.nome) + '</div>' +
+                        (p.descricao ? '<div class="descricao">' + escapeHtml(p.descricao) + '</div>' : '') +
                         '<div class="preco">' + formatarReais(toCentavos(p.preco)) + '</div>' +
                         codigoBarrasSVG(p.codigoBarras) + '</div>';
                 }
@@ -1313,7 +1323,7 @@
                 '<div class="grade">' + etiquetas + '</div>',
                 '@page{size:A4;margin:8mm}.grade{display:grid;grid-template-columns:repeat(3,1fr);gap:4mm}' +
                 '.etiqueta{border:1px dashed #cbd5e1;border-radius:3mm;padding:3mm;text-align:center;break-inside:avoid}' +
-                '.nome{font-size:11px;font-weight:800;line-height:1.2;min-height:26px}.preco{font-size:13px;font-weight:800;margin:2px 0}' +
+                '.nome{font-size:11px;font-weight:800;line-height:1.2;min-height:26px}.descricao{font-size:9px;color:#475569;line-height:1.25;margin-top:2px;white-space:pre-wrap}.preco{font-size:13px;font-weight:800;margin:2px 0}' +
                 '.codigo-barras-svg{width:100%;max-width:52mm;height:auto}');
         }
         function imprimirEtiqueta(id) {
@@ -1331,7 +1341,7 @@
             var o = orcamentos.find(function (x) { return x.id === id; });
             if (!o) return;
             var linhas = (o.itens || []).map(function (i) {
-                return '<tr><td>' + escapeHtml(i.nome) + '<div class="muted">' + escapeHtml(i.codigoBarras || '') + '</div></td>' +
+                return '<tr><td>' + escapeHtml(i.nome) + (i.descricao ? '<div class="muted">' + escapeHtml(i.descricao) + '</div>' : '') + '<div class="muted">' + escapeHtml(i.codigoBarras || '') + '</div></td>' +
                     '<td>' + Number(i.quantidade || 0) + '</td><td>' + formatarReais(toCentavos(i.precoUnitario)) + '</td>' +
                     '<td>' + Number(i.descontoPercentual || 0).toLocaleString('pt-BR') + '%</td>' +
                     '<td>' + formatarReais(toCentavos(i.total)) + '</td></tr>';
@@ -1343,6 +1353,145 @@
                 '<div class="muted" style="text-align:right;margin-top:10px">Subtotal: ' + formatarReais(toCentavos(o.subtotal)) + '<br>Descontos: - ' + formatarReais(toCentavos(o.descontoTotal)) + '</div>' +
                 '<div class="total">Total: ' + formatarReais(toCentavos(o.total)) + '</div>' +
                 (o.obs ? '<p><strong>Observações:</strong> ' + escapeHtml(o.obs) + '</p>' : ''));
+        }
+
+        // ---------- SCANNER E INFORMAÇÕES DO PRODUTO ----------
+        var scannerCodigo = null;
+        var scannerAtivo = false;
+        var scannerLendo = false;
+        var scannerBibliotecaPromise = null;
+        function carregarBibliotecaScanner() {
+            if (window.Html5Qrcode) return Promise.resolve();
+            if (scannerBibliotecaPromise) return scannerBibliotecaPromise;
+            scannerBibliotecaPromise = new Promise(function (resolve, reject) {
+                var urls = [
+                    'https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js',
+                    'https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js'
+                ];
+                function tentar(indice) {
+                    if (indice >= urls.length) { reject(new Error('Não foi possível carregar o scanner. Verifique a internet e tente de novo.')); return; }
+                    var script = document.createElement('script');
+                    script.src = urls[indice];
+                    script.async = true;
+                    script.onload = function () { window.Html5Qrcode ? resolve() : tentar(indice + 1); };
+                    script.onerror = function () { tentar(indice + 1); };
+                    document.head.appendChild(script);
+                }
+                tentar(0);
+            });
+            return scannerBibliotecaPromise;
+        }
+        function definirStatusScanner(texto) {
+            var status = document.getElementById('statusScanner');
+            if (status) status.textContent = texto;
+        }
+        function abrirScannerCodigo() {
+            var modal = document.getElementById('scannerCodigo');
+            modal.classList.remove('hidden-app');
+            definirStatusScanner('Carregando a câmera...');
+            carregarBibliotecaScanner().then(function () {
+                if (modal.classList.contains('hidden-app')) return;
+                if (!scannerCodigo) {
+                    var formatos = window.Html5QrcodeSupportedFormats ? [
+                        window.Html5QrcodeSupportedFormats.EAN_13,
+                        window.Html5QrcodeSupportedFormats.EAN_8,
+                        window.Html5QrcodeSupportedFormats.UPC_A,
+                        window.Html5QrcodeSupportedFormats.UPC_E,
+                        window.Html5QrcodeSupportedFormats.CODE_128,
+                        window.Html5QrcodeSupportedFormats.CODE_39,
+                        window.Html5QrcodeSupportedFormats.QR_CODE
+                    ] : undefined;
+                    scannerCodigo = new window.Html5Qrcode('leitorCodigoBarras', { formatsToSupport: formatos, verbose: false });
+                }
+                definirStatusScanner('Aponte a câmera para o código de barras do produto.');
+                return scannerCodigo.start(
+                    { facingMode: 'environment' },
+                    {
+                        fps: 10,
+                        qrbox: { width: 280, height: 160 },
+                        aspectRatio: 1.777778,
+                        experimentalFeatures: { useBarCodeDetectorIfSupported: true }
+                    },
+                    function (codigoLido) { aoEscanearCodigo(codigoLido); },
+                    function () { /* quadros sem código são normais durante a leitura */ }
+                );
+            }).then(function () {
+                scannerAtivo = true;
+            }).catch(function (err) {
+                scannerAtivo = false;
+                var mensagem = String(err && err.message ? err.message : err || '');
+                if (/permission|notallowed|denied/i.test(mensagem)) {
+                    definirStatusScanner('A câmera não foi autorizada. Permita o uso da câmera para o app e tente de novo.');
+                } else {
+                    definirStatusScanner(mensagem || 'Não foi possível abrir a câmera neste aparelho.');
+                }
+            });
+        }
+        function fecharScannerCodigo() {
+            var modal = document.getElementById('scannerCodigo');
+            function esconder() {
+                scannerAtivo = false;
+                scannerLendo = false;
+                if (scannerCodigo) { try { scannerCodigo.clear(); } catch (e) {} }
+                modal.classList.add('hidden-app');
+            }
+            if (scannerCodigo && scannerAtivo) {
+                scannerCodigo.stop().then(esconder).catch(esconder);
+            } else {
+                esconder();
+            }
+        }
+        function aoEscanearCodigo(codigoLido) {
+            if (scannerLendo) return;
+            scannerLendo = true;
+            var codigo = String(codigoLido || '').replace(/\D/g, '');
+            fecharScannerCodigo();
+            mostrarInformacoesProdutoPorCodigo(codigo || String(codigoLido || '').trim());
+        }
+        function linhaInformacaoProduto(rotulo, valor) {
+            return '<div class="flex justify-between gap-4 py-2 border-b border-subtle">' +
+                '<span class="text-xs font-bold text-subtle">' + escapeHtml(rotulo) + '</span>' +
+                '<span class="text-sm font-bold text-right break-words">' + escapeHtml(valor || '-') + '</span></div>';
+        }
+        function mostrarInformacoesProduto(item, codigoLido) {
+            var modal = document.getElementById('infoProduto');
+            var conteudo = document.getElementById('infoProdutoConteudo');
+            if (!item) {
+                conteudo.innerHTML =
+                    '<div class="text-center py-4">' +
+                    '<div class="text-4xl mb-3">🔎</div>' +
+                    '<h3 class="text-lg font-black">Produto não encontrado</h3>' +
+                    '<p class="text-sm text-subtle mt-2">O código <span class="font-mono font-bold">' + escapeHtml(codigoLido || '') + '</span> não está cadastrado no catálogo.</p>' +
+                    '<button type="button" class="btn-info-fechar accent-bg text-white text-sm font-bold px-4 py-2.5 rounded-xl mt-5">Fechar</button></div>';
+                modal.classList.remove('hidden-app');
+                return;
+            }
+            conteudo.innerHTML =
+                '<div class="flex items-start justify-between gap-3">' +
+                    '<div class="min-w-0"><h3 class="text-xl font-black break-words">' + escapeHtml(item.nome) + '</h3>' +
+                    '<p class="text-xs text-subtle font-bold mt-1">' + nomeTipoCatalogo(item.tipo) + '</p></div>' +
+                    '<div class="font-mono font-black text-lg accent-text whitespace-nowrap">' + formatarReais(toCentavos(item.preco)) + '</div>' +
+                '</div>' +
+                (item.descricao ? '<div class="input-bg border rounded-2xl p-3 mt-4"><div class="text-[11px] font-black uppercase tracking-wider text-subtle mb-1">Descrição</div><p class="text-sm whitespace-pre-wrap break-words">' + escapeHtml(item.descricao) + '</p></div>' : '') +
+                '<div class="catalogo-codigo my-4">' + codigoBarrasSVG(item.codigoBarras) + '</div>' +
+                linhaInformacaoProduto('Código de barras', item.codigoBarras) +
+                linhaInformacaoProduto('Preço unitário', formatarReais(toCentavos(item.preco))) +
+                linhaInformacaoProduto('Descontos por quantidade', textoDescontos(item)) +
+                linhaInformacaoProduto('Cadastrado em', item.criado ? dataCSV(item.criado) : '-') +
+                '<div class="flex flex-wrap gap-2 mt-5">' +
+                    '<button type="button" data-id="' + escapeHtml(item.id) + '" class="btn-info-adicionar accent-bg text-white text-sm font-bold px-4 py-2.5 rounded-xl"><i class="fa-solid fa-plus"></i> Adicionar ao orçamento</button>' +
+                    '<button type="button" data-id="' + escapeHtml(item.id) + '" class="btn-catalogo-etiqueta input-bg border text-sm font-bold px-4 py-2.5 rounded-xl"><i class="fa-solid fa-print"></i> Etiqueta</button>' +
+                    '<button type="button" data-id="' + escapeHtml(item.id) + '" class="btn-info-editar input-bg border text-sm font-bold px-4 py-2.5 rounded-xl"><i class="fa-solid fa-pen"></i> Editar</button>' +
+                    '<button type="button" class="btn-info-fechar input-bg border text-sm font-bold px-4 py-2.5 rounded-xl">Fechar</button>' +
+                '</div>';
+            modal.classList.remove('hidden-app');
+        }
+        function mostrarInformacoesProdutoPorCodigo(codigo) {
+            var item = catalogo.find(function (p) { return String(p.codigoBarras || '') === String(codigo || ''); });
+            mostrarInformacoesProduto(item, codigo);
+        }
+        function fecharInformacoesProduto() {
+            document.getElementById('infoProduto').classList.add('hidden-app');
         }
 
         // ---------- SAÍDAS ----------
@@ -1768,6 +1917,14 @@
             if (b) { removerDoc('vendas', b.dataset.id); return; }
             b = e.target.closest('.btn-excluir-saida');
             if (b) { removerDoc('saidas', b.dataset.id); return; }
+            b = e.target.closest('.btn-catalogo-detalhes');
+            if (b) { mostrarInformacoesProduto(itemCatalogoPorId(b.dataset.id)); return; }
+            b = e.target.closest('.btn-info-adicionar');
+            if (b) { adicionarItemOrcamento(b.dataset.id); fecharInformacoesProduto(); return; }
+            b = e.target.closest('.btn-info-editar');
+            if (b) { fecharInformacoesProduto(); editarCatalogo(b.dataset.id); return; }
+            b = e.target.closest('.btn-info-fechar');
+            if (b) { fecharInformacoesProduto(); return; }
             b = e.target.closest('.btn-catalogo-adicionar');
             if (b) { adicionarItemOrcamento(b.dataset.id); return; }
             b = e.target.closest('.btn-catalogo-etiqueta');

@@ -259,6 +259,13 @@
             #telaApp #sidebar .nav-item i { font-size: 1.05rem; }
         }
 
+
+        #scannerCodigo, #infoProduto { position: fixed; inset: 0; z-index: 80; display: grid; place-items: center; padding: 0.75rem; background: rgba(5, 3, 15, 0.78); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+        .scanner-caixa, .info-produto-caixa { width: min(100%, 34rem); max-height: 92vh; overflow-y: auto; }
+        #leitorCodigoBarras { width: 100%; min-height: 16rem; overflow: hidden; border-radius: 1rem; background: #000; }
+        #leitorCodigoBarras video { width: 100% !important; border-radius: 1rem; }
+        #leitorCodigoBarras img { display: none !important; }
+
         /* ===== PAINEL DO MÊS: PLANILHA + GRÁFICO ===== */
         #painelMes { position: fixed; inset: 0; z-index: 70; display: grid; place-items: center; padding: 0.75rem; background: rgba(5, 3, 15, 0.74); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
         .painel-mes-card { width: min(72rem, 100%); max-height: calc(100dvh - 1.5rem); overflow-y: auto; padding: 1.25rem; border-radius: 1.65rem; }
@@ -747,7 +754,7 @@
                 <div id="aba-orcamentos" class="hidden-app space-y-5">
                     <div class="hidden md:block">
                         <h2 class="text-2xl font-black tracking-tight">Orçamentos</h2>
-                        <p class="text-xs text-subtle font-medium">Catálogo com código de barras, descontos por quantidade e orçamentos para clientes</p>
+                        <p class="text-xs text-subtle font-medium">Catálogo com código de barras, scanner, descrição, descontos por quantidade e orçamentos para clientes</p>
                     </div>
 
                     <section class="no-print card-bg p-5 rounded-2xl shadow-sm border space-y-4">
@@ -765,12 +772,18 @@
                                 <input type="date" id="orcamentoValidade" class="w-full input-bg border rounded-xl px-3 py-2 text-sm">
                             </label>
                         </div>
-                        <label class="block">
+                        <div>
                             <span class="block text-xs font-bold text-subtle mb-1.5">Buscar produto/serviço ou código de barras</span>
-                            <input type="search" id="buscaOrcamento" placeholder="Ex: caneca ou 789..." autocomplete="off"
-                                   oninput="renderResultadosOrcamento()" onkeydown="buscarCodigoOrcamento(event)"
-                                   class="w-full input-bg border rounded-xl px-3 py-2 text-sm">
-                        </label>
+                            <div class="flex gap-2">
+                                <input type="search" id="buscaOrcamento" placeholder="Ex: caneca ou 789..." autocomplete="off"
+                                       oninput="renderResultadosOrcamento()" onkeydown="buscarCodigoOrcamento(event)"
+                                       class="flex-1 min-w-0 input-bg border rounded-xl px-3 py-2 text-sm">
+                                <button type="button" onclick="abrirScannerCodigo()" class="accent-bg text-white text-sm font-bold px-4 py-2 rounded-xl whitespace-nowrap">
+                                    <i class="fa-solid fa-camera"></i> Escanear
+                                </button>
+                            </div>
+                            <p class="text-[11px] text-subtle mt-1.5">Ao escanear, o app mostra todas as informações do produto daquele código.</p>
+                        </div>
                         <div id="resultadosOrcamento"></div>
                         <div id="itensOrcamento"></div>
                         <div id="totaisOrcamento"></div>
@@ -809,6 +822,11 @@
                                     <input type="text" id="catalogoPreco" required inputmode="decimal" placeholder="Ex: 30,00" class="w-full input-bg border rounded-xl px-3 py-2 text-sm">
                                 </label>
                             </div>
+                            <label class="block">
+                                <span class="block text-xs font-bold text-subtle mb-1.5">Descrição do produto/serviço</span>
+                                <textarea id="catalogoDescricao" rows="3" maxlength="500" placeholder="Ex: Caneca de cerâmica 325 ml, personalizada com foto e nome. Prazo de produção: 2 dias úteis." class="w-full input-bg border rounded-xl px-3 py-2 text-sm"></textarea>
+                                <span class="block text-[11px] text-subtle mt-1">Essa descrição aparece no catálogo e quando o código de barras for escaneado.</span>
+                            </label>
                             <div>
                                 <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
                                     <div>
@@ -843,7 +861,7 @@
                                 <i class="fa-solid fa-print"></i> Imprimir todas as etiquetas
                             </button>
                         </div>
-                        <input type="search" id="buscaCatalogo" placeholder="Buscar no catálogo por nome ou código de barras..."
+                        <input type="search" id="buscaCatalogo" placeholder="Buscar no catálogo por nome, descrição ou código de barras..."
                                oninput="renderCatalogo()" class="no-print w-full input-bg border rounded-xl px-3 py-2 text-sm">
                         <div id="listaCatalogo"></div>
                     </section>
@@ -976,6 +994,27 @@
                 </div>
                 <p class="text-[11px] text-subtle mt-2">Regra do lucro: metade de cada venda é lucro e a outra metade vai para o caixa de reposição. As saídas aparecem separadas na planilha e no gráfico.</p>
             </section>
+        </div>
+    </div>
+
+
+    <div id="scannerCodigo" class="hidden-app no-print" role="dialog" aria-modal="true" aria-labelledby="scannerTitulo" onclick="if (event.target === this) fecharScannerCodigo()">
+        <div class="scanner-caixa card-bg border rounded-3xl shadow-xl p-5">
+            <div class="flex items-start justify-between gap-3 mb-4">
+                <div>
+                    <h2 id="scannerTitulo" class="text-xl font-black tracking-tight">Escanear código de barras</h2>
+                    <p id="statusScanner" class="text-xs text-subtle font-medium mt-1">Carregando a câmera...</p>
+                </div>
+                <button type="button" onclick="fecharScannerCodigo()" class="input-bg border rounded-xl w-10 h-10 font-black" aria-label="Fechar scanner">×</button>
+            </div>
+            <div id="leitorCodigoBarras"></div>
+            <button type="button" onclick="fecharScannerCodigo()" class="w-full input-bg border text-sm font-bold px-4 py-2.5 rounded-xl mt-4">Cancelar</button>
+        </div>
+    </div>
+
+    <div id="infoProduto" class="hidden-app no-print" role="dialog" aria-modal="true" aria-label="Informações do produto" onclick="if (event.target === this) fecharInformacoesProduto()">
+        <div class="info-produto-caixa card-bg border rounded-3xl shadow-xl p-5">
+            <div id="infoProdutoConteudo"></div>
         </div>
     </div>
 
