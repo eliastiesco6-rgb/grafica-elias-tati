@@ -285,6 +285,9 @@
             alterarDetalhes(savedAccent);
             document.getElementById('selectBg').value = savedBg;
             document.getElementById('selectAccent').value = savedAccent;
+            let animacoesAtivas = true;
+            try { animacoesAtivas = localStorage.getItem('grafica_animacoes') !== '0'; } catch (e) {}
+            aplicarAnimacoes(animacoesAtivas);
 
             const hoje = new Date();
             hojeChave = chaveData(hoje);
@@ -2180,4 +2183,16 @@
             document.body.classList.remove('theme-accent-azul', 'theme-accent-rosa', 'theme-accent-amarelo', 'theme-accent-vinho', 'theme-accent-branco');
             document.body.classList.add('theme-accent-' + cor);
             try { localStorage.setItem('grafica_theme_accent', cor); } catch (e) {}
+        }
+
+        function aplicarAnimacoes(ativadas) {
+            document.body.classList.toggle('sem-animacoes', !ativadas);
+            const toggle = document.getElementById('toggleAnimacoes');
+            if (toggle) toggle.checked = !!ativadas;
+        }
+
+        function alterarAnimacoes(ativadas) {
+            aplicarAnimacoes(ativadas);
+            try { localStorage.setItem('grafica_animacoes', ativadas ? '1' : '0'); } catch (e) {}
+            mostrarToast(ativadas ? 'Animações ativadas.' : 'Animações desativadas.');
         }

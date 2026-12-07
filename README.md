@@ -40,8 +40,8 @@ e sincronizam com a nuvem quando a conexão volta.
   forma, valor, totais e gráfico de comparação dos últimos 12 meses.
   Entradas são valores recebidos no mês (fiado só quando a parcela é paga).
   O lucro é metade do recebido; a outra metade é o caixa de reposição.
-- **Ajustes:** temas azul/roxo, instalação do app e backup completo dos
-  dados em JSON.
+- **Ajustes:** temas azul/roxo, opção para ativar ou desativar as
+  animações, instalação do app e backup completo dos dados em JSON.
 
 ## Visual e animações
 
@@ -59,8 +59,11 @@ Tokyo Night (roxo). As animações incluem:
 - métricas da planilha em cascata e barras do gráfico crescendo;
 - itens das listas aparecendo de forma leve.
 
-Se o aparelho estiver configurado para reduzir movimento
-(`prefers-reduced-motion`), as animações são praticamente desligadas.
+Em **Ajustes > Aparência**, a opção **Animações do app** permite ativar
+ou desativar os movimentos; a escolha fica salva no aparelho. Se o
+aparelho estiver configurado para reduzir movimento
+(`prefers-reduced-motion`), as animações também são praticamente
+desligadas.
 
 ## Como usar
 
@@ -109,3 +112,5 @@ Se o aparelho estiver configurado para reduzir movimento
   Cada parcela só entra na tabela do mês em que é paga.
 - **Passo 20:** animações mais suaves em abas, cartões, menu, botões,
   janelas, aviso, listas e gráfico do mês, com README atualizado.
+- **Passo 21:** opção em Ajustes para ativar ou desativar as animações,
+  com a escolha salva no aparelho.
