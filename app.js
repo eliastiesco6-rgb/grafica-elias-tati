@@ -2187,7 +2187,7 @@
             document.documentElement.style.backgroundColor = corBarras;
             const temaManifest = cores[cor] ? cor : 'marinho';
             const linkManifest = document.querySelector('link[rel="manifest"]');
-            if (linkManifest) linkManifest.setAttribute('href', 'manifest-' + temaManifest + '.json?v=28');
+            if (linkManifest) linkManifest.setAttribute('href', 'manifest-' + temaManifest + '.json');
             try {
                 if (navigator.serviceWorker) {
                     const mensagem = { type: 'grafica-tema-barras', tema: temaManifest };

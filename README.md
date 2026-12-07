@@ -142,3 +142,9 @@ desligadas.
 - **Passo 28:** o primeiro manifesto carregado já usa a cor do tema
   salvo, para a barra inferior do Android nascer na cor certa ao
   reinstalar o app.
+- **Passo 29:** todos os manifestos de tema usam o mesmo `id` e URLs
+  estáveis, para o Chrome reconhecer a troca de tema e atualizar a
+  barra inferior do app instalado na sua verificação de manifesto.
+  A barra de cima e os botões mudam na hora; a barra inferior do
+  Android pode levar até a próxima atualização do app instalado pelo
+  Chrome (app fechado, carregando e no Wi-Fi) ou uma reinstalação.

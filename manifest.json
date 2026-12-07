@@ -3,6 +3,7 @@
   "short_name": "Gráfica E&T",
   "description": "Controle de entradas da Gráfica e Papelaria Elias & Tati",
   "lang": "pt-BR",
+  "id": "./index.html",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
