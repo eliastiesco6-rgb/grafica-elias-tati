@@ -71,6 +71,7 @@
             saidas:  'Saídas',
             fiados:  'Fiados',
             pedidos: 'Pedidos',
+            orcamentos: 'Orçamentos',
             caixa:   'Caixa do dia',
             ajustes: 'Ajustes'
         };
@@ -82,7 +83,11 @@
         let produtos = [];
         let fiados = [];
         let pedidos = [];
+        let catalogo = [];
+        let orcamentos = [];
+        let itensOrcamento = [];
         var editandoPedidoId = null;
+        var editandoCatalogoId = null;
         let pagamentoSelecionado = 'pix';
         let qtd = 1;
         let abaAtual = 'inicio';
@@ -191,6 +196,9 @@
             if (salvo && FORMAS_PAGAMENTO.some(function (f) { return f.id === salvo; })) pagamentoSelecionado = salvo;
             atualizarBotoesPagamento();
             atualizarCampoCliente();
+            adicionarLinhaDesconto('', '');
+            definirValidadeOrcamento();
+            renderItensOrcamento();
 
             let abaSalva = 'inicio';
             try { abaSalva = localStorage.getItem('grafica_aba') || 'inicio'; } catch (e) {}
@@ -333,6 +341,8 @@
             escutarProdutos();
             escutarFiados();
             escutarPedidos();
+            escutarCatalogo();
+            escutarOrcamentos();
         }
 
         function pararEscutas() {
@@ -343,6 +353,9 @@
             produtos = [];
             fiados = [];
             pedidos = [];
+            catalogo = [];
+            orcamentos = [];
+            itensOrcamento = [];
         }
 
         function escutarPedidos() {
@@ -352,6 +365,25 @@
                 pedidos = snap.docs.map(function (d) { return Object.assign({ id: d.id }, d.data()); });
                 renderPedidos();
             }, tratarErro('pedidos'));
+        }
+
+        function escutarCatalogo() {
+            cancelar('catalogo');
+            unsubs.catalogo = db.collection('catalogo').onSnapshot(function (snap) {
+                errosMostrados.delete('catalogo');
+                catalogo = snap.docs.map(function (d) { return Object.assign({ id: d.id }, d.data()); })
+                    .sort(function (a, b) { return String(a.nome).localeCompare(String(b.nome), 'pt-BR'); });
+                renderCatalogo();
+                renderItensOrcamento();
+            }, tratarErro('catalogo'));
+        }
+        function escutarOrcamentos() {
+            cancelar('orcamentos');
+            unsubs.orcamentos = db.collection('orcamentos').onSnapshot(function (snap) {
+                errosMostrados.delete('orcamentos');
+                orcamentos = snap.docs.map(function (d) { return Object.assign({ id: d.id }, d.data()); });
+                renderOrcamentos();
+            }, tratarErro('orcamentos'));
         }
         function nomeStatusPedido(status) {
             return { pendente: 'Pendente', pronto: 'Pronto', entregue: 'Entregue', cancelado: 'Cancelado' }[status] || status || 'Pendente';
@@ -861,6 +893,458 @@
             }).join('');
         }
 
+        // ---------- ORÇAMENTOS, CATÁLOGO E CÓDIGO DE BARRAS ----------
+        function normalizarBusca(texto) {
+            return String(texto || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+        }
+        function digitoVerificadorEAN13(base12) {
+            var soma = 0;
+            for (var i = 0; i < 12; i++) soma += Number(base12[i]) * (i % 2 === 0 ? 1 : 3);
+            return String((10 - (soma % 10)) % 10);
+        }
+        function gerarCodigoBarras() {
+            var codigo = '';
+            do {
+                var base = '789' + String(Date.now()).slice(-6) + String(Math.floor(Math.random() * 1000)).padStart(3, '0');
+                codigo = base + digitoVerificadorEAN13(base);
+            } while (catalogo.some(function (p) { return p.codigoBarras === codigo; }));
+            return codigo;
+        }
+        function codigoBarrasSVG(codigo) {
+            codigo = String(codigo || '').replace(/\D/g, '');
+            if (!/^\d{13}$/.test(codigo)) return '<div class="text-xs font-bold text-subtle">Código de barras inválido</div>';
+            var L = ['0001101','0011001','0010011','0111101','0100011','0110001','0101111','0111011','0110111','0001011'];
+            var G = ['0100111','0110011','0011011','0100001','0011101','0111001','0000101','0010001','0001001','0010111'];
+            var R = ['1110010','1100110','1101100','1000010','1011100','1001110','1010000','1000100','1001000','1110100'];
+            var paridades = ['LLLLLL','LLGLGG','LLGGLG','LLGGGL','LGLLGG','LGGLLG','LGGGLL','LGLGLG','LGLGGL','LGGLGL'];
+            var bits = '101';
+            var paridade = paridades[Number(codigo[0])];
+            for (var i = 1; i <= 6; i++) bits += (paridade[i - 1] === 'L' ? L : G)[Number(codigo[i])];
+            bits += '01010';
+            for (var j = 7; j <= 12; j++) bits += R[Number(codigo[j])];
+            bits += '101';
+            var barras = '';
+            for (var x = 0; x < bits.length; x++) {
+                if (bits[x] !== '1') continue;
+                var guarda = x < 3 || (x >= 45 && x <= 49) || x >= 92;
+                barras += '<rect x="' + (9 + x) + '" y="2" width="1" height="' + (guarda ? 52 : 46) + '" fill="#111827"/>';
+            }
+            return '<svg class="codigo-barras-svg" viewBox="0 0 113 72" role="img" aria-label="Código de barras ' + codigo + '" xmlns="http://www.w3.org/2000/svg">' +
+                '<rect width="113" height="72" fill="#ffffff"/>' + barras +
+                '<text x="56.5" y="68" text-anchor="middle" font-family="monospace" font-size="9" letter-spacing="1.5" fill="#111827">' + codigo + '</text></svg>';
+        }
+        function nomeTipoCatalogo(tipo) { return tipo === 'servico' ? 'Serviço' : 'Produto'; }
+        function descontosDoItem(item) {
+            return (Array.isArray(item && item.descontosQuantidade) ? item.descontosQuantidade : [])
+                .filter(function (d) { return Number(d.quantidadeMinima) > 0 && Number(d.percentual) > 0; })
+                .sort(function (a, b) { return Number(a.quantidadeMinima) - Number(b.quantidadeMinima); });
+        }
+        function textoDescontos(item) {
+            var descontos = descontosDoItem(item);
+            if (!descontos.length) return 'Sem desconto por quantidade';
+            return descontos.map(function (d) {
+                return Number(d.quantidadeMinima) + '+ un.: ' + Number(d.percentual).toLocaleString('pt-BR') + '% off';
+            }).join(' · ');
+        }
+        function descontoAplicavel(item, quantidade) {
+            var aplicaveis = descontosDoItem(item).filter(function (d) { return quantidade >= Number(d.quantidadeMinima); });
+            if (!aplicaveis.length) return 0;
+            aplicaveis.sort(function (a, b) {
+                if (Number(b.quantidadeMinima) !== Number(a.quantidadeMinima)) return Number(b.quantidadeMinima) - Number(a.quantidadeMinima);
+                return Number(b.percentual) - Number(a.percentual);
+            });
+            return Math.min(100, Math.max(0, Number(aplicaveis[0].percentual) || 0));
+        }
+        function calcularItemOrcamento(item, quantidade) {
+            var qtdItem = Math.max(1, Math.floor(Number(quantidade) || 1));
+            var unitario = toCentavos(item.preco);
+            var bruto = unitario * qtdItem;
+            var percentual = descontoAplicavel(item, qtdItem);
+            var desconto = Math.round(bruto * percentual / 100);
+            return { quantidade: qtdItem, unitario: unitario, bruto: bruto, percentual: percentual, desconto: desconto, total: bruto - desconto };
+        }
+        function itemCatalogoPorId(id) {
+            return catalogo.find(function (p) { return p.id === id; });
+        }
+        function filtrarCatalogo(termo) {
+            var busca = normalizarBusca(termo);
+            var digitos = String(termo || '').replace(/\D/g, '');
+            if (!busca) return catalogo.slice();
+            return catalogo.filter(function (p) {
+                return normalizarBusca(p.nome).indexOf(busca) !== -1 ||
+                    (digitos && String(p.codigoBarras || '').indexOf(digitos) !== -1);
+            });
+        }
+        function adicionarLinhaDesconto(quantidade, percentual) {
+            var alvo = document.getElementById('descontosQuantidade');
+            if (!alvo) return;
+            var linha = document.createElement('div');
+            linha.className = 'desconto-linha grid grid-cols-[1fr_1fr_auto] gap-2 items-end';
+            linha.innerHTML =
+                '<label class="block"><span class="block text-[11px] font-bold text-subtle mb-1">A partir de (un.)</span>' +
+                '<input type="number" min="1" step="1" inputmode="numeric" data-campo="quantidade" value="' + escapeHtml(quantidade || '') + '" placeholder="Ex: 10" class="w-full input-bg border rounded-xl px-3 py-2 text-sm"></label>' +
+                '<label class="block"><span class="block text-[11px] font-bold text-subtle mb-1">Desconto (%)</span>' +
+                '<input type="number" min="0" max="100" step="0.01" inputmode="decimal" data-campo="percentual" value="' + escapeHtml(percentual || '') + '" placeholder="Ex: 5" class="w-full input-bg border rounded-xl px-3 py-2 text-sm"></label>' +
+                '<button type="button" class="btn-remover-desconto input-bg border rounded-xl px-3 py-2 text-sm font-bold" title="Remover desconto" aria-label="Remover desconto"><i class="fa-solid fa-trash-can"></i></button>';
+            alvo.appendChild(linha);
+        }
+        function lerDescontosFormulario() {
+            var descontos = [];
+            var linhas = document.querySelectorAll('.desconto-linha');
+            for (var i = 0; i < linhas.length; i++) {
+                var qtdTxt = linhas[i].querySelector('[data-campo="quantidade"]').value.trim();
+                var percTxt = linhas[i].querySelector('[data-campo="percentual"]').value.trim();
+                if (!qtdTxt && !percTxt) continue;
+                var quantidade = Math.floor(Number(qtdTxt));
+                var percentual = parseValor(percTxt);
+                if (!quantidade || quantidade < 1 || !isFinite(percentual) || percentual <= 0 || percentual > 100) return null;
+                descontos.push({ quantidadeMinima: quantidade, percentual: Math.round(percentual * 100) / 100 });
+            }
+            descontos.sort(function (a, b) { return a.quantidadeMinima - b.quantidadeMinima; });
+            return descontos;
+        }
+        function limparFormularioCatalogo() {
+            editandoCatalogoId = null;
+            document.getElementById('catalogoNome').value = '';
+            document.getElementById('catalogoTipo').value = 'produto';
+            document.getElementById('catalogoPreco').value = '';
+            document.getElementById('descontosQuantidade').innerHTML = '';
+            adicionarLinhaDesconto('', '');
+            document.getElementById('catalogoCodigoPreview').innerHTML = '<span class="text-xs text-subtle font-medium">O código de barras será criado automaticamente ao salvar.</span>';
+            document.getElementById('btnSalvarCatalogo').innerHTML = '<i class="fa-solid fa-barcode"></i> Cadastrar e gerar código';
+            document.getElementById('btnCancelarCatalogo').classList.add('hidden-app');
+        }
+        function salvarCatalogo(event) {
+            event.preventDefault();
+            var nome = document.getElementById('catalogoNome').value.trim();
+            var tipo = document.getElementById('catalogoTipo').value;
+            var preco = parseValor(document.getElementById('catalogoPreco').value);
+            var descontos = lerDescontosFormulario();
+            if (!nome || !isFinite(preco) || preco <= 0) { alert('Informe o nome e um preço válido.'); return; }
+            if (descontos === null) { alert('Confira os descontos por quantidade: informe quantidade e percentual de 0 a 100.'); return; }
+            var duplicado = catalogo.some(function (p) {
+                return p.id !== editandoCatalogoId && normalizarBusca(p.nome) === normalizarBusca(nome);
+            });
+            if (duplicado) { alert('Já existe um produto/serviço com esse nome no catálogo.'); return; }
+            var existente = editandoCatalogoId ? itemCatalogoPorId(editandoCatalogoId) : null;
+            var codigo = existente && existente.codigoBarras ? existente.codigoBarras : gerarCodigoBarras();
+            var dados = {
+                nome: nome,
+                tipo: tipo === 'servico' ? 'servico' : 'produto',
+                preco: Math.round(preco * 100) / 100,
+                codigoBarras: codigo,
+                descontosQuantidade: descontos,
+                criado: existente && existente.criado ? existente.criado : new Date().toISOString(),
+                autor: (auth.currentUser && auth.currentUser.email) || ''
+            };
+            var operacao = editandoCatalogoId
+                ? db.collection('catalogo').doc(editandoCatalogoId).update(dados)
+                : db.collection('catalogo').add(dados);
+            operacao.then(function () {
+                alert((existente ? 'Item atualizado. ' : 'Item cadastrado. ') + 'Código de barras: ' + codigo);
+                limparFormularioCatalogo();
+            }).catch(function (err) { alert('Erro ao salvar no catálogo: ' + err.message); });
+        }
+        function editarCatalogo(id) {
+            var item = itemCatalogoPorId(id);
+            if (!item) return;
+            editandoCatalogoId = id;
+            document.getElementById('catalogoNome').value = item.nome || '';
+            document.getElementById('catalogoTipo').value = item.tipo || 'produto';
+            document.getElementById('catalogoPreco').value = Number(item.preco || 0).toFixed(2).replace('.', ',');
+            document.getElementById('descontosQuantidade').innerHTML = '';
+            var descontos = descontosDoItem(item);
+            if (!descontos.length) adicionarLinhaDesconto('', '');
+            descontos.forEach(function (d) { adicionarLinhaDesconto(d.quantidadeMinima, d.percentual); });
+            document.getElementById('catalogoCodigoPreview').innerHTML = codigoBarrasSVG(item.codigoBarras);
+            document.getElementById('btnSalvarCatalogo').innerHTML = '<i class="fa-solid fa-check"></i> Salvar alterações';
+            document.getElementById('btnCancelarCatalogo').classList.remove('hidden-app');
+            document.getElementById('formCatalogo').scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+        function excluirCatalogo(id) {
+            var item = itemCatalogoPorId(id);
+            if (!item) return;
+            if (!confirm('Excluir "' + item.nome + '" do catálogo? Orçamentos já salvos não mudam.')) return;
+            db.collection('catalogo').doc(id).delete().then(function () {
+                itensOrcamento = itensOrcamento.filter(function (i) { return i.catalogoId !== id; });
+                if (editandoCatalogoId === id) limparFormularioCatalogo();
+                renderItensOrcamento();
+            }).catch(function (err) { alert('Erro ao excluir: ' + err.message); });
+        }
+        function renderCatalogo() {
+            var alvo = document.getElementById('listaCatalogo');
+            if (!alvo) return;
+            var termo = document.getElementById('buscaCatalogo').value;
+            var lista = filtrarCatalogo(termo);
+            document.getElementById('qtdCatalogo').textContent = lista.length + ' item(ns)';
+            alvo.innerHTML = lista.length === 0
+                ? '<div class="py-8 text-center text-subtle text-xs italic">Nenhum produto/serviço encontrado. Cadastre o primeiro acima.</div>'
+                : lista.map(function (p) {
+                    return '<article class="catalogo-card input-bg border rounded-2xl p-3">' +
+                        '<div class="flex flex-wrap justify-between gap-2">' +
+                            '<div class="min-w-0"><div class="font-black text-sm break-words">' + escapeHtml(p.nome) + '</div>' +
+                            '<div class="text-[11px] text-subtle font-bold mt-0.5">' + nomeTipoCatalogo(p.tipo) + ' · ' + escapeHtml(p.codigoBarras || '') + '</div></div>' +
+                            '<div class="font-mono font-black accent-text">' + formatarReais(toCentavos(p.preco)) + '</div>' +
+                        '</div>' +
+                        '<div class="catalogo-codigo my-2">' + codigoBarrasSVG(p.codigoBarras) + '</div>' +
+                        '<div class="text-[11px] text-subtle font-medium mb-3">' + escapeHtml(textoDescontos(p)) + '</div>' +
+                        '<div class="flex flex-wrap gap-2">' +
+                            '<button type="button" data-id="' + escapeHtml(p.id) + '" class="btn-catalogo-adicionar accent-bg text-white text-xs font-bold px-3 py-2 rounded-xl"><i class="fa-solid fa-plus"></i> Orçamento</button>' +
+                            '<button type="button" data-id="' + escapeHtml(p.id) + '" class="btn-catalogo-etiqueta input-bg border text-xs font-bold px-3 py-2 rounded-xl"><i class="fa-solid fa-print"></i> Etiqueta</button>' +
+                            '<button type="button" data-id="' + escapeHtml(p.id) + '" class="btn-catalogo-editar input-bg border text-xs font-bold px-3 py-2 rounded-xl"><i class="fa-solid fa-pen"></i> Editar</button>' +
+                            '<button type="button" data-id="' + escapeHtml(p.id) + '" class="btn-catalogo-excluir input-bg border text-xs font-bold px-3 py-2 rounded-xl" style="color:#dc2626"><i class="fa-solid fa-trash-can"></i></button>' +
+                        '</div></article>';
+                }).join('');
+            renderResultadosOrcamento();
+        }
+        function renderResultadosOrcamento() {
+            var alvo = document.getElementById('resultadosOrcamento');
+            if (!alvo) return;
+            var termo = document.getElementById('buscaOrcamento').value.trim();
+            if (!termo) { alvo.innerHTML = ''; return; }
+            var lista = filtrarCatalogo(termo).slice(0, 12);
+            alvo.innerHTML = lista.length === 0
+                ? '<div class="text-xs text-subtle italic py-2">Nada encontrado para essa busca.</div>'
+                : lista.map(function (p) {
+                    return '<div class="flex items-center gap-3 py-2 border-b border-subtle">' +
+                        '<div class="min-w-0 flex-1"><div class="font-bold text-sm break-words">' + escapeHtml(p.nome) + '</div>' +
+                        '<div class="text-[11px] text-subtle font-mono">' + escapeHtml(p.codigoBarras || '') + ' · ' + escapeHtml(textoDescontos(p)) + '</div></div>' +
+                        '<div class="font-mono font-bold text-sm">' + formatarReais(toCentavos(p.preco)) + '</div>' +
+                        '<button type="button" data-id="' + escapeHtml(p.id) + '" class="btn-catalogo-adicionar accent-bg text-white text-xs font-bold px-3 py-2 rounded-xl">Adicionar</button></div>';
+                }).join('');
+        }
+        function buscarCodigoOrcamento(event) {
+            if (event.key !== 'Enter') return;
+            event.preventDefault();
+            var termo = event.target.value.trim();
+            var digitos = termo.replace(/\D/g, '');
+            var exato = catalogo.find(function (p) { return String(p.codigoBarras || '') === digitos; });
+            if (exato) {
+                adicionarItemOrcamento(exato.id);
+                event.target.value = '';
+                renderResultadosOrcamento();
+            } else if (digitos.length >= 8) {
+                alert('Código de barras não encontrado no catálogo.');
+            }
+        }
+        function adicionarItemOrcamento(id) {
+            var item = itemCatalogoPorId(id);
+            if (!item) return;
+            var existente = itensOrcamento.find(function (i) { return i.catalogoId === id; });
+            if (existente) existente.quantidade += 1;
+            else itensOrcamento.push({ catalogoId: id, quantidade: 1 });
+            renderItensOrcamento();
+        }
+        function alterarQuantidadeOrcamento(id, quantidade) {
+            var item = itensOrcamento.find(function (i) { return i.catalogoId === id; });
+            if (!item) return;
+            item.quantidade = Math.min(9999, Math.max(1, Math.floor(Number(quantidade) || 1)));
+            renderItensOrcamento();
+        }
+        function removerItemOrcamento(id) {
+            itensOrcamento = itensOrcamento.filter(function (i) { return i.catalogoId !== id; });
+            renderItensOrcamento();
+        }
+        function totaisOrcamentoAtual() {
+            var subtotal = 0, desconto = 0, total = 0;
+            itensOrcamento.forEach(function (i) {
+                var item = itemCatalogoPorId(i.catalogoId);
+                if (!item) return;
+                var calc = calcularItemOrcamento(item, i.quantidade);
+                subtotal += calc.bruto;
+                desconto += calc.desconto;
+                total += calc.total;
+            });
+            return { subtotal: subtotal, desconto: desconto, total: total };
+        }
+        function renderItensOrcamento() {
+            var alvo = document.getElementById('itensOrcamento');
+            if (!alvo) return;
+            itensOrcamento = itensOrcamento.filter(function (i) { return itemCatalogoPorId(i.catalogoId); });
+            alvo.innerHTML = itensOrcamento.length === 0
+                ? '<div class="py-6 text-center text-subtle text-xs italic">Busque pelo nome ou código de barras e adicione itens ao orçamento.</div>'
+                : itensOrcamento.map(function (i) {
+                    var item = itemCatalogoPorId(i.catalogoId);
+                    var calc = calcularItemOrcamento(item, i.quantidade);
+                    return '<div class="py-3 border-b border-subtle">' +
+                        '<div class="flex items-start justify-between gap-3">' +
+                            '<div class="min-w-0"><div class="font-bold text-sm break-words">' + escapeHtml(item.nome) + '</div>' +
+                            '<div class="text-[11px] text-subtle font-mono">' + escapeHtml(item.codigoBarras || '') + ' · ' + formatarReais(calc.unitario) + ' un.</div>' +
+                            (calc.percentual > 0
+                                ? '<div class="text-[11px] font-bold mt-1" style="color:#16a34a">Desconto por quantidade: ' + calc.percentual.toLocaleString('pt-BR') + '% (− ' + formatarReais(calc.desconto) + ')</div>'
+                                : '<div class="text-[11px] text-subtle mt-1">' + escapeHtml(textoDescontos(item)) + '</div>') +
+                            '</div><div class="font-mono font-black">' + formatarReais(calc.total) + '</div>' +
+                        '</div>' +
+                        '<div class="flex items-center gap-2 mt-2">' +
+                            '<button type="button" data-id="' + escapeHtml(item.id) + '" class="btn-orcamento-menos input-bg border rounded-xl w-9 h-9 font-black" aria-label="Diminuir quantidade">−</button>' +
+                            '<input type="number" min="1" max="9999" step="1" value="' + calc.quantidade + '" data-id="' + escapeHtml(item.id) + '" class="input-qtd-orcamento w-24 input-bg border rounded-xl px-3 py-2 text-sm font-bold text-center" aria-label="Quantidade">' +
+                            '<button type="button" data-id="' + escapeHtml(item.id) + '" class="btn-orcamento-mais input-bg border rounded-xl w-9 h-9 font-black" aria-label="Aumentar quantidade">+</button>' +
+                            '<button type="button" data-id="' + escapeHtml(item.id) + '" class="btn-orcamento-remover ml-auto text-xs font-bold px-3 py-2 rounded-xl border" style="color:#dc2626"><i class="fa-solid fa-trash-can"></i> Remover</button>' +
+                        '</div></div>';
+                }).join('');
+            var totais = totaisOrcamentoAtual();
+            document.getElementById('totaisOrcamento').innerHTML =
+                linhaCaixa('Subtotal', formatarReais(totais.subtotal)) +
+                linhaCaixa('Descontos por quantidade', '- ' + formatarReais(totais.desconto), { cor: '#16a34a' }) +
+                linhaCaixa('Total do orçamento', formatarReais(totais.total), { forte: true, cor: '#C724B1' });
+            alvo.querySelectorAll('.input-qtd-orcamento').forEach(function (input) {
+                input.addEventListener('change', function () { alterarQuantidadeOrcamento(input.dataset.id, input.value); });
+            });
+        }
+        function limparOrcamentoAtual() {
+            itensOrcamento = [];
+            document.getElementById('orcamentoCliente').value = '';
+            document.getElementById('orcamentoObs').value = '';
+            document.getElementById('buscaOrcamento').value = '';
+            definirValidadeOrcamento();
+            renderResultadosOrcamento();
+            renderItensOrcamento();
+        }
+        function definirValidadeOrcamento() {
+            var campo = document.getElementById('orcamentoValidade');
+            if (!campo) return;
+            var d = new Date();
+            d.setDate(d.getDate() + 7);
+            campo.value = chaveData(d);
+        }
+        function salvarOrcamento() {
+            var cliente = document.getElementById('orcamentoCliente').value.trim();
+            if (!cliente) { alert('Informe o nome do cliente.'); return; }
+            if (!itensOrcamento.length) { alert('Adicione pelo menos um produto ou serviço.'); return; }
+            var itens = itensOrcamento.map(function (i) {
+                var item = itemCatalogoPorId(i.catalogoId);
+                var calc = calcularItemOrcamento(item, i.quantidade);
+                return {
+                    catalogoId: item.id,
+                    codigoBarras: item.codigoBarras || '',
+                    nome: item.nome,
+                    tipo: item.tipo || 'produto',
+                    precoUnitario: calc.unitario / 100,
+                    quantidade: calc.quantidade,
+                    descontoPercentual: calc.percentual,
+                    subtotal: calc.bruto / 100,
+                    desconto: calc.desconto / 100,
+                    total: calc.total / 100
+                };
+            });
+            var totais = totaisOrcamentoAtual();
+            var dados = {
+                cliente: cliente,
+                itens: itens,
+                subtotal: totais.subtotal / 100,
+                descontoTotal: totais.desconto / 100,
+                total: totais.total / 100,
+                validade: document.getElementById('orcamentoValidade').value || '',
+                obs: document.getElementById('orcamentoObs').value.trim(),
+                status: 'aberto',
+                data: new Date().toISOString(),
+                autor: (auth.currentUser && auth.currentUser.email) || ''
+            };
+            db.collection('orcamentos').add(dados).then(function () {
+                alert('Orçamento salvo para ' + cliente + ': ' + formatarReais(totais.total) + '.');
+                limparOrcamentoAtual();
+            }).catch(function (err) { alert('Erro ao salvar orçamento: ' + err.message); });
+        }
+        function nomeStatusOrcamento(status) {
+            return { aberto: 'Aberto', aprovado: 'Aprovado', recusado: 'Recusado' }[status] || 'Aberto';
+        }
+        function renderOrcamentos() {
+            var alvo = document.getElementById('listaOrcamentos');
+            if (!alvo) return;
+            var lista = orcamentos.slice().sort(function (a, b) { return new Date(b.data) - new Date(a.data); });
+            document.getElementById('qtdOrcamentos').textContent = lista.length + ' orçamento(s)';
+            alvo.innerHTML = lista.length === 0
+                ? '<div class="py-8 text-center text-subtle text-xs italic">Nenhum orçamento salvo ainda.</div>'
+                : lista.map(function (o) {
+                    var resumoItens = (o.itens || []).map(function (i) { return i.quantidade + 'x ' + i.nome; }).join(' · ');
+                    return '<article class="input-bg border rounded-2xl p-3 mb-2">' +
+                        '<div class="flex flex-wrap justify-between gap-2">' +
+                            '<div class="min-w-0"><div class="font-black text-sm break-words">' + escapeHtml(o.cliente || '') + '</div>' +
+                            '<div class="text-[11px] text-subtle">' + escapeHtml(dataCSV(o.data)) + ' · validade ' + escapeHtml(formatarEntrega(o.validade)) + ' · ' + escapeHtml(nomeStatusOrcamento(o.status)) + '</div></div>' +
+                            '<div class="font-mono font-black accent-text">' + formatarReais(toCentavos(o.total)) + '</div>' +
+                        '</div>' +
+                        '<div class="text-xs text-subtle mt-2 break-words">' + escapeHtml(resumoItens) + '</div>' +
+                        (o.obs ? '<div class="text-xs mt-1 break-words">' + escapeHtml(o.obs) + '</div>' : '') +
+                        '<div class="flex flex-wrap items-center gap-2 mt-3">' +
+                            '<select data-id="' + escapeHtml(o.id) + '" class="select-status-orcamento input-bg border rounded-xl px-3 py-2 text-xs font-bold" aria-label="Status do orçamento">' +
+                                ['aberto','aprovado','recusado'].map(function (s) {
+                                    return '<option value="' + s + '"' + (o.status === s ? ' selected' : '') + '>' + nomeStatusOrcamento(s) + '</option>';
+                                }).join('') +
+                            '</select>' +
+                            '<button type="button" data-id="' + escapeHtml(o.id) + '" class="btn-orcamento-imprimir input-bg border text-xs font-bold px-3 py-2 rounded-xl"><i class="fa-solid fa-print"></i> Imprimir</button>' +
+                            '<button type="button" data-id="' + escapeHtml(o.id) + '" class="btn-orcamento-excluir input-bg border text-xs font-bold px-3 py-2 rounded-xl" style="color:#dc2626"><i class="fa-solid fa-trash-can"></i> Excluir</button>' +
+                        '</div></article>';
+                }).join('');
+            alvo.querySelectorAll('.select-status-orcamento').forEach(function (select) {
+                select.addEventListener('change', function () {
+                    db.collection('orcamentos').doc(select.dataset.id).update({ status: select.value })
+                        .catch(function (err) { alert('Erro ao mudar status: ' + err.message); });
+                });
+            });
+        }
+        function excluirOrcamento(id) {
+            var orcamento = orcamentos.find(function (o) { return o.id === id; });
+            if (!orcamento) return;
+            if (!confirm('Excluir o orçamento de "' + orcamento.cliente + '"?')) return;
+            db.collection('orcamentos').doc(id).delete()
+                .catch(function (err) { alert('Erro ao excluir orçamento: ' + err.message); });
+        }
+        function abrirJanelaImpressao(titulo, corpoHtml, cssExtra) {
+            var janela = window.open('', '_blank');
+            if (!janela) { alert('O navegador bloqueou a janela de impressão. Permita pop-ups para o app e tente de novo.'); return; }
+            janela.document.write('<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><title>' + escapeHtml(titulo) + '</title>' +
+                '<style>body{font-family:Arial,sans-serif;color:#111827;margin:10mm}h1{font-size:20px;margin:0 0 4px}h2{font-size:15px;margin:18px 0 8px}' +
+                'table{width:100%;border-collapse:collapse;font-size:12px}th,td{border-bottom:1px solid #ddd;padding:7px;text-align:left}td:last-child,th:last-child{text-align:right}' +
+                '.total{font-size:16px;font-weight:800;text-align:right;margin-top:12px}.muted{color:#64748b;font-size:12px}' + (cssExtra || '') + '</style></head><body>' +
+                corpoHtml + '<script>window.onload=function(){window.print();};<\/script></body></html>');
+            janela.document.close();
+        }
+        function imprimirEtiquetas(itens, copias) {
+            if (!itens.length) { alert('Não há itens para imprimir.'); return; }
+            var etiquetas = '';
+            itens.forEach(function (p) {
+                for (var i = 0; i < copias; i++) {
+                    etiquetas += '<div class="etiqueta"><div class="nome">' + escapeHtml(p.nome) + '</div>' +
+                        '<div class="preco">' + formatarReais(toCentavos(p.preco)) + '</div>' +
+                        codigoBarrasSVG(p.codigoBarras) + '</div>';
+                }
+            });
+            abrirJanelaImpressao('Etiquetas de código de barras',
+                '<div class="grade">' + etiquetas + '</div>',
+                '@page{size:A4;margin:8mm}.grade{display:grid;grid-template-columns:repeat(3,1fr);gap:4mm}' +
+                '.etiqueta{border:1px dashed #cbd5e1;border-radius:3mm;padding:3mm;text-align:center;break-inside:avoid}' +
+                '.nome{font-size:11px;font-weight:800;line-height:1.2;min-height:26px}.preco{font-size:13px;font-weight:800;margin:2px 0}' +
+                '.codigo-barras-svg{width:100%;max-width:52mm;height:auto}');
+        }
+        function imprimirEtiqueta(id) {
+            var item = itemCatalogoPorId(id);
+            if (!item) return;
+            var txt = prompt('Quantas etiquetas de "' + item.nome + '" deseja imprimir?', '1');
+            if (txt === null) return;
+            var copias = Math.min(100, Math.max(1, Math.floor(Number(txt) || 1)));
+            imprimirEtiquetas([item], copias);
+        }
+        function imprimirTodasEtiquetas() {
+            imprimirEtiquetas(catalogo, 1);
+        }
+        function imprimirOrcamento(id) {
+            var o = orcamentos.find(function (x) { return x.id === id; });
+            if (!o) return;
+            var linhas = (o.itens || []).map(function (i) {
+                return '<tr><td>' + escapeHtml(i.nome) + '<div class="muted">' + escapeHtml(i.codigoBarras || '') + '</div></td>' +
+                    '<td>' + Number(i.quantidade || 0) + '</td><td>' + formatarReais(toCentavos(i.precoUnitario)) + '</td>' +
+                    '<td>' + Number(i.descontoPercentual || 0).toLocaleString('pt-BR') + '%</td>' +
+                    '<td>' + formatarReais(toCentavos(i.total)) + '</td></tr>';
+            }).join('');
+            abrirJanelaImpressao('Orçamento - ' + o.cliente,
+                '<h1>Gráfica e Papelaria Elias &amp; Tati</h1>' +
+                '<div class="muted">Orçamento para ' + escapeHtml(o.cliente || '') + ' · ' + escapeHtml(dataCSV(o.data)) + ' · validade ' + escapeHtml(formatarEntrega(o.validade)) + '</div>' +
+                '<h2>Itens</h2><table><thead><tr><th>Produto/Serviço</th><th>Qtd.</th><th>Unitário</th><th>Desconto</th><th>Total</th></tr></thead><tbody>' + linhas + '</tbody></table>' +
+                '<div class="muted" style="text-align:right;margin-top:10px">Subtotal: ' + formatarReais(toCentavos(o.subtotal)) + '<br>Descontos: - ' + formatarReais(toCentavos(o.descontoTotal)) + '</div>' +
+                '<div class="total">Total: ' + formatarReais(toCentavos(o.total)) + '</div>' +
+                (o.obs ? '<p><strong>Observações:</strong> ' + escapeHtml(o.obs) + '</p>' : ''));
+        }
+
         // ---------- SAÍDAS ----------
         function registrarSaida(event) {
             event.preventDefault();
@@ -929,7 +1413,7 @@
         }
         function baixarBackupCompleto(btn) {
             if (btn) { btn.disabled = true; btn.textContent = 'A preparar backup...'; }
-            var colecoes = ['vendas', 'saidas', 'produtos', 'pedidos'];
+            var colecoes = ['vendas', 'saidas', 'produtos', 'pedidos', 'catalogo', 'orcamentos'];
             var promessas = colecoes.map(function (c) { return db.collection(c).get(); });
             Promise.all(promessas).then(function (snaps) {
                 var dados = { app: 'Gráfica e Papelaria Elias & Tati', exportadoEm: new Date().toISOString() };
@@ -946,7 +1430,7 @@
                 a.click();
                 document.body.removeChild(a);
                 setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
-                alert('Backup completo baixado: ' + dados.vendas.length + ' venda(s), ' + dados.saidas.length + ' saída(s), ' + dados.produtos.length + ' produto(s), ' + dados.pedidos.length + ' pedido(s). Guarde o arquivo num lugar seguro.');
+                alert('Backup completo baixado: ' + dados.vendas.length + ' venda(s), ' + dados.saidas.length + ' saída(s), ' + dados.produtos.length + ' produto(s), ' + dados.pedidos.length + ' pedido(s), ' + dados.catalogo.length + ' item(ns) do catálogo, ' + dados.orcamentos.length + ' orçamento(s). Guarde o arquivo num lugar seguro.');
             }).catch(function (err) {
                 alert('Erro ao baixar o backup: ' + err.message);
             }).finally(function () {
@@ -1284,6 +1768,26 @@
             if (b) { removerDoc('vendas', b.dataset.id); return; }
             b = e.target.closest('.btn-excluir-saida');
             if (b) { removerDoc('saidas', b.dataset.id); return; }
+            b = e.target.closest('.btn-catalogo-adicionar');
+            if (b) { adicionarItemOrcamento(b.dataset.id); return; }
+            b = e.target.closest('.btn-catalogo-etiqueta');
+            if (b) { imprimirEtiqueta(b.dataset.id); return; }
+            b = e.target.closest('.btn-catalogo-editar');
+            if (b) { editarCatalogo(b.dataset.id); return; }
+            b = e.target.closest('.btn-catalogo-excluir');
+            if (b) { excluirCatalogo(b.dataset.id); return; }
+            b = e.target.closest('.btn-remover-desconto');
+            if (b) { b.closest('.desconto-linha').remove(); return; }
+            b = e.target.closest('.btn-orcamento-mais');
+            if (b) { var itemMais = itensOrcamento.find(function (i) { return i.catalogoId === b.dataset.id; }); if (itemMais) alterarQuantidadeOrcamento(b.dataset.id, itemMais.quantidade + 1); return; }
+            b = e.target.closest('.btn-orcamento-menos');
+            if (b) { var itemMenos = itensOrcamento.find(function (i) { return i.catalogoId === b.dataset.id; }); if (itemMenos) alterarQuantidadeOrcamento(b.dataset.id, itemMenos.quantidade - 1); return; }
+            b = e.target.closest('.btn-orcamento-remover');
+            if (b) { removerItemOrcamento(b.dataset.id); return; }
+            b = e.target.closest('.btn-orcamento-imprimir');
+            if (b) { imprimirOrcamento(b.dataset.id); return; }
+            b = e.target.closest('.btn-orcamento-excluir');
+            if (b) { excluirOrcamento(b.dataset.id); return; }
             b = e.target.closest('.btn-prod');
             if (b) { venderRapido(b.dataset.id); return; }
             b = e.target.closest('.btn-prod-edit');

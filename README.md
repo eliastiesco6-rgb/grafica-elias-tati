@@ -26,6 +26,9 @@ quando a conexão volta.
   O lucro é metade das vendas; a outra metade é o caixa de reposição.
 - **Produtos rápidos:** botões com os produtos mais vendidos para lançar
   a venda com um toque.
+- **Orçamentos:** catálogo de produtos/serviços com código de barras
+  interno gerado pelo app, busca por nome/código, impressão de etiquetas,
+  descontos especiais por quantidade e orçamentos salvos por cliente.
 
 ## Como usar
 
