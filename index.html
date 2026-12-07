@@ -312,7 +312,7 @@
     
         /* Passo 18: no celular, voltar para a barra lateral (menu hambúrguer). */
         @media (max-width: 767px) {
-            #btnMenu { display: block !important; }
+            #telaApp #btnMenu { display: flex !important; align-items: center; justify-content: center; width: 2.75rem; height: 2.75rem; color: #ffffff; }
             #telaApp #conteudo { padding-bottom: calc(1.5rem + env(safe-area-inset-bottom)); }
             #telaApp #sidebar {
                 position: fixed;
@@ -323,14 +323,14 @@
                 width: 17rem;
                 max-width: 85vw;
                 height: auto;
-                transform: translateX(-100%);
+                transform: translateX(-100%) !important;
                 border-top: 0;
                 border-right: 1px solid rgba(220, 234, 247, 0.18);
                 border-radius: 0 1.55rem 1.55rem 0;
                 padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
                 box-shadow: none;
             }
-            #telaApp #sidebar.aberto { transform: translateX(0); box-shadow: 18px 0 44px rgba(8, 20, 38, 0.42); }
+            #telaApp #sidebar.aberto { transform: translateX(0) !important; box-shadow: 18px 0 44px rgba(8, 20, 38, 0.42); }
             #telaApp #sidebar > div:first-child { display: flex !important; }
             #telaApp #sidebar > div:last-child { display: block !important; }
             #telaApp #sidebar nav {
@@ -1076,6 +1076,6 @@
         </div>
     </div>
 
-    <script src="./app.js?v=18"></script>
+    <script src="./app.js?v=19"></script>
 </body>
 </html>
