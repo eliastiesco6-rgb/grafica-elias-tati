@@ -247,10 +247,40 @@
             .filtro-mes { max-width: 11.5rem; }
         }
 
+
+        /* ===== PAINEL DO MÊS: PLANILHA + GRÁFICO ===== */
+        #painelMes { position: fixed; inset: 0; z-index: 70; display: grid; place-items: center; padding: 0.75rem; background: rgba(5, 3, 15, 0.74); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+        .painel-mes-card { width: min(72rem, 100%); max-height: calc(100dvh - 1.5rem); overflow-y: auto; padding: 1.25rem; border-radius: 1.65rem; }
+        .painel-mes-resumo { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.65rem; }
+        @media (min-width: 768px) { .painel-mes-resumo { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
+        .painel-mes-metrica { padding: 0.85rem; border: 1px solid rgba(74, 116, 167, 0.24); border-radius: 1.15rem; background: rgba(74, 116, 167, 0.09); }
+        .painel-mes-tabela-wrap, .painel-mes-grafico-wrap { overflow-x: auto; border: 1px solid rgba(74, 116, 167, 0.24); border-radius: 1.15rem; background: rgba(8, 20, 38, 0.18); }
+        body.theme-bg-branco .painel-mes-tabela-wrap, body.theme-bg-branco .painel-mes-grafico-wrap { background: rgba(255, 255, 255, 0.42); }
+        .painel-mes-tabela { width: 100%; min-width: 760px; border-collapse: collapse; font-size: 0.82rem; }
+        .painel-mes-tabela th, .painel-mes-tabela td { padding: 0.68rem 0.75rem; border-bottom: 1px solid rgba(74, 116, 167, 0.18); text-align: left; vertical-align: top; }
+        .painel-mes-tabela th { position: sticky; top: 0; background: rgba(20, 42, 68, 0.94); color: #DCEAF7; font-size: 0.68rem; letter-spacing: 0.06em; text-transform: uppercase; }
+        body.theme-bg-branco .painel-mes-tabela th { background: #142A44; }
+        .painel-mes-tabela td:last-child, .painel-mes-tabela th:last-child { text-align: right; white-space: nowrap; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-weight: 800; }
+        .painel-mes-tabela tfoot td { border-top: 2px solid rgba(199, 36, 177, 0.38); font-weight: 800; }
+        .painel-mes-grafico { min-width: 720px; height: 270px; display: flex; align-items: stretch; gap: 0.55rem; padding: 1rem 0.9rem 0.75rem; }
+        .painel-mes-coluna { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; justify-content: flex-end; gap: 0.45rem; padding: 0.35rem 0.2rem 0; border-radius: 0.9rem; }
+        .painel-mes-coluna.selecionado { background: rgba(199, 36, 177, 0.12); box-shadow: inset 0 0 0 1px rgba(255, 126, 227, 0.35); }
+        .painel-mes-barras { height: 190px; display: flex; align-items: flex-end; justify-content: center; gap: 3px; border-bottom: 1px solid rgba(74, 116, 167, 0.35); }
+        .painel-mes-barra { width: 13px; min-height: 3px; border-radius: 999px 999px 3px 3px; }
+        .painel-mes-barra.entradas { background: linear-gradient(180deg, #DCEAF7, #4A74A7); }
+        .painel-mes-barra.lucro { background: linear-gradient(180deg, #FF7EE3, #C724B1); }
+        .painel-mes-barra.saidas { background: linear-gradient(180deg, #fca5a5, #dc2626); }
+        .painel-mes-rotulo { min-height: 2rem; text-align: center; font-size: 0.66rem; font-weight: 800; line-height: 1.15; text-transform: capitalize; }
+        .painel-mes-legenda-dot { width: 0.65rem; height: 0.65rem; display: inline-block; border-radius: 999px; margin-right: 0.3rem; }
+        @media (max-width: 767px) {
+            #painelMes { padding: 0.45rem; place-items: end center; }
+            .painel-mes-card { max-height: calc(100dvh - 0.9rem); padding: 1rem; border-radius: 1.45rem; }
+        }
+
         @media print {
             [id^="aba-"] { animation: none !important; }
             .card-bg { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
-            .no-print, #sidebar, #topbar, #overlayMenu { display: none !important; }
+            .no-print, #sidebar, #topbar, #overlayMenu, #painelMes { display: none !important; }
             body { background: white !important; color: black !important; }
             #conteudo { margin-left: 0 !important; padding: 0 !important; }
             .card-bg { background: white !important; border: none !important; box-shadow: none !important; color: black !important; }
@@ -394,7 +424,7 @@
                                 <div class="text-sm sm:text-2xl font-black font-mono break-words" style="color:#dc2626" id="mesSai">R$ 0,00</div>
                             </div>
                             <div>
-                                <div class="text-[11px] font-bold uppercase text-subtle">Lucro</div>
+                                <div class="text-[11px] font-bold uppercase text-subtle">Lucro (50%)</div>
                                 <div class="text-sm sm:text-2xl font-black font-mono accent-text break-words" id="mesLuc">R$ 0,00</div>
                             </div>
                         </div>
@@ -403,8 +433,8 @@
                             <div class="flex flex-wrap gap-2 text-xs font-bold" id="resumoPagamento"></div>
                         </div>
                         <div class="no-print">
-                            <button type="button" onclick="baixarRelatorioCSV()" class="accent-bg text-white text-xs font-bold px-3 py-2 rounded-xl flex items-center gap-2">
-                                <i class="fa-solid fa-file-csv"></i> Baixar relatório do mês (CSV)
+                            <button type="button" onclick="abrirPainelMes()" class="accent-bg text-white text-xs font-bold px-3 py-2 rounded-xl flex items-center gap-2">
+                                <i class="fa-solid fa-table"></i> Ver planilha do mês
                             </button>
                         </div>
                     </section>
@@ -765,6 +795,61 @@
          style="bottom: calc(1rem + env(safe-area-inset-bottom));">
         <span id="toastTexto"></span>
         <button id="toastDesfazer" type="button" onclick="desfazerToast()" class="text-amber-300 font-black uppercase text-xs">Desfazer</button>
+    </div>
+
+
+    <!-- PAINEL DO MÊS: PLANILHA + COMPARAÇÃO -->
+    <div id="painelMes" class="hidden-app no-print" role="dialog" aria-modal="true" aria-labelledby="painelMesTitulo" onclick="if (event.target === this) fecharPainelMes()">
+        <div class="painel-mes-card card-bg border shadow">
+            <div class="flex items-start justify-between gap-3 mb-4">
+                <div>
+                    <h2 id="painelMesTitulo" class="text-xl font-black tracking-tight">Planilha do mês</h2>
+                    <p id="painelMesSubtitulo" class="text-xs text-subtle font-medium mt-1"></p>
+                </div>
+                <button type="button" id="btnFecharPainelMes" onclick="fecharPainelMes()" class="input-bg border rounded-xl px-3 py-2 text-xs font-bold flex items-center gap-2" aria-label="Fechar painel do mês">
+                    <i class="fa-solid fa-xmark"></i> Fechar
+                </button>
+            </div>
+
+            <div id="painelMesResumo" class="painel-mes-resumo mb-5"></div>
+
+            <section class="mb-5">
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+                    <h3 class="text-sm font-black">Comparação com os outros meses</h3>
+                    <div class="flex flex-wrap gap-3 text-[11px] font-bold text-subtle">
+                        <span><span class="painel-mes-legenda-dot" style="background:#4A74A7"></span>Entradas</span>
+                        <span><span class="painel-mes-legenda-dot" style="background:#C724B1"></span>Lucro (50%)</span>
+                        <span><span class="painel-mes-legenda-dot" style="background:#dc2626"></span>Saídas</span>
+                    </div>
+                </div>
+                <div class="painel-mes-grafico-wrap">
+                    <div id="painelMesGrafico" class="painel-mes-grafico"></div>
+                </div>
+                <p class="text-[11px] text-subtle mt-2">Gráfico dos últimos 12 meses até o mês consultado. Passe o dedo ou o mouse sobre uma barra para ver o valor.</p>
+            </section>
+
+            <section>
+                <h3 class="text-sm font-black mb-2">Planilha do mês</h3>
+                <div class="painel-mes-tabela-wrap">
+                    <table class="painel-mes-tabela">
+                        <thead>
+                            <tr>
+                                <th>Data</th>
+                                <th>Tipo</th>
+                                <th>Descrição</th>
+                                <th>Cliente</th>
+                                <th>Pagamento / Categoria</th>
+                                <th>Forma</th>
+                                <th>Valor (R$)</th>
+                            </tr>
+                        </thead>
+                        <tbody id="painelMesTabela"></tbody>
+                        <tfoot id="painelMesTotais"></tfoot>
+                    </table>
+                </div>
+                <p class="text-[11px] text-subtle mt-2">Regra do lucro: metade de cada venda é lucro e a outra metade vai para o caixa de reposição. As saídas aparecem separadas na planilha e no gráfico.</p>
+            </section>
+        </div>
     </div>
 
     <script src="./app.js"></script>

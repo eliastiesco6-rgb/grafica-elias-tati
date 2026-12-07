@@ -199,7 +199,7 @@
             setInterval(verificarVirada, 60000);
             document.addEventListener('visibilitychange', function () { if (!document.hidden) verificarVirada(); });
             // Esc fecha o menu no celular
-            document.addEventListener('keydown', function (e) { if (e.key === 'Escape') fecharMenu(); });
+            document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { fecharMenu(); fecharPainelMes(); } });
 
             auth.onAuthStateChanged(function (user) {
                 if (user) {
@@ -211,6 +211,7 @@
                 } else {
                     pararEscutas();
                     fecharMenu();
+                    fecharPainelMes();
                     document.getElementById('telaApp').classList.add('hidden-app');
                     document.getElementById('toast').classList.add('hidden-app');
                     document.getElementById('telaLogin').classList.remove('hidden-app');
@@ -921,16 +922,6 @@
             document.getElementById('qtdHoje').textContent = vendasHoje.length + ' venda(s) · ' + saidasHoje.length + ' saída(s)';
         }
 
-        function csvCampo(valor) {
-            var t = String(valor == null ? '' : valor);
-            if (t.indexOf(';') !== -1 || t.indexOf('"') !== -1 || t.indexOf('\n') !== -1) {
-                return '"' + t.replace(/"/g, '""') + '"';
-            }
-            return t;
-        }
-        function valorCSV(valor) {
-            return Number(valor || 0).toFixed(2).replace('.', ',');
-        }
         function dataCSV(iso) {
             var d = new Date(iso);
             if (isNaN(d)) return '';
@@ -962,36 +953,136 @@
                 if (btn) { btn.disabled = false; btn.innerHTML = '<i class="fa-solid fa-cloud-arrow-down"></i> Baixar backup completo (JSON)'; }
             });
         }
-        function baixarRelatorioCSV() {
-            var mes = mesSelecionado() || (new Date().getFullYear() + '-' + pad(new Date().getMonth() + 1));
-            var linhas = [];
-            linhas.push(['Data', 'Tipo', 'Descrição', 'Cliente', 'Pagamento / Categoria', 'Forma', 'Valor (R$)'].join(';'));
+        function metadeCentavos(totalCentavos) {
+            return Math.round(totalCentavos / 2);
+        }
+        function nomeMesPainel(mes) {
+            var p = String(mes || '').split('-').map(Number);
+            if (!p[0] || !p[1]) return 'Mês consultado';
+            var texto = new Date(p[0], p[1] - 1, 1).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
+            return texto.charAt(0).toUpperCase() + texto.slice(1);
+        }
+        function fecharPainelMes() {
+            var painel = document.getElementById('painelMes');
+            if (painel) painel.classList.add('hidden-app');
+            document.body.style.overflow = '';
+        }
+        function metricaPainel(rotulo, valor, detalhe, cor) {
+            return '<div class="painel-mes-metrica">' +
+                '<div class="text-[10px] font-black uppercase tracking-wider text-subtle">' + escapeHtml(rotulo) + '</div>' +
+                '<div class="text-base sm:text-xl font-black font-mono break-words mt-1"' + (cor ? ' style="color:' + cor + '"' : '') + '>' + formatarReais(valor) + '</div>' +
+                '<div class="text-[11px] text-subtle mt-1">' + escapeHtml(detalhe) + '</div></div>';
+        }
+        function renderPainelMes(mes, comparacao, erroGrafico) {
+            var ent = somaCent(vendasMes);
+            var sai = somaCent(saidasMes);
+            var lucro = metadeCentavos(ent);
+            var reposicao = ent - lucro;
+            var saldo = ent - sai;
+
+            document.getElementById('painelMesTitulo').textContent = 'Planilha de ' + nomeMesPainel(mes).toLowerCase();
+            document.getElementById('painelMesSubtitulo').textContent = vendasMes.length + ' venda(s) · ' + saidasMes.length + ' saída(s) · lucro e reposição são metade das vendas';
+            document.getElementById('painelMesResumo').innerHTML =
+                metricaPainel('Entradas', ent, 'Total vendido no mês') +
+                metricaPainel('Caixa de reposição', reposicao, '50% das vendas', '#4A74A7') +
+                metricaPainel('Lucro', lucro, '50% das vendas', '#C724B1') +
+                metricaPainel('Saídas', sai, 'Total de saídas', '#dc2626') +
+                metricaPainel('Saldo do mês', saldo, 'Entradas − saídas', saldo < 0 ? '#dc2626' : '#16a34a');
+
             var todos = [];
             vendasMes.forEach(function (v) { todos.push({ tipo: 'Venda', data: v.data, obs: v.obs, cliente: v.cliente || '', detalhe: nomePagamento(v.pagamento), forma: '', valor: toCentavos(v.valor) }); });
             saidasMes.forEach(function (s) { todos.push({ tipo: 'Saída', data: s.data, obs: s.obs, cliente: '', detalhe: nomeCategoria(s.categoria), forma: s.forma === 'dinheiro' ? 'Dinheiro do caixa' : 'Pix / Cartão / Conta', valor: -toCentavos(s.valor) }); });
             todos.sort(function (a, b) { return new Date(a.data) - new Date(b.data); });
-            if (todos.length === 0) {
-                alert('Nenhum lançamento neste mês para baixar.');
+
+            document.getElementById('painelMesTabela').innerHTML = todos.length === 0
+                ? '<tr><td colspan="7" class="text-center text-subtle italic py-8">Nenhum lançamento neste mês.</td></tr>'
+                : todos.map(function (r) {
+                    return '<tr>' +
+                        '<td class="whitespace-nowrap">' + escapeHtml(dataCSV(r.data)) + '</td>' +
+                        '<td class="font-bold">' + escapeHtml(r.tipo) + '</td>' +
+                        '<td>' + escapeHtml(r.obs || '') + '</td>' +
+                        '<td>' + escapeHtml(r.cliente || '—') + '</td>' +
+                        '<td>' + escapeHtml(r.detalhe || '—') + '</td>' +
+                        '<td>' + escapeHtml(r.forma || '—') + '</td>' +
+                        '<td style="color:' + (r.valor < 0 ? '#dc2626' : '#16a34a') + '">' + formatarReais(r.valor) + '</td>' +
+                        '</tr>';
+                }).join('');
+
+            function linhaTotal(rotulo, valor, cor) {
+                return '<tr><td colspan="6">' + escapeHtml(rotulo) + '</td><td' + (cor ? ' style="color:' + cor + '"' : '') + '>' + formatarReais(valor) + '</td></tr>';
+            }
+            document.getElementById('painelMesTotais').innerHTML =
+                linhaTotal('Total de entradas', ent, '#16a34a') +
+                linhaTotal('Total de saídas', -sai, '#dc2626') +
+                linhaTotal('Caixa de reposição (50% das vendas)', reposicao, '#4A74A7') +
+                linhaTotal('Lucro do mês (50% das vendas)', lucro, '#C724B1') +
+                linhaTotal('Saldo do mês (entradas − saídas)', saldo, saldo < 0 ? '#dc2626' : '#16a34a');
+
+            var grafico = document.getElementById('painelMesGrafico');
+            if (erroGrafico) {
+                grafico.innerHTML = '<div class="w-full grid place-items-center text-center text-xs font-bold text-subtle px-4">Não foi possível carregar a comparação agora.<br>' + escapeHtml(erroGrafico) + '</div>';
                 return;
             }
-            todos.forEach(function (r) {
-                linhas.push([dataCSV(r.data), r.tipo, csvCampo(r.obs), csvCampo(r.cliente), csvCampo(r.detalhe), csvCampo(r.forma), valorCSV(r.valor / 100)].join(';'));
+            if (!comparacao) {
+                grafico.innerHTML = '<div class="w-full grid place-items-center text-center text-xs font-bold text-subtle">Carregando comparação dos meses...</div>';
+                return;
+            }
+            var maximo = 0;
+            comparacao.forEach(function (m) { maximo = Math.max(maximo, m.entradas, m.lucro, m.saidas); });
+            function altura(valor) { return maximo > 0 ? Math.max(2, Math.round(valor / maximo * 100)) : 2; }
+            grafico.innerHTML = comparacao.map(function (m) {
+                var p = m.mes.split('-').map(Number);
+                var rotulo = new Date(p[0], p[1] - 1, 1).toLocaleDateString('pt-BR', { month: 'short' }).replace('.', '') + '/' + String(p[0]).slice(2);
+                return '<div class="painel-mes-coluna' + (m.mes === mes ? ' selecionado' : '') + '">' +
+                    '<div class="painel-mes-barras">' +
+                        '<div class="painel-mes-barra entradas" style="height:' + altura(m.entradas) + '%" title="Entradas de ' + escapeHtml(nomeMesPainel(m.mes)) + ': ' + formatarReais(m.entradas) + '"></div>' +
+                        '<div class="painel-mes-barra lucro" style="height:' + altura(m.lucro) + '%" title="Lucro (50%) de ' + escapeHtml(nomeMesPainel(m.mes)) + ': ' + formatarReais(m.lucro) + '"></div>' +
+                        '<div class="painel-mes-barra saidas" style="height:' + altura(m.saidas) + '%" title="Saídas de ' + escapeHtml(nomeMesPainel(m.mes)) + ': ' + formatarReais(m.saidas) + '"></div>' +
+                    '</div>' +
+                    '<div class="painel-mes-rotulo">' + escapeHtml(rotulo) + (m.mes === mes ? '<br><span style="color:#C724B1">consultado</span>' : '') + '</div>' +
+                    '</div>';
+            }).join('');
+        }
+        function abrirPainelMes() {
+            var mes = mesSelecionado() || (new Date().getFullYear() + '-' + pad(new Date().getMonth() + 1));
+            var painel = document.getElementById('painelMes');
+            renderPainelMes(mes, null, '');
+            painel.classList.remove('hidden-app');
+            document.body.style.overflow = 'hidden';
+            document.getElementById('btnFecharPainelMes').focus();
+
+            var p = mes.split('-').map(Number);
+            var inicioData = new Date(p[0], p[1] - 12, 1);
+            var fimData = new Date(p[0], p[1], 1);
+            var meses = [];
+            var porMes = {};
+            for (var i = 0; i < 12; i++) {
+                var d = new Date(inicioData.getFullYear(), inicioData.getMonth() + i, 1);
+                var chave = d.getFullYear() + '-' + pad(d.getMonth() + 1);
+                var item = { mes: chave, entradas: 0, saidas: 0, lucro: 0 };
+                meses.push(item);
+                porMes[chave] = item;
+            }
+            function somarSnapshot(snap, campo) {
+                snap.forEach(function (doc) {
+                    var dados = doc.data();
+                    var data = new Date(dados.data);
+                    if (isNaN(data)) return;
+                    var chave = data.getFullYear() + '-' + pad(data.getMonth() + 1);
+                    if (porMes[chave]) porMes[chave][campo] += toCentavos(dados.valor);
+                });
+            }
+            Promise.all([
+                db.collection('vendas').where('data', '>=', inicioData.toISOString()).where('data', '<', fimData.toISOString()).get(),
+                db.collection('saidas').where('data', '>=', inicioData.toISOString()).where('data', '<', fimData.toISOString()).get()
+            ]).then(function (snaps) {
+                somarSnapshot(snaps[0], 'entradas');
+                somarSnapshot(snaps[1], 'saidas');
+                meses.forEach(function (m) { m.lucro = metadeCentavos(m.entradas); });
+                if (!painel.classList.contains('hidden-app') && mesSelecionado() === mes) renderPainelMes(mes, meses, '');
+            }).catch(function (err) {
+                if (!painel.classList.contains('hidden-app') && mesSelecionado() === mes) renderPainelMes(mes, null, err.message || 'Tente novamente.');
             });
-            var ent = somaCent(vendasMes);
-            var sai = somaCent(saidasMes);
-            linhas.push('');
-            linhas.push(['', 'Total de entradas', '', '', '', '', valorCSV(ent / 100)].join(';'));
-            linhas.push(['', 'Total de saídas', '', '', '', '', valorCSV(-sai / 100)].join(';'));
-            linhas.push(['', 'Lucro do mês', '', '', '', '', valorCSV((ent - sai) / 100)].join(';'));
-            var csv = '\uFEFF' + linhas.join('\r\n');
-            var blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
-            var a = document.createElement('a');
-            a.href = URL.createObjectURL(blob);
-            a.download = 'relatorio-grafica-' + mes + '.csv';
-            document.body.appendChild(a);
-            a.click();
-            document.body.removeChild(a);
-            setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
         }
 
         function renderMes() {
@@ -999,7 +1090,7 @@
             const sai = somaCent(saidasMes);
             document.getElementById('mesEnt').textContent = formatarReais(ent);
             document.getElementById('mesSai').textContent = formatarReais(sai);
-            corSaldo('mesLuc', ent - sai);
+            corSaldo('mesLuc', metadeCentavos(ent));
 
             const porPag = {};
             vendasMes.forEach(function (v) {

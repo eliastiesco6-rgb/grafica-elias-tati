@@ -20,9 +20,10 @@ quando a conexão volta.
   lista de Fiados).
 - **Caixa do dia:** entradas por forma de pagamento, saídas e resultado
   do dia, com conferência da gaveta.
-- **Relatório do mês:** botão "Baixar relatório do mês (CSV)" na página
-  inicial. O arquivo abre no Excel e no Planilhas Google, com data, tipo,
-  descrição, cliente, pagamento/categoria, forma, valor e os totais do mês.
+- **Planilha do mês:** botão "Ver planilha do mês" na página inicial.
+  Abre um painel com data, tipo, descrição, cliente, pagamento/categoria,
+  forma, valor, totais e gráfico de comparação dos últimos 12 meses.
+  O lucro é metade das vendas; a outra metade é o caixa de reposição.
 - **Produtos rápidos:** botões com os produtos mais vendidos para lançar
   a venda com um toque.
 
@@ -54,4 +55,4 @@ quando a conexão volta.
 ## Backup
 
 - **GitHub:** Code > Download ZIP, de tempos em tempos.
-- **Relatório:** baixe o CSV do mês na página inicial e guarde o arquivo.
+- **Dados:** use o backup completo em JSON nos Ajustes e guarde o arquivo.
