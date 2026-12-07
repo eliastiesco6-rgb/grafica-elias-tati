@@ -139,3 +139,6 @@ desligadas.
   Android acompanhar também a cor escolhida.
 - **Passo 27:** botões e detalhes acompanham automaticamente o fundo;
   a opção separada de cor dos botões foi removida.
+- **Passo 28:** o primeiro manifesto carregado já usa a cor do tema
+  salvo, para a barra inferior do Android nascer na cor certa ao
+  reinstalar o app.

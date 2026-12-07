@@ -5,19 +5,21 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>Controlo de Entradas - Gráfica e Papelaria Elias &amp; Tati</title>
 
-    <!-- APP (PWA) -->
-    <link rel="manifest" href="manifest.json?v=13">
-    <meta name="theme-color" content="#130F40">
+    <!-- APP (PWA): o primeiro manifesto já nasce com a cor do tema salvo -->
     <script>
+        var coresBarrasTema = { branco: '#DCEAF7', preto: '#130F40', marinho: '#081426', 'preto-puro': '#000000' };
+        var temaManifestInicial = 'marinho';
+        var corBarrasInicial = coresBarrasTema.marinho;
         try {
-            var coresBarrasTema = { branco: '#DCEAF7', preto: '#130F40', marinho: '#081426', 'preto-puro': '#000000' };
             var temaSalvoBarras = localStorage.getItem('grafica_theme_bg') || 'marinho';
-            var corBarrasInicial = coresBarrasTema[temaSalvoBarras] || coresBarrasTema.marinho;
-            document.querySelector('meta[name="theme-color"]').setAttribute('content', corBarrasInicial);
-            document.documentElement.style.backgroundColor = corBarrasInicial;
-            var temaManifest = coresBarrasTema[temaSalvoBarras] ? temaSalvoBarras : 'marinho';
-            document.querySelector('link[rel="manifest"]').setAttribute('href', 'manifest-' + temaManifest + '.json?v=26');
+            if (coresBarrasTema[temaSalvoBarras]) {
+                temaManifestInicial = temaSalvoBarras;
+                corBarrasInicial = coresBarrasTema[temaSalvoBarras];
+            }
         } catch (e) {}
+        document.write('<link rel="manifest" href="manifest-' + temaManifestInicial + '.json?v=28">');
+        document.write('<meta name="theme-color" content="' + corBarrasInicial + '">');
+        document.documentElement.style.backgroundColor = corBarrasInicial;
     </script>
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
@@ -1415,6 +1417,6 @@
         </div>
     </div>
 
-    <script src="./app.js?v=28"></script>
+    <script src="./app.js?v=29"></script>
 </body>
 </html>
