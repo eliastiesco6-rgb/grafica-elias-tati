@@ -8,6 +8,15 @@
     <!-- APP (PWA) -->
     <link rel="manifest" href="manifest.json?v=13">
     <meta name="theme-color" content="#130F40">
+    <script>
+        try {
+            var coresBarrasTema = { branco: '#DCEAF7', preto: '#130F40', marinho: '#081426', 'preto-puro': '#000000' };
+            var temaSalvoBarras = localStorage.getItem('grafica_theme_bg') || 'marinho';
+            var corBarrasInicial = coresBarrasTema[temaSalvoBarras] || coresBarrasTema.marinho;
+            document.querySelector('meta[name="theme-color"]').setAttribute('content', corBarrasInicial);
+            document.documentElement.style.backgroundColor = corBarrasInicial;
+        } catch (e) {}
+    </script>
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-title" content="Gráfica E&T">
@@ -1416,6 +1425,6 @@
         </div>
     </div>
 
-    <script src="./app.js?v=25"></script>
+    <script src="./app.js?v=26"></script>
 </body>
 </html>

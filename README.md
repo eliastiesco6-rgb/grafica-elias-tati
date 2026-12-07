@@ -48,7 +48,8 @@ e sincronizam com a nuvem quando a conexão volta.
 
 O visual usa vidro fosco (glassmorphism) com as paletas azul premium,
 Tokyo Night (roxo) e preto. Em **Ajustes > Aparência**, dá para escolher
-**Preto** no fundo e também nos ícones/detalhes. As animações incluem:
+**Preto** no fundo e também nos ícones/detalhes. As barras do celular
+acompanham a cor do fundo escolhido. As animações incluem:
 
 - entrada suave ao trocar de aba, com os cartões aparecendo em cascata;
 - menu lateral deslizando com fundo escuro aparecendo aos poucos;
@@ -129,3 +130,4 @@ desligadas.
   aparelho.
 - **Passo 24:** cor preta disponível no fundo e nos ícones/detalhes da
   Aparência.
+- **Passo 25:** barras do celular acompanham a cor do tema escolhido.

@@ -2179,9 +2179,21 @@
         });
 
         // ---------- TEMAS ----------
+        function atualizarCorBarrasSistema(cor) {
+            const cores = { branco: '#DCEAF7', preto: '#130F40', marinho: '#081426', 'preto-puro': '#000000' };
+            const corBarras = cores[cor] || cores.marinho;
+            document.querySelectorAll('meta[name="theme-color"]').forEach(meta => meta.remove());
+            const meta = document.createElement('meta');
+            meta.setAttribute('name', 'theme-color');
+            meta.setAttribute('content', corBarras);
+            document.head.appendChild(meta);
+            document.documentElement.style.backgroundColor = corBarras;
+        }
+
         function alterarFundo(cor) {
             document.body.classList.remove('theme-bg-branco', 'theme-bg-preto', 'theme-bg-marinho', 'theme-bg-preto-puro');
             document.body.classList.add('theme-bg-' + cor);
+            atualizarCorBarrasSistema(cor);
             try { localStorage.setItem('grafica_theme_bg', cor); } catch (e) {}
         }
 
