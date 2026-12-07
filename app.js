@@ -2180,13 +2180,13 @@
 
         // ---------- TEMAS ----------
         function alterarFundo(cor) {
-            document.body.classList.remove('theme-bg-branco', 'theme-bg-preto', 'theme-bg-marinho');
+            document.body.classList.remove('theme-bg-branco', 'theme-bg-preto', 'theme-bg-marinho', 'theme-bg-preto-puro');
             document.body.classList.add('theme-bg-' + cor);
             try { localStorage.setItem('grafica_theme_bg', cor); } catch (e) {}
         }
 
         function alterarDetalhes(cor) {
-            document.body.classList.remove('theme-accent-azul', 'theme-accent-rosa', 'theme-accent-amarelo', 'theme-accent-vinho', 'theme-accent-branco');
+            document.body.classList.remove('theme-accent-azul', 'theme-accent-rosa', 'theme-accent-amarelo', 'theme-accent-vinho', 'theme-accent-branco', 'theme-accent-preto');
             document.body.classList.add('theme-accent-' + cor);
             try { localStorage.setItem('grafica_theme_accent', cor); } catch (e) {}
         }

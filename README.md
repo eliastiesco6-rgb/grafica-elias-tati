@@ -40,14 +40,15 @@ e sincronizam com a nuvem quando a conexão volta.
   forma, valor, totais e gráfico de comparação dos últimos 12 meses.
   Entradas são valores recebidos no mês (fiado só quando a parcela é paga).
   O lucro é metade do recebido; a outra metade é o caixa de reposição.
-- **Ajustes:** temas azul/roxo, opção para ativar ou desativar as
+- **Ajustes:** temas azul/roxo/preto, opção para ativar ou desativar as
   animações, taxa de atualização atual do aparelho, instalação do app
   e backup completo dos dados em JSON.
 
 ## Visual e animações
 
-O visual usa vidro fosco (glassmorphism) com as paletas azul premium e
-Tokyo Night (roxo). As animações incluem:
+O visual usa vidro fosco (glassmorphism) com as paletas azul premium,
+Tokyo Night (roxo) e preto. Em **Ajustes > Aparência**, dá para escolher
+**Preto** no fundo e também nos ícones/detalhes. As animações incluem:
 
 - entrada suave ao trocar de aba, com os cartões aparecendo em cascata;
 - menu lateral deslizando com fundo escuro aparecendo aos poucos;
@@ -126,3 +127,5 @@ desligadas.
   movimentos leves e vidro menos pesado no celular.
 - **Passo 23:** Ajustes mostra a taxa de atualização atual medida no
   aparelho.
+- **Passo 24:** cor preta disponível no fundo e nos ícones/detalhes da
+  Aparência.

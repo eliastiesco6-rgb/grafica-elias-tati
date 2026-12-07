@@ -42,15 +42,32 @@
         body.theme-bg-marinho .text-subtle { color: #b9cbe4; }
         body.theme-bg-marinho .border-subtle { border-color: rgba(74, 116, 167, 0.30); }
 
+        body.theme-bg-preto-puro { color-scheme: dark; background: radial-gradient(900px 560px at 92% -12%, rgba(255, 255, 255, 0.08), transparent 62%), radial-gradient(820px 520px at -12% 4%, rgba(255, 255, 255, 0.05), transparent 60%), linear-gradient(160deg, #050505 0%, #000000 56%, #000000 100%); background-color: #000000; color: #ffffff; }
+        body.theme-bg-preto-puro .card-bg { background: linear-gradient(145deg, rgba(28, 28, 28, 0.92), rgba(10, 10, 10, 0.88)); -webkit-backdrop-filter: blur(20px) saturate(120%); backdrop-filter: blur(20px) saturate(120%); border-color: rgba(255, 255, 255, 0.14); box-shadow: 0 18px 44px rgba(0, 0, 0, 0.62), inset 0 1px 0 rgba(255, 255, 255, 0.05); color: #ffffff; }
+        body.theme-bg-preto-puro .input-bg { background: rgba(10, 10, 10, 0.92); border-color: rgba(255, 255, 255, 0.22); color: #ffffff; }
+        body.theme-bg-preto-puro .text-subtle { color: #bdbdbd; }
+        body.theme-bg-preto-puro .border-subtle { border-color: rgba(255, 255, 255, 0.14); }
+        body.theme-bg-preto-puro #sidebar, body.theme-bg-preto-puro #topbar { color: #ffffff; border-color: rgba(255, 255, 255, 0.14) !important; background: linear-gradient(160deg, rgba(18, 18, 18, 0.97), rgba(0, 0, 0, 0.98)) !important; box-shadow: 0 18px 44px rgba(0, 0, 0, 0.58); }
+        body.theme-bg-preto-puro #sidebar .text-subtle, body.theme-bg-preto-puro #topbar .text-subtle { color: rgba(255, 255, 255, 0.68) !important; }
+        body.theme-bg-preto-puro #sidebar .border-subtle { border-color: rgba(255, 255, 255, 0.12) !important; }
+        body.theme-bg-preto-puro #sidebar .nav-item { color: rgba(255, 255, 255, 0.76); }
+        body.theme-bg-preto-puro #sidebar .nav-item:hover { background: rgba(255, 255, 255, 0.09); color: #ffffff; }
+        body.theme-bg-preto-puro #aba-inicio > section:first-of-type { border-color: rgba(255, 255, 255, 0.18) !important; background: radial-gradient(420px 260px at 108% -28%, rgba(255, 255, 255, 0.14), transparent 62%), linear-gradient(135deg, #262626 0%, #0a0a0a 52%, #000000 100%) !important; box-shadow: 0 24px 52px rgba(0, 0, 0, 0.62), inset 0 1px 0 rgba(255, 255, 255, 0.08) !important; }
+        body.theme-bg-preto-puro #aba-inicio > section:first-of-type .text-subtle { color: rgba(255, 255, 255, 0.72) !important; }
+        body.theme-bg-preto-puro #hojeSai { color: #e5e5e5 !important; }
+        body.theme-bg-preto-puro #aba-inicio > section:last-of-type > button i { background: linear-gradient(135deg, #262626, #000000); box-shadow: 0 10px 24px rgba(0, 0, 0, 0.52), inset 0 0 0 1px rgba(255, 255, 255, 0.16); }
+        body.theme-bg-preto-puro #listaVendas > div, body.theme-bg-preto-puro #listaSaidas > div, body.theme-bg-preto-puro #listaFiados > div, body.theme-bg-preto-puro #listaPedidos > div { background: rgba(255, 255, 255, 0.045); border-color: rgba(255, 255, 255, 0.12); }
+        body.theme-bg-preto-puro #telaLogin .card-bg::before { background: radial-gradient(circle, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0) 68%); }
+
         /* TEMAS DE COR DOS ÍCONES E DESTAQUES */
         .theme-accent-azul .accent-text { color: #5B2A86 !important; }
-        body.theme-bg-preto.theme-accent-azul .accent-text, body.theme-bg-marinho.theme-accent-azul .accent-text { color: #FF7EE3 !important; }
+        body.theme-bg-preto.theme-accent-azul .accent-text, body.theme-bg-marinho.theme-accent-azul .accent-text, body.theme-bg-preto-puro.theme-accent-azul .accent-text { color: #FF7EE3 !important; }
         .theme-accent-azul .accent-bg { background: linear-gradient(120deg, #4A74A7 0%, #5B2A86 58%, #C724B1 125%) !important; color: #ffffff !important; }
         .theme-accent-azul .accent-bg:hover { filter: brightness(1.08); }
         .theme-accent-azul .accent-ring:focus { --tw-ring-color: #C724B1 !important; }
 
         .theme-accent-rosa .accent-text { color: #C724B1 !important; }
-        body.theme-bg-preto.theme-accent-rosa .accent-text, body.theme-bg-marinho.theme-accent-rosa .accent-text { color: #FF7EE3 !important; }
+        body.theme-bg-preto.theme-accent-rosa .accent-text, body.theme-bg-marinho.theme-accent-rosa .accent-text, body.theme-bg-preto-puro.theme-accent-rosa .accent-text { color: #FF7EE3 !important; }
         .theme-accent-rosa .accent-bg { background: linear-gradient(120deg, #5B2A86 0%, #C724B1 58%, #FF7EE3 125%) !important; color: #ffffff !important; }
         .theme-accent-rosa .accent-bg:hover { filter: brightness(1.08); }
         .theme-accent-rosa .accent-ring:focus { --tw-ring-color: #FF7EE3 !important; }
@@ -61,16 +78,25 @@
         .theme-accent-amarelo .accent-ring:focus { --tw-ring-color: #eab308 !important; }
 
         .theme-accent-vinho .accent-text { color: #5B2A86 !important; }
-        body.theme-bg-preto.theme-accent-vinho .accent-text, body.theme-bg-marinho.theme-accent-vinho .accent-text { color: #FF7EE3 !important; }
+        body.theme-bg-preto.theme-accent-vinho .accent-text, body.theme-bg-marinho.theme-accent-vinho .accent-text, body.theme-bg-preto-puro.theme-accent-vinho .accent-text { color: #FF7EE3 !important; }
         .theme-accent-vinho .accent-bg { background: linear-gradient(120deg, #130F40 0%, #5B2A86 62%, #C724B1 125%) !important; color: #ffffff !important; }
         .theme-accent-vinho .accent-bg:hover { filter: brightness(1.1); }
         .theme-accent-vinho .accent-ring:focus { --tw-ring-color: #5B2A86 !important; }
 
         .theme-accent-branco .accent-text { color: #142A44 !important; }
-        body.theme-bg-preto.theme-accent-branco .accent-text, body.theme-bg-marinho.theme-accent-branco .accent-text { color: #DCEAF7 !important; }
+        body.theme-bg-preto.theme-accent-branco .accent-text, body.theme-bg-marinho.theme-accent-branco .accent-text, body.theme-bg-preto-puro.theme-accent-branco .accent-text { color: #DCEAF7 !important; }
         .theme-accent-branco .accent-bg { background: linear-gradient(120deg, #ffffff, #DCEAF7) !important; color: #081426 !important; }
         .theme-accent-branco .accent-bg:hover { filter: brightness(1.03); }
         .theme-accent-branco .accent-ring:focus { --tw-ring-color: #DCEAF7 !important; }
+
+        .theme-accent-preto .accent-text { color: #111111 !important; }
+        body.theme-bg-preto.theme-accent-preto .accent-text, body.theme-bg-marinho.theme-accent-preto .accent-text, body.theme-bg-preto-puro.theme-accent-preto .accent-text { color: #f5f5f5 !important; }
+        .theme-accent-preto .accent-bg { background: linear-gradient(120deg, #000000 0%, #262626 100%) !important; color: #ffffff !important; box-shadow: 0 10px 26px rgba(0, 0, 0, 0.42), inset 0 0 0 1px rgba(255, 255, 255, 0.16) !important; }
+        .theme-accent-preto .accent-bg:hover { filter: brightness(1.18); }
+        .theme-accent-preto .accent-ring:focus { --tw-ring-color: #737373 !important; }
+        body.theme-accent-preto #btnSalvar, body.theme-accent-preto #btnSalvarSaida, body.theme-accent-preto #btnSalvarPedido { background: linear-gradient(120deg, #000000 0%, #262626 100%) !important; box-shadow: 0 12px 28px rgba(0, 0, 0, 0.48), inset 0 0 0 1px rgba(255, 255, 255, 0.16) !important; }
+        body.theme-accent-preto #aba-inicio > section:last-of-type > button i { background: linear-gradient(135deg, #262626, #000000); box-shadow: 0 10px 24px rgba(0, 0, 0, 0.48), inset 0 0 0 1px rgba(255, 255, 255, 0.16); }
+        body.theme-accent-preto input:focus, body.theme-accent-preto select:focus { box-shadow: 0 0 0 3px rgba(115, 115, 115, 0.28), 0 0 18px rgba(0, 0, 0, 0.24) !important; }
 
         /* ===== VISUAL MINIMALISTA COM VIDRO + ANIMAÇÕES ===== */
         body { -webkit-font-smoothing: antialiased; letter-spacing: -0.01em; }
@@ -1247,6 +1273,7 @@
                                     <option value="branco">Azul claro premium</option>
                                     <option value="preto">Tokyo Night (roxo)</option>
                                     <option value="marinho">Azul profundo + roxo</option>
+                                    <option value="preto-puro">Preto</option>
                                 </select>
                             </div>
                             <div>
@@ -1257,6 +1284,7 @@
                                     <option value="amarelo">Amarelo</option>
                                     <option value="vinho">Roxo profundo</option>
                                     <option value="branco">Branco</option>
+                                    <option value="preto">Preto</option>
                                 </select>
                             </div>
                         </div>
@@ -1388,6 +1416,6 @@
         </div>
     </div>
 
-    <script src="./app.js?v=24"></script>
+    <script src="./app.js?v=25"></script>
 </body>
 </html>
