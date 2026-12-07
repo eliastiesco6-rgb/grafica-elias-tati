@@ -59,6 +59,10 @@ Tokyo Night (roxo). As animações incluem:
 - métricas da planilha em cascata e barras do gráfico crescendo;
 - itens das listas aparecendo de forma leve.
 
+As animações foram otimizadas com `transform` e `opacity` para rodar
+de forma fluida em telas de até 120 Hz, quando o aparelho e a
+configuração da tela permitem essa taxa.
+
 Em **Ajustes > Aparência**, a opção **Animações do app** permite ativar
 ou desativar os movimentos; a escolha fica salva no aparelho. Se o
 aparelho estiver configurado para reduzir movimento
@@ -114,3 +118,5 @@ desligadas.
   janelas, aviso, listas e gráfico do mês, com README atualizado.
 - **Passo 21:** opção em Ajustes para ativar ou desativar as animações,
   com a escolha salva no aparelho.
+- **Passo 22:** animações otimizadas para telas de até 120 Hz, com
+  movimentos leves e vidro menos pesado no celular.

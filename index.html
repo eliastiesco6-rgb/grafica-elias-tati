@@ -568,6 +568,76 @@
             transform: none !important;
         }
         body.sem-animacoes #aba-inicio > section:first-of-type::after { display: none !important; }
+
+        /* ===== PASSO 22: FLUIDEZ PARA TELAS DE ATÉ 120 HZ =====
+           O navegador acompanha a taxa da tela do aparelho. Para aproveitar
+           telas de 90/120 Hz, as animações usam principalmente transform e
+           opacity, que a placa gráfica consegue mover sem redesenhar a página. */
+        @keyframes paginaEntrar {
+            from { opacity: 0; transform: translate3d(0, 14px, 0) scale(0.994); }
+            to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+        }
+        @keyframes cartaoEntrar {
+            from { opacity: 0; transform: translate3d(0, 12px, 0) scale(0.988); }
+            to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+        }
+        @keyframes itemEntrar {
+            from { opacity: 0; transform: translate3d(0, 7px, 0); }
+            to { opacity: 1; transform: translate3d(0, 0, 0); }
+        }
+        @keyframes modalEntrar {
+            from { opacity: 0; transform: translate3d(0, 20px, 0) scale(0.968); }
+            to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+        }
+        @keyframes toastEntrar {
+            from { opacity: 0; transform: translate3d(-50%, 16px, 0) scale(0.972); }
+            to { opacity: 1; transform: translate3d(-50%, 0, 0) scale(1); }
+        }
+        @keyframes loginEntrar {
+            from { opacity: 0; transform: translate3d(0, 22px, 0) scale(0.972); }
+            to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+        }
+
+        /* Evita transições de sombra/fundo durante os movimentos */
+        .card-bg { transition: transform 0.24s cubic-bezier(0.22, 0.8, 0.32, 1); }
+        .nav-item { transition: transform 0.16s cubic-bezier(0.22, 0.8, 0.32, 1); }
+        button, .btn-pag { transition: transform 0.16s cubic-bezier(0.22, 0.8, 0.32, 1); }
+        #listaVendas > div, #listaSaidas > div, #listaFiados > div,
+        #listaPedidos > div, #listaCatalogo > div, #listaOrcamentos > div {
+            transition: transform 0.18s cubic-bezier(0.22, 0.8, 0.32, 1);
+        }
+        #sidebar { transition: transform 0.32s cubic-bezier(0.22, 0.8, 0.32, 1); }
+        #aba-inicio > section:last-of-type > button i {
+            transition: transform 0.26s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+        .painel-mes-barra { transition: opacity 0.16s ease; }
+        @media (hover: hover) {
+            .painel-mes-barra:hover { filter: none; opacity: 0.84; }
+        }
+
+        /* Elementos que realmente se movem ficam prontos para a placa gráfica */
+        #sidebar, #toast,
+        #painelMes .painel-mes-card,
+        #scannerCodigo .scanner-caixa,
+        #infoProduto .info-produto-caixa {
+            backface-visibility: hidden;
+            -webkit-backface-visibility: hidden;
+        }
+        #toast { will-change: transform, opacity; }
+
+        /* No celular, vidro mais leve: mantém o visual e reduz o trabalho por quadro */
+        @media (max-width: 767px) {
+            .card-bg, #sidebar, #topbar {
+                -webkit-backdrop-filter: blur(10px) saturate(140%);
+                backdrop-filter: blur(10px) saturate(140%);
+            }
+            #painelMes, #scannerCodigo, #infoProduto {
+                -webkit-backdrop-filter: blur(5px);
+                backdrop-filter: blur(5px);
+            }
+            #telaApp #sidebar { transform: translate3d(-100%, 0, 0) !important; }
+            #telaApp #sidebar.aberto { transform: translate3d(0, 0, 0) !important; }
+        }
     </style>
 </head>
 <body class="theme-bg-marinho theme-accent-azul min-h-screen font-sans transition-colors duration-200">
@@ -1311,6 +1381,6 @@
         </div>
     </div>
 
-    <script src="./app.js?v=22"></script>
+    <script src="./app.js?v=23"></script>
 </body>
 </html>
