@@ -49,7 +49,10 @@ e sincronizam com a nuvem quando a conexão volta.
 O visual usa vidro fosco (glassmorphism) com as paletas azul premium,
 Tokyo Night (roxo) e preto. Em **Ajustes > Aparência**, dá para escolher
 **Preto** no fundo e também nos ícones/detalhes. As barras do celular
-acompanham a cor do fundo escolhido. As animações incluem:
+acompanham a cor do fundo escolhido. A barra inferior do Android usa
+um manifesto do app para cada tema; numa instalação antiga, ela pode
+atualizar só quando o Chrome atualizar o app instalado ou após
+reinstalar o app com o tema desejado ativo. As animações incluem:
 
 - entrada suave ao trocar de aba, com os cartões aparecendo em cascata;
 - menu lateral deslizando com fundo escuro aparecendo aos poucos;
@@ -131,3 +134,5 @@ desligadas.
 - **Passo 24:** cor preta disponível no fundo e nos ícones/detalhes da
   Aparência.
 - **Passo 25:** barras do celular acompanham a cor do tema escolhido.
+- **Passo 26:** manifesto do app por tema para a barra inferior do
+  Android acompanhar também a cor escolhida.

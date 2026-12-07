@@ -4,8 +4,10 @@
 // usam cache primeiro: o app abre na hora, mesmo com internet fraca, e a
 // cópia é atualizada em segundo plano. Chamadas ao Firebase nunca passam
 // pelo cache do service worker.
-const VERSAO = 'grafica-v22';
-const ARQUIVOS = ['./', './index.html', './app.js?v=26', './manifest.json?v=13', './icon-192.png?v=13', './icon-512.png?v=13'];
+const VERSAO = 'grafica-v23';
+const ARQUIVOS = ['./', './index.html', './app.js?v=27', './manifest.json?v=26', './manifest-branco.json?v=26', './manifest-preto.json?v=26', './manifest-marinho.json?v=26', './manifest-preto-puro.json?v=26', './icon-192.png?v=13', './icon-512.png?v=13'];
+const CACHE_TEMA_BARRAS = 'grafica-tema-barras';
+const CORES_TEMA_BARRAS = { branco: '#DCEAF7', preto: '#130F40', marinho: '#081426', 'preto-puro': '#000000' };
 
 self.addEventListener('install', function (e) {
     e.waitUntil(caches.open(VERSAO).then(function (c) { return c.addAll(ARQUIVOS); }));
@@ -15,7 +17,7 @@ self.addEventListener('install', function (e) {
 self.addEventListener('activate', function (e) {
     e.waitUntil(
         caches.keys().then(function (nomes) {
-            return Promise.all(nomes.filter(function (n) { return n !== VERSAO; }).map(function (n) { return caches.delete(n); }));
+            return Promise.all(nomes.filter(function (n) { return n !== VERSAO && n !== CACHE_TEMA_BARRAS; }).map(function (n) { return caches.delete(n); }));
         })
     );
     self.clients.claim();
@@ -26,10 +28,52 @@ function ehEstatico(url) {
         /cdn\.tailwindcss\.com|cdnjs\.cloudflare\.com|gstatic\.com|cdn\.jsdelivr\.net|unpkg\.com/.test(url.hostname);
 }
 
+self.addEventListener('message', function (e) {
+    const dados = e.data || {};
+    if (dados.type !== 'grafica-tema-barras' || !CORES_TEMA_BARRAS[dados.tema]) return;
+    e.waitUntil(
+        caches.open(CACHE_TEMA_BARRAS).then(function (c) {
+            return c.put('./tema-barras.txt', new Response(dados.tema, { headers: { 'Content-Type': 'text/plain' } }));
+        })
+    );
+});
+
+function aplicarTemaManifest(manifest, tema) {
+    const cor = CORES_TEMA_BARRAS[tema] || CORES_TEMA_BARRAS.marinho;
+    manifest.background_color = cor;
+    manifest.theme_color = cor;
+    return manifest;
+}
+
+async function responderManifestTema(req) {
+    let resp;
+    try {
+        resp = await fetch(req);
+    } catch (e) {
+        resp = await caches.match(req);
+    }
+    if (!resp) return resp;
+    const manifest = await resp.clone().json();
+    let tema = 'marinho';
+    try {
+        const cacheTema = await caches.open(CACHE_TEMA_BARRAS);
+        const registro = await cacheTema.match('./tema-barras.txt');
+        if (registro) tema = (await registro.text()).trim();
+    } catch (e) {}
+    return new Response(JSON.stringify(aplicarTemaManifest(manifest, tema)), {
+        headers: { 'Content-Type': 'application/manifest+json', 'Cache-Control': 'no-store' }
+    });
+}
+
 self.addEventListener('fetch', function (e) {
     const req = e.request;
     if (req.method !== 'GET') return;
     const url = new URL(req.url);
+
+    if (url.origin === self.location.origin && /\/manifest(?:-[a-z-]+)?\.json$/.test(url.pathname)) {
+        e.respondWith(responderManifestTema(req));
+        return;
+    }
 
     // Chamadas ao Firebase (dados e login) nunca passam pelo cache do service worker
     if (/firestore\.googleapis\.com|identitytoolkit|securetoken|firebaseinstallations/.test(url.hostname)) return;

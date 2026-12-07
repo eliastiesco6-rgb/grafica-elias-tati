@@ -1,0 +1,32 @@
+{
+  "name": "Gráfica e Papelaria Elias & Tati",
+  "short_name": "Gráfica E&T",
+  "description": "Controle de entradas da Gráfica e Papelaria Elias & Tati",
+  "lang": "pt-BR",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#130F40",
+  "theme_color": "#130F40",
+  "icons": [
+    {
+      "src": "icon-192.png?v=13",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.png?v=13",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.png?v=13",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
