@@ -309,6 +309,54 @@
             #aba-inicio > section:first-of-type .text-subtle, #hojeEnt, #hojeSai, #hojeSal { color: black !important; }
             #listaVendas > div, #listaSaidas > div, #listaFiados > div, #listaPedidos > div { background: white !important; border-color: #ddd !important; }
         }
+    
+        /* Passo 18: no celular, voltar para a barra lateral (menu hambúrguer). */
+        @media (max-width: 767px) {
+            #btnMenu { display: block !important; }
+            #telaApp #conteudo { padding-bottom: calc(1.5rem + env(safe-area-inset-bottom)); }
+            #telaApp #sidebar {
+                position: fixed;
+                top: 0;
+                bottom: 0;
+                left: 0;
+                right: auto;
+                width: 17rem;
+                max-width: 85vw;
+                height: auto;
+                transform: translateX(-100%);
+                border-top: 0;
+                border-right: 1px solid rgba(220, 234, 247, 0.18);
+                border-radius: 0 1.55rem 1.55rem 0;
+                padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
+                box-shadow: none;
+            }
+            #telaApp #sidebar.aberto { transform: translateX(0); box-shadow: 18px 0 44px rgba(8, 20, 38, 0.42); }
+            #telaApp #sidebar > div:first-child { display: flex !important; }
+            #telaApp #sidebar > div:last-child { display: block !important; }
+            #telaApp #sidebar nav {
+                display: block;
+                flex: 1 1 auto;
+                width: auto;
+                padding: 0.5rem 0.75rem;
+                overflow-x: hidden;
+                overflow-y: auto;
+            }
+            #telaApp #sidebar .nav-item {
+                flex: none;
+                width: 100%;
+                flex-direction: row;
+                justify-content: flex-start;
+                gap: 0.85rem;
+                padding: 0.8rem 1rem;
+                border-radius: 0.85rem;
+                font-size: 0.95rem;
+                line-height: 1.2;
+                text-align: left;
+            }
+            #telaApp #sidebar .nav-item i { width: 1.25rem; font-size: 1.05rem; }
+            #overlayMenu:not(.hidden-app) { display: block !important; }
+            #toast { bottom: calc(1.5rem + env(safe-area-inset-bottom)) !important; }
+        }
     </style>
 </head>
 <body class="theme-bg-marinho theme-accent-azul min-h-screen font-sans transition-colors duration-200">
@@ -1028,6 +1076,6 @@
         </div>
     </div>
 
-    <script src="./app.js?v=17"></script>
+    <script src="./app.js?v=18"></script>
 </body>
 </html>
