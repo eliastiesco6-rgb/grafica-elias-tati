@@ -7,7 +7,7 @@
 
     <!-- APP (PWA) -->
     <link rel="manifest" href="manifest.json">
-    <meta name="theme-color" content="#2563eb">
+    <meta name="theme-color" content="#081426">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-title" content="Gráfica E&T">
@@ -23,50 +23,54 @@
     <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 
     <style>
-        /* TEMAS DE FUNDO */
-        body.theme-bg-branco { background: linear-gradient(160deg, #eef2ff 0%, #f8fafc 45%, #fdf2f8 100%); background-color: #f8fafc; color: #1e293b; }
-        body.theme-bg-branco .card-bg { background: rgba(255, 255, 255, 0.62); -webkit-backdrop-filter: blur(18px) saturate(160%); backdrop-filter: blur(18px) saturate(160%); border-color: rgba(255, 255, 255, 0.85); box-shadow: 0 8px 30px rgba(15, 23, 42, 0.06); color: #1e293b; }
-        body.theme-bg-branco .input-bg { background: rgba(255, 255, 255, 0.72); border-color: #cbd5e1; color: #0f172a; }
-        body.theme-bg-branco .text-subtle { color: #64748b; }
-        body.theme-bg-branco .border-subtle { border-color: #f1f5f9; }
+        /* TEMAS DE FUNDO — paletas azul premium + Tokyo Night */
+        body.theme-bg-branco { color-scheme: light; background: radial-gradient(900px 520px at 92% -12%, rgba(255, 126, 227, 0.30), transparent 62%), radial-gradient(900px 560px at -12% 0%, rgba(74, 116, 167, 0.38), transparent 60%), linear-gradient(160deg, #DCEAF7 0%, #eef5ff 52%, #f7eaff 100%); background-color: #DCEAF7; color: #142A44; }
+        body.theme-bg-branco .card-bg { background: linear-gradient(145deg, rgba(255, 255, 255, 0.72), rgba(220, 234, 247, 0.52)); -webkit-backdrop-filter: blur(20px) saturate(165%); backdrop-filter: blur(20px) saturate(165%); border-color: rgba(255, 255, 255, 0.88); box-shadow: 0 18px 42px rgba(20, 42, 68, 0.13), 0 4px 16px rgba(91, 42, 134, 0.08); color: #142A44; }
+        body.theme-bg-branco .input-bg { background: rgba(255, 255, 255, 0.74); border-color: rgba(74, 116, 167, 0.36); color: #081426; }
+        body.theme-bg-branco .text-subtle { color: #4A74A7; }
+        body.theme-bg-branco .border-subtle { border-color: rgba(74, 116, 167, 0.18); }
 
-        body.theme-bg-preto { background: radial-gradient(1200px 600px at 85% -10%, rgba(37, 99, 235, 0.22), transparent 60%), linear-gradient(160deg, #0b1120 0%, #090d16 100%); background-color: #090d16; color: #f1f5f9; }
-        body.theme-bg-preto .card-bg { background: rgba(17, 24, 39, 0.55); -webkit-backdrop-filter: blur(18px) saturate(160%); backdrop-filter: blur(18px) saturate(160%); border-color: rgba(255, 255, 255, 0.09); box-shadow: 0 8px 30px rgba(0, 0, 0, 0.35); color: #f1f5f9; }
-        body.theme-bg-preto .input-bg { background: rgba(31, 41, 55, 0.6); border-color: #374151; color: #ffffff; }
-        body.theme-bg-preto .text-subtle { color: #9ca3af; }
-        body.theme-bg-preto .border-subtle { border-color: #1f2937; }
+        body.theme-bg-preto { color-scheme: dark; background: radial-gradient(900px 560px at 92% -12%, rgba(199, 36, 177, 0.34), transparent 62%), radial-gradient(820px 520px at -12% 4%, rgba(91, 42, 134, 0.48), transparent 60%), linear-gradient(160deg, #130F40 0%, #09061f 56%, #05030f 100%); background-color: #09061f; color: #ffffff; }
+        body.theme-bg-preto .card-bg { background: linear-gradient(145deg, rgba(91, 42, 134, 0.42), rgba(19, 15, 64, 0.74)); -webkit-backdrop-filter: blur(20px) saturate(165%); backdrop-filter: blur(20px) saturate(165%); border-color: rgba(255, 126, 227, 0.20); box-shadow: 0 18px 44px rgba(0, 0, 0, 0.42), 0 0 28px rgba(199, 36, 177, 0.10); color: #ffffff; }
+        body.theme-bg-preto .input-bg { background: rgba(19, 15, 64, 0.74); border-color: rgba(199, 36, 177, 0.38); color: #ffffff; }
+        body.theme-bg-preto .text-subtle { color: #cdbcf5; }
+        body.theme-bg-preto .border-subtle { border-color: rgba(91, 42, 134, 0.48); }
 
-        body.theme-bg-marinho { background: radial-gradient(1200px 600px at 85% -10%, rgba(59, 130, 246, 0.28), transparent 60%), linear-gradient(160deg, #0b1329 0%, #12224d 100%); background-color: #0b1329; color: #f1f5f9; }
-        body.theme-bg-marinho .card-bg { background: rgba(23, 37, 84, 0.5); -webkit-backdrop-filter: blur(18px) saturate(160%); backdrop-filter: blur(18px) saturate(160%); border-color: rgba(147, 197, 253, 0.2); box-shadow: 0 8px 30px rgba(2, 6, 23, 0.4); color: #f1f5f9; }
-        body.theme-bg-marinho .input-bg { background: rgba(30, 58, 138, 0.55); border-color: #3b82f6; color: #ffffff; }
-        body.theme-bg-marinho .text-subtle { color: #93c5fd; }
-        body.theme-bg-marinho .border-subtle { border-color: #1e3a8a; }
+        body.theme-bg-marinho { color-scheme: dark; background: radial-gradient(920px 560px at 94% -12%, rgba(199, 36, 177, 0.30), transparent 62%), radial-gradient(900px 560px at -12% 0%, rgba(74, 116, 167, 0.52), transparent 60%), linear-gradient(160deg, #081426 0%, #142A44 52%, #130F40 100%); background-color: #081426; color: #DCEAF7; }
+        body.theme-bg-marinho .card-bg { background: linear-gradient(145deg, rgba(20, 42, 68, 0.76), rgba(19, 15, 64, 0.64)); -webkit-backdrop-filter: blur(20px) saturate(165%); backdrop-filter: blur(20px) saturate(165%); border-color: rgba(220, 234, 247, 0.17); box-shadow: 0 18px 44px rgba(0, 0, 0, 0.38), 0 0 30px rgba(74, 116, 167, 0.12); color: #DCEAF7; }
+        body.theme-bg-marinho .input-bg { background: rgba(8, 20, 38, 0.74); border-color: rgba(74, 116, 167, 0.58); color: #ffffff; }
+        body.theme-bg-marinho .text-subtle { color: #b9cbe4; }
+        body.theme-bg-marinho .border-subtle { border-color: rgba(74, 116, 167, 0.30); }
 
         /* TEMAS DE COR DOS ÍCONES E DESTAQUES */
-        .theme-accent-azul .accent-text { color: #2563eb !important; }
-        .theme-accent-azul .accent-bg { background-color: #2563eb !important; }
-        .theme-accent-azul .accent-bg:hover { background-color: #1d4ed8 !important; }
-        .theme-accent-azul .accent-ring:focus { --tw-ring-color: #2563eb !important; }
+        .theme-accent-azul .accent-text { color: #5B2A86 !important; }
+        body.theme-bg-preto.theme-accent-azul .accent-text, body.theme-bg-marinho.theme-accent-azul .accent-text { color: #FF7EE3 !important; }
+        .theme-accent-azul .accent-bg { background: linear-gradient(120deg, #4A74A7 0%, #5B2A86 58%, #C724B1 125%) !important; color: #ffffff !important; }
+        .theme-accent-azul .accent-bg:hover { filter: brightness(1.08); }
+        .theme-accent-azul .accent-ring:focus { --tw-ring-color: #C724B1 !important; }
 
-        .theme-accent-rosa .accent-text { color: #ec4899 !important; }
-        .theme-accent-rosa .accent-bg { background-color: #ec4899 !important; }
-        .theme-accent-rosa .accent-bg:hover { background-color: #db2777 !important; }
-        .theme-accent-rosa .accent-ring:focus { --tw-ring-color: #ec4899 !important; }
+        .theme-accent-rosa .accent-text { color: #C724B1 !important; }
+        body.theme-bg-preto.theme-accent-rosa .accent-text, body.theme-bg-marinho.theme-accent-rosa .accent-text { color: #FF7EE3 !important; }
+        .theme-accent-rosa .accent-bg { background: linear-gradient(120deg, #5B2A86 0%, #C724B1 58%, #FF7EE3 125%) !important; color: #ffffff !important; }
+        .theme-accent-rosa .accent-bg:hover { filter: brightness(1.08); }
+        .theme-accent-rosa .accent-ring:focus { --tw-ring-color: #FF7EE3 !important; }
 
         .theme-accent-amarelo .accent-text { color: #eab308 !important; }
-        .theme-accent-amarelo .accent-bg { background-color: #eab308 !important; color: #000000 !important; }
-        .theme-accent-amarelo .accent-bg:hover { background-color: #ca8a04 !important; }
+        .theme-accent-amarelo .accent-bg { background: linear-gradient(120deg, #eab308, #facc15) !important; color: #000000 !important; }
+        .theme-accent-amarelo .accent-bg:hover { filter: brightness(1.05); }
         .theme-accent-amarelo .accent-ring:focus { --tw-ring-color: #eab308 !important; }
 
-        .theme-accent-vinho .accent-text { color: #881337 !important; }
-        .theme-accent-vinho .accent-bg { background-color: #881337 !important; }
-        .theme-accent-vinho .accent-bg:hover { background-color: #4c0519 !important; }
-        .theme-accent-vinho .accent-ring:focus { --tw-ring-color: #881337 !important; }
+        .theme-accent-vinho .accent-text { color: #5B2A86 !important; }
+        body.theme-bg-preto.theme-accent-vinho .accent-text, body.theme-bg-marinho.theme-accent-vinho .accent-text { color: #FF7EE3 !important; }
+        .theme-accent-vinho .accent-bg { background: linear-gradient(120deg, #130F40 0%, #5B2A86 62%, #C724B1 125%) !important; color: #ffffff !important; }
+        .theme-accent-vinho .accent-bg:hover { filter: brightness(1.1); }
+        .theme-accent-vinho .accent-ring:focus { --tw-ring-color: #5B2A86 !important; }
 
-        .theme-accent-branco .accent-text { color: #ffffff !important; }
-        .theme-accent-branco .accent-bg { background-color: #ffffff !important; color: #0f172a !important; }
-        .theme-accent-branco .accent-bg:hover { background-color: #e2e8f0 !important; }
-        .theme-accent-branco .accent-ring:focus { --tw-ring-color: #ffffff !important; }
+        .theme-accent-branco .accent-text { color: #142A44 !important; }
+        body.theme-bg-preto.theme-accent-branco .accent-text, body.theme-bg-marinho.theme-accent-branco .accent-text { color: #DCEAF7 !important; }
+        .theme-accent-branco .accent-bg { background: linear-gradient(120deg, #ffffff, #DCEAF7) !important; color: #081426 !important; }
+        .theme-accent-branco .accent-bg:hover { filter: brightness(1.03); }
+        .theme-accent-branco .accent-ring:focus { --tw-ring-color: #DCEAF7 !important; }
 
         /* ===== VISUAL MINIMALISTA COM VIDRO + ANIMAÇÕES ===== */
         body { -webkit-font-smoothing: antialiased; letter-spacing: -0.01em; }
@@ -88,6 +92,72 @@
         @media (prefers-reduced-motion: reduce) {
             #conteudo [id^="aba-"]:not(.hidden-app) { animation: none; }
             .card-bg, .nav-item, button, input, select { transition: none; }
+        }
+
+
+        /* ===== LAYOUT AZUL + ROXO (referência fintech) ===== */
+        body { background-attachment: fixed; }
+        .card-bg { border-radius: 1.65rem; }
+        section.card-bg { border-radius: 1.65rem; }
+        input, select { border-radius: 1rem !important; }
+        .btn-pag, .btn-prod { border-radius: 1.15rem !important; }
+        .btn-pag.accent-bg, .nav-item.accent-bg { box-shadow: 0 10px 26px rgba(91, 42, 134, 0.42), 0 0 18px rgba(199, 36, 177, 0.22) !important; }
+        #btnSalvar, #btnSalvarSaida, #btnSalvarPedido { background: linear-gradient(120deg, #4A74A7 0%, #5B2A86 58%, #C724B1 125%) !important; box-shadow: 0 12px 28px rgba(91, 42, 134, 0.38) !important; }
+        #btnSalvar:hover, #btnSalvarSaida:hover, #btnSalvarPedido:hover { filter: brightness(1.08); }
+        input:focus, select:focus { box-shadow: 0 0 0 3px rgba(199, 36, 177, 0.22), 0 0 18px rgba(74, 116, 167, 0.18) !important; }
+
+        #sidebar, #topbar { color: #DCEAF7; border-color: rgba(220, 234, 247, 0.16) !important; background: radial-gradient(420px 260px at 110% -20%, rgba(199, 36, 177, 0.42), transparent 62%), linear-gradient(160deg, rgba(20, 42, 68, 0.94), rgba(8, 20, 38, 0.96) 58%, rgba(19, 15, 64, 0.96)) !important; box-shadow: 0 18px 44px rgba(8, 20, 38, 0.34); }
+        #sidebar .text-subtle, #topbar .text-subtle { color: rgba(220, 234, 247, 0.72) !important; }
+        #sidebar .border-subtle { border-color: rgba(220, 234, 247, 0.14) !important; }
+        #sidebar .nav-item { color: rgba(220, 234, 247, 0.78); border-radius: 1.1rem; }
+        #sidebar .nav-item:hover { background: rgba(220, 234, 247, 0.09); color: #ffffff; }
+        #sidebar .nav-item.accent-bg { color: #ffffff !important; }
+
+        #telaLogin { margin-top: 9vh; }
+        #telaLogin .card-bg { position: relative; overflow: hidden; padding: 1.75rem; }
+        #telaLogin .card-bg::before { content: ""; position: absolute; width: 13rem; height: 13rem; right: -5rem; top: -6rem; border-radius: 999px; background: radial-gradient(circle, rgba(255, 126, 227, 0.42), rgba(91, 42, 134, 0) 68%); pointer-events: none; }
+        #telaLogin .card-bg > * { position: relative; z-index: 1; }
+
+        /* Cartão principal do dia, como o saldo da referência */
+        #aba-inicio > section:first-of-type { position: relative; overflow: hidden; padding: 1.4rem; color: #ffffff !important; border-color: rgba(220, 234, 247, 0.30) !important; background: radial-gradient(420px 260px at 108% -28%, rgba(255, 126, 227, 0.52), transparent 62%), radial-gradient(360px 240px at -12% 115%, rgba(220, 234, 247, 0.34), transparent 60%), linear-gradient(135deg, #4A74A7 0%, #142A44 48%, #5B2A86 82%, #C724B1 135%) !important; box-shadow: 0 24px 52px rgba(20, 42, 68, 0.38), 0 0 34px rgba(91, 42, 134, 0.28) !important; }
+        #aba-inicio > section:first-of-type::before { content: ""; position: absolute; width: 15rem; height: 15rem; right: -6rem; bottom: -9rem; border: 1px solid rgba(220, 234, 247, 0.28); border-radius: 999px; box-shadow: 0 0 0 2.2rem rgba(220, 234, 247, 0.05), 0 0 0 4.6rem rgba(220, 234, 247, 0.035); pointer-events: none; }
+        #aba-inicio > section:first-of-type > * { position: relative; z-index: 1; }
+        #aba-inicio > section:first-of-type .text-subtle { color: rgba(220, 234, 247, 0.80) !important; }
+        #hojeEnt, #hojeSal { color: #ffffff !important; }
+        #hojeSai { color: #FF7EE3 !important; }
+        #hojeEnt, #hojeSai { font-size: 1.02rem; }
+        #hojeSal { font-size: 1.38rem; }
+        @media (min-width: 640px) { #hojeEnt, #hojeSai { font-size: 1.55rem; } #hojeSal { font-size: 2rem; } }
+
+        /* Ações rápidas em cartões com ícone redondo */
+        #aba-inicio > section:last-of-type { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.65rem; }
+        #aba-inicio > section:last-of-type > button { min-height: 6.4rem; flex-direction: column; gap: 0.55rem; padding: 0.85rem 0.35rem; border-radius: 1.45rem; font-size: 0.78rem; line-height: 1.15; }
+        #aba-inicio > section:last-of-type > button i { width: 2.75rem; height: 2.75rem; display: grid; place-items: center; border-radius: 999px; font-size: 1.12rem; color: #ffffff !important; background: linear-gradient(135deg, #4A74A7, #5B2A86 62%, #C724B1); box-shadow: 0 10px 24px rgba(91, 42, 134, 0.36); }
+        #aba-inicio > section:last-of-type > button.accent-bg i { background: rgba(255, 255, 255, 0.20); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.28); }
+
+        /* Listas como cartões de transação */
+        #listaVendas > div, #listaSaidas > div, #listaFiados > div, #listaPedidos > div { margin-top: 0.55rem; padding: 0.85rem 0.9rem; border: 1px solid rgba(74, 116, 167, 0.20); border-radius: 1.2rem; background: rgba(74, 116, 167, 0.08); }
+        body.theme-bg-preto #listaVendas > div, body.theme-bg-preto #listaSaidas > div, body.theme-bg-preto #listaFiados > div, body.theme-bg-preto #listaPedidos > div,
+        body.theme-bg-marinho #listaVendas > div, body.theme-bg-marinho #listaSaidas > div, body.theme-bg-marinho #listaFiados > div, body.theme-bg-marinho #listaPedidos > div { background: rgba(8, 20, 38, 0.34); border-color: rgba(220, 234, 247, 0.12); }
+        #resumoPagamento > span, #resumoCategorias > span { border-radius: 999px !important; padding: 0.42rem 0.75rem !important; }
+
+        @media (max-width: 767px) {
+            #topbar { top: 0.65rem; margin: 0.65rem 0.65rem 0; padding: 0.85rem 1rem !important; border: 1px solid rgba(220, 234, 247, 0.18); border-radius: 1.55rem; }
+            #btnMenu { display: none !important; }
+            #tituloPagina { font-size: 1.05rem; letter-spacing: -0.02em; line-height: 1.15; }
+            #tituloPagina::before { content: "Gráfica Elias & Tati"; display: block; margin-bottom: 0.12rem; color: rgba(220, 234, 247, 0.72); font-size: 0.66rem; font-weight: 800; letter-spacing: 0.09em; text-transform: uppercase; }
+            #conteudo { padding: 1rem 0.85rem calc(6.4rem + env(safe-area-inset-bottom)); }
+            #sidebar { top: auto; bottom: 0; left: 0; right: 0; width: 100%; max-width: none; height: calc(4.95rem + env(safe-area-inset-bottom)); transform: none !important; border-right: 0; border-top: 1px solid rgba(220, 234, 247, 0.18); border-radius: 1.55rem 1.55rem 0 0; padding: 0.45rem 0.35rem calc(0.45rem + env(safe-area-inset-bottom)); }
+            #sidebar.aberto { box-shadow: 0 -18px 44px rgba(8, 20, 38, 0.42); }
+            #sidebar > div:first-child, #sidebar > div:last-child { display: none !important; }
+            #sidebar nav { display: flex; flex-direction: row; gap: 0.25rem; padding: 0; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+            #sidebar nav::-webkit-scrollbar { display: none; }
+            #sidebar .nav-item { flex: 1 1 0; min-width: 0; flex-direction: column; justify-content: center; gap: 0.3rem; padding: 0.5rem 0.12rem; border-radius: 1.15rem; font-size: 0.62rem; line-height: 1.05; text-align: center; }
+            #sidebar .nav-item:hover { transform: none; }
+            #sidebar .nav-item i { width: auto; font-size: 1.18rem; }
+            #overlayMenu { display: none !important; }
+            #toast { bottom: calc(5.75rem + env(safe-area-inset-bottom)) !important; border-radius: 1.25rem !important; }
+            section.card-bg { padding: 1.1rem; }
         }
 
         .hidden-app { display: none !important; }
@@ -137,10 +207,13 @@
             .accent-text { color: black !important; }
             .text-subtle { color: #444 !important; }
             input { border: 1px solid #999 !important; background: white !important; color: black !important; }
+            #aba-inicio > section:first-of-type { background: white !important; color: black !important; box-shadow: none !important; }
+            #aba-inicio > section:first-of-type .text-subtle, #hojeEnt, #hojeSai, #hojeSal { color: black !important; }
+            #listaVendas > div, #listaSaidas > div, #listaFiados > div, #listaPedidos > div { background: white !important; border-color: #ddd !important; }
         }
     </style>
 </head>
-<body class="theme-bg-branco theme-accent-azul min-h-screen font-sans transition-colors duration-200">
+<body class="theme-bg-marinho theme-accent-azul min-h-screen font-sans transition-colors duration-200">
 
     <!-- ================= TELA DE LOGIN ================= -->
     <div id="telaLogin" class="hidden-app max-w-sm mx-auto mt-16 p-4">
@@ -590,18 +663,18 @@
                             <div>
                                 <label class="block text-xs font-bold text-subtle mb-1">Fundo</label>
                                 <select id="selectBg" onchange="alterarFundo(this.value)" class="w-full input-bg rounded-xl px-3 py-2 text-sm focus:outline-none cursor-pointer border">
-                                    <option value="branco">Branco</option>
-                                    <option value="preto">Preto</option>
-                                    <option value="marinho">Azul-marinho</option>
+                                    <option value="branco">Azul claro premium</option>
+                                    <option value="preto">Tokyo Night (roxo)</option>
+                                    <option value="marinho">Azul profundo + roxo</option>
                                 </select>
                             </div>
                             <div>
                                 <label class="block text-xs font-bold text-subtle mb-1">Ícones / Detalhes</label>
                                 <select id="selectAccent" onchange="alterarDetalhes(this.value)" class="w-full input-bg rounded-xl px-3 py-2 text-sm focus:outline-none cursor-pointer border">
-                                    <option value="azul">Azul</option>
-                                    <option value="rosa">Rosa</option>
+                                    <option value="azul">Azul + roxo</option>
+                                    <option value="rosa">Rosa neon</option>
                                     <option value="amarelo">Amarelo</option>
-                                    <option value="vinho">Vinho</option>
+                                    <option value="vinho">Roxo profundo</option>
                                     <option value="branco">Branco</option>
                                 </select>
                             </div>

@@ -163,7 +163,7 @@
 
         // ---------- INICIALIZAÇÃO ----------
         window.onload = function () {
-            const savedBg = localStorage.getItem('grafica_theme_bg') || 'branco';
+            const savedBg = localStorage.getItem('grafica_theme_bg') || 'marinho';
             const savedAccent = localStorage.getItem('grafica_theme_accent') || 'azul';
             alterarFundo(savedBg);
             alterarDetalhes(savedAccent);
