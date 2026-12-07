@@ -197,6 +197,56 @@
             #conteudo > .pagina-largura { max-width: 56rem; margin: 0 auto; }
         }
 
+
+        /* Correção: no celular, as abas ficam embaixo e de ponta a ponta.
+           Este bloco vem depois do CSS antigo do menu lateral para vencer a ordem da folha. */
+        @media (max-width: 767px) {
+            #telaApp #sidebar {
+                position: fixed;
+                top: auto;
+                bottom: 0;
+                left: 0;
+                right: 0;
+                width: 100%;
+                max-width: none;
+                height: calc(4.95rem + env(safe-area-inset-bottom));
+                transform: none;
+                border-right: 0;
+                border-top: 1px solid rgba(220, 234, 247, 0.18);
+                border-radius: 1.55rem 1.55rem 0 0;
+                padding: 0.45rem 0.35rem calc(0.45rem + env(safe-area-inset-bottom));
+                box-shadow: 0 -18px 44px rgba(8, 20, 38, 0.42);
+            }
+            #telaApp #sidebar > div:first-child,
+            #telaApp #sidebar > div:last-child { display: none !important; }
+            #telaApp #sidebar nav {
+                display: flex;
+                flex: 1 1 auto;
+                flex-direction: row;
+                width: 100%;
+                gap: 0.25rem;
+                padding: 0;
+                overflow: hidden;
+            }
+            #telaApp #sidebar .nav-item {
+                flex: 1 1 0;
+                min-width: 0;
+                width: auto;
+                flex-direction: column;
+                justify-content: center;
+                gap: 0.3rem;
+                padding: 0.5rem 0.12rem;
+                border-radius: 1.15rem;
+                font-size: 0.62rem;
+                line-height: 1.05;
+                text-align: center;
+            }
+            #telaApp #sidebar .nav-item:hover { transform: none; }
+            #telaApp #sidebar .nav-item i { width: auto; font-size: 1.18rem; }
+            #telaApp #conteudo { padding-bottom: calc(6.4rem + env(safe-area-inset-bottom)); }
+            .filtro-mes { max-width: 11.5rem; }
+        }
+
         @media print {
             [id^="aba-"] { animation: none !important; }
             .card-bg { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
