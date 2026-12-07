@@ -1,16 +1,23 @@
 # Gráfica e Papelaria Elias & Tati
 
-Controle de entradas, saídas e lucro da Gráfica e Papelaria Elias & Tati.
-App em um único arquivo, que funciona no celular como aplicativo (PWA) e
-também sem internet — os dados ficam salvos no aparelho e sincronizam
-quando a conexão volta.
+Aplicativo web (PWA) para controlar vendas, saídas, fiados, pedidos,
+orçamentos, catálogo e o caixa da Gráfica e Papelaria Elias & Tati.
+
+**Abrir o app:** https://eliastiesco6-rgb.github.io/grafica-elias-tati/
+
+O app funciona no celular e no computador, pode ser instalado na tela
+inicial e continua abrindo sem internet. Os dados ficam salvos no aparelho
+e sincronizam com a nuvem quando a conexão volta.
 
 ## O que o app faz
 
+- **Início:** resumo do dia e do mês, lucro de 50% sobre o valor recebido,
+  caixa de reposição, ações rápidas e acesso à planilha do mês.
 - **Vendas:** registra valor, descrição, data e pagamento (Pix, Dinheiro,
   Cartão ou Fiado). Dá para editar tudo depois, pelo mesmo formulário.
+  Também tem produtos rápidos para lançar uma venda com um toque.
 - **Saídas:** registra valor, descrição, data, categoria (material, contas,
-  pessoal, manutenção, outros) e de onde saiu (dinheiro do caixa ou
+  pessoal, manutenção, outros) e de onde saiu o dinheiro (caixa ou
   Pix / Cartão / Conta). Também dá para editar.
 - **Fiados:** quando a venda é em Fiado, pede o nome do cliente e o número
   de parcelas. A página Fiados mostra o saldo que falta por cliente. O valor
@@ -20,43 +27,72 @@ quando a conexão volta.
   pagamento na entrega (se for Fiado, também o número de parcelas).
   Status: Pendente → Pronto → Entregue. Ao marcar Entregue, o pedido vira
   venda automaticamente (se for Fiado, entra na lista de Fiados).
-- **Caixa do dia:** entradas por forma de pagamento, saídas e resultado
-  do dia, com conferência da gaveta.
+- **Orçamentos:** aba separada para montar e salvar orçamentos por cliente,
+  com busca por nome, descrição ou código de barras, scanner pela câmera,
+  validade, observações, status e impressão do orçamento.
+- **Catálogo:** aba separada para cadastrar produtos e serviços com preço,
+  descrição, código de barras interno gerado pelo app, impressão de
+  etiquetas e descontos especiais por quantidade.
+- **Caixa do dia:** entradas recebidas por forma de pagamento, saídas,
+  resultado do dia e conferência do dinheiro da gaveta.
 - **Planilha do mês:** botão "Ver planilha do mês" na página inicial.
   Abre um painel com data, tipo, descrição, cliente, pagamento/categoria,
   forma, valor, totais e gráfico de comparação dos últimos 12 meses.
   Entradas são valores recebidos no mês (fiado só quando a parcela é paga).
   O lucro é metade do recebido; a outra metade é o caixa de reposição.
-- **Produtos rápidos:** botões com os produtos mais vendidos para lançar
-  a venda com um toque.
-- **Orçamentos:** aba separada para montar e salvar orçamentos por cliente,
-  com busca por nome/descrição/código e scanner pela câmera mostrando todas
-  as informações do produto.
-- **Catálogo:** aba separada para cadastrar produtos/serviços com descrição,
-  código de barras interno gerado pelo app, impressão de etiquetas e
-  descontos especiais por quantidade.
+- **Ajustes:** temas azul/roxo, instalação do app e backup completo dos
+  dados em JSON.
+
+## Visual e animações
+
+O visual usa vidro fosco (glassmorphism) com as paletas azul premium e
+Tokyo Night (roxo). As animações incluem:
+
+- entrada suave ao trocar de aba, com os cartões aparecendo em cascata;
+- menu lateral deslizando com fundo escuro aparecendo aos poucos;
+- botões e ícones reagindo ao toque e ao passar o mouse;
+- ações rápidas com ícones redondos que se movem ao interagir;
+- brilho discreto passando pelo cartão principal da página inicial;
+- janelas do painel do mês, scanner e informações do produto abrindo
+  com movimento suave;
+- aviso "Desfazer" subindo na parte inferior da tela;
+- métricas da planilha em cascata e barras do gráfico crescendo;
+- itens das listas aparecendo de forma leve.
+
+Se o aparelho estiver configurado para reduzir movimento
+(`prefers-reduced-motion`), as animações são praticamente desligadas.
 
 ## Como usar
 
 1. Abra o app e entre com o e-mail e a senha da gráfica.
-2. Use o menu: Início, Vendas, Saídas, Fiados, Pedidos, Caixa do dia
-   e Ajustes.
+2. Use o menu: Início, Vendas, Saídas, Fiados, Pedidos, Orçamentos,
+   Catálogo, Caixa do dia e Ajustes. No celular, o menu abre pelos
+   três tracinhos no topo.
 3. Para instalar no celular como aplicativo, abra Ajustes e toque em
    Instalar app (ou use a opção "Adicionar à tela inicial" do navegador).
 
 ## Arquivos
 
-- `index.html` — o aplicativo inteiro.
+- `index.html` — estrutura e visual do aplicativo.
+- `app.js` — lógica do app: vendas, fiados, pedidos, orçamentos,
+  catálogo, scanner, painel do mês e sincronização.
 - `sw.js` — service worker: deixa o app abrir offline e mais rápido.
 - `manifest.json`, `icon-192.png`, `icon-512.png` — instalação como app.
+
+## Tecnologia
+
+- HTML, CSS e JavaScript, publicado no GitHub Pages.
+- Firebase Authentication para login e Cloud Firestore para os dados,
+  com cache offline no aparelho.
+- Tailwind CSS e Font Awesome pela CDN.
+- `html5-qrcode` para escanear códigos de barras pela câmera.
 
 ## Segurança
 
 - Só as contas autorizadas da gráfica entram no app. As regras do
-  Firestore liberam as coleções `vendas`, `saidas`, `produtos` e
-  `pedidos` apenas para essas contas, validam valor maior que zero,
-  descrição obrigatória e só aceitam os pagamentos, categorias e
-  formas que o app usa. Qualquer outra coleção fica bloqueada.
+  Firestore liberam as coleções `vendas`, `saidas`, `produtos`, `pedidos`,
+  `catalogo` e `orcamentos` apenas para essas contas, validam os campos
+  principais e bloqueiam qualquer outra coleção.
 - As regras ficam no Firebase Console (Firestore Database > Regras),
   não neste repositório. Depois de mudar as regras, clique em Publicar.
 - Nunca coloque senhas, chaves ou UIDs neste repositório — ele é público.
@@ -65,3 +101,11 @@ quando a conexão volta.
 
 - **GitHub:** Code > Download ZIP, de tempos em tempos.
 - **Dados:** use o backup completo em JSON nos Ajustes e guarde o arquivo.
+  Ele inclui vendas, saídas, produtos, pedidos, catálogo e orçamentos.
+
+## Atualizações recentes
+
+- **Passo 19:** fiado por recebimento, com parcelas na venda e no pedido.
+  Cada parcela só entra na tabela do mês em que é paga.
+- **Passo 20:** animações mais suaves em abas, cartões, menu, botões,
+  janelas, aviso, listas e gráfico do mês, com README atualizado.

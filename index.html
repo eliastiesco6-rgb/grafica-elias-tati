@@ -357,6 +357,166 @@
             #overlayMenu:not(.hidden-app) { display: block !important; }
             #toast { bottom: calc(1.5rem + env(safe-area-inset-bottom)) !important; }
         }
+
+        /* ===== PASSO 20: ANIMAÇÕES MAIS SUAVES ===== */
+        @keyframes paginaEntrar {
+            from { opacity: 0; transform: translateY(16px) scale(0.992); filter: blur(3px); }
+            to { opacity: 1; transform: translateY(0) scale(1); filter: blur(0); }
+        }
+        @keyframes cartaoEntrar {
+            from { opacity: 0; transform: translateY(14px) scale(0.985); }
+            to { opacity: 1; transform: translateY(0) scale(1); }
+        }
+        @keyframes itemEntrar {
+            from { opacity: 0; transform: translateY(8px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        @keyframes fundoEntrar {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+        @keyframes modalEntrar {
+            from { opacity: 0; transform: translateY(22px) scale(0.965); }
+            to { opacity: 1; transform: translateY(0) scale(1); }
+        }
+        @keyframes toastEntrar {
+            from { opacity: 0; transform: translate(-50%, 18px) scale(0.97); }
+            to { opacity: 1; transform: translate(-50%, 0) scale(1); }
+        }
+        @keyframes barraCrescer {
+            from { transform: scaleY(0); opacity: 0.35; }
+            to { transform: scaleY(1); opacity: 1; }
+        }
+        @keyframes brilhoCartao {
+            0%, 58% { transform: translateX(-190%) skewX(-18deg); opacity: 0; }
+            68% { opacity: 0.55; }
+            88%, 100% { transform: translateX(240%) skewX(-18deg); opacity: 0; }
+        }
+        @keyframes loginEntrar {
+            from { opacity: 0; transform: translateY(24px) scale(0.97); }
+            to { opacity: 1; transform: translateY(0) scale(1); }
+        }
+
+        /* Troca de aba com entrada em cascata dos cartões */
+        #conteudo [id^="aba-"]:not(.hidden-app) {
+            animation: paginaEntrar 0.42s cubic-bezier(0.22, 0.8, 0.32, 1) backwards;
+        }
+        #conteudo [id^="aba-"]:not(.hidden-app) > section {
+            animation: cartaoEntrar 0.52s cubic-bezier(0.22, 0.8, 0.32, 1) backwards;
+        }
+        #conteudo [id^="aba-"]:not(.hidden-app) > section:nth-of-type(2) { animation-delay: 0.05s; }
+        #conteudo [id^="aba-"]:not(.hidden-app) > section:nth-of-type(3) { animation-delay: 0.10s; }
+        #conteudo [id^="aba-"]:not(.hidden-app) > section:nth-of-type(4) { animation-delay: 0.15s; }
+        #conteudo [id^="aba-"]:not(.hidden-app) > section:nth-of-type(5) { animation-delay: 0.20s; }
+
+        /* Itens das listas entram de forma leve */
+        #listaVendas > div, #listaSaidas > div, #listaFiados > div,
+        #listaPedidos > div, #listaCatalogo > div, #listaOrcamentos > div {
+            animation: itemEntrar 0.34s cubic-bezier(0.22, 0.8, 0.32, 1) backwards;
+            transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+        }
+        #listaVendas > div:nth-child(2), #listaSaidas > div:nth-child(2),
+        #listaFiados > div:nth-child(2), #listaPedidos > div:nth-child(2) { animation-delay: 0.03s; }
+        #listaVendas > div:nth-child(3), #listaSaidas > div:nth-child(3),
+        #listaFiados > div:nth-child(3), #listaPedidos > div:nth-child(3) { animation-delay: 0.06s; }
+        #listaVendas > div:nth-child(4), #listaSaidas > div:nth-child(4),
+        #listaFiados > div:nth-child(4), #listaPedidos > div:nth-child(4) { animation-delay: 0.09s; }
+        @media (hover: hover) {
+            #listaVendas > div:hover, #listaSaidas > div:hover,
+            #listaFiados > div:hover, #listaPedidos > div:hover {
+                transform: translateY(-1px);
+                box-shadow: 0 10px 24px rgba(8, 20, 38, 0.18);
+            }
+        }
+
+        /* Menu lateral, fundo escuro e ícones de navegação */
+        #sidebar { transition: transform 0.34s cubic-bezier(0.22, 0.8, 0.32, 1), box-shadow 0.34s ease; will-change: transform; }
+        #overlayMenu:not(.hidden-app) { animation: fundoEntrar 0.26s ease backwards; }
+        .nav-item i { transition: transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1); }
+        .nav-item.accent-bg i { transform: scale(1.14) translateX(1px); }
+        @media (hover: hover) {
+            .nav-item:hover i { transform: scale(1.12) translateX(2px); }
+            button:hover { transform: translateY(-1px); }
+        }
+        button { transition: transform 0.16s ease, box-shadow 0.22s ease, background-color 0.22s ease, color 0.22s ease, filter 0.22s ease; }
+        button:active { transform: scale(0.955); }
+
+        /* Ações rápidas da página inicial */
+        #aba-inicio > section:last-of-type > button i {
+            transition: transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.28s ease;
+        }
+        @media (hover: hover) {
+            #aba-inicio > section:last-of-type > button:hover i {
+                transform: translateY(-3px) scale(1.07);
+                box-shadow: 0 16px 30px rgba(91, 42, 134, 0.44);
+            }
+        }
+        #aba-inicio > section:last-of-type > button:active i { transform: scale(0.92); }
+
+        /* Brilho discreto passando pelo cartão principal */
+        #aba-inicio > section:first-of-type::after {
+            content: "";
+            position: absolute;
+            top: -20%;
+            bottom: -20%;
+            left: 0;
+            width: 34%;
+            z-index: 0;
+            pointer-events: none;
+            background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.20), transparent);
+            animation: brilhoCartao 7.5s ease-in-out infinite;
+        }
+
+        /* Login, janelas e aviso */
+        #telaLogin:not(.hidden-app) .card-bg { animation: loginEntrar 0.55s cubic-bezier(0.22, 0.8, 0.32, 1) backwards; }
+        #painelMes:not(.hidden-app), #scannerCodigo:not(.hidden-app), #infoProduto:not(.hidden-app) {
+            animation: fundoEntrar 0.26s ease backwards;
+        }
+        #painelMes:not(.hidden-app) .painel-mes-card,
+        #scannerCodigo:not(.hidden-app) .scanner-caixa,
+        #infoProduto:not(.hidden-app) .info-produto-caixa {
+            animation: modalEntrar 0.38s cubic-bezier(0.22, 0.8, 0.32, 1) backwards;
+        }
+        #toast:not(.hidden-app) { animation: toastEntrar 0.36s cubic-bezier(0.22, 0.8, 0.32, 1) backwards; }
+
+        /* Painel do mês: métricas em cascata e barras crescendo */
+        .painel-mes-metrica { animation: cartaoEntrar 0.45s cubic-bezier(0.22, 0.8, 0.32, 1) backwards; }
+        .painel-mes-metrica:nth-child(2) { animation-delay: 0.04s; }
+        .painel-mes-metrica:nth-child(3) { animation-delay: 0.08s; }
+        .painel-mes-metrica:nth-child(4) { animation-delay: 0.12s; }
+        .painel-mes-metrica:nth-child(5) { animation-delay: 0.16s; }
+        .painel-mes-barra {
+            transform-origin: bottom center;
+            animation: barraCrescer 0.68s cubic-bezier(0.22, 0.8, 0.32, 1) backwards;
+            transition: filter 0.18s ease, transform 0.18s ease;
+        }
+        .painel-mes-coluna:nth-child(2) .painel-mes-barra { animation-delay: 0.03s; }
+        .painel-mes-coluna:nth-child(3) .painel-mes-barra { animation-delay: 0.06s; }
+        .painel-mes-coluna:nth-child(4) .painel-mes-barra { animation-delay: 0.09s; }
+        .painel-mes-coluna:nth-child(5) .painel-mes-barra { animation-delay: 0.12s; }
+        .painel-mes-coluna:nth-child(6) .painel-mes-barra { animation-delay: 0.15s; }
+        .painel-mes-coluna:nth-child(7) .painel-mes-barra { animation-delay: 0.18s; }
+        .painel-mes-coluna:nth-child(8) .painel-mes-barra { animation-delay: 0.21s; }
+        .painel-mes-coluna:nth-child(9) .painel-mes-barra { animation-delay: 0.24s; }
+        .painel-mes-coluna:nth-child(10) .painel-mes-barra { animation-delay: 0.27s; }
+        .painel-mes-coluna:nth-child(11) .painel-mes-barra { animation-delay: 0.30s; }
+        .painel-mes-coluna:nth-child(12) .painel-mes-barra { animation-delay: 0.33s; }
+        @media (hover: hover) {
+            .painel-mes-barra:hover { filter: brightness(1.18); }
+        }
+
+        /* Respeita quem prefere menos movimento no aparelho */
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after {
+                animation-duration: 0.01ms !important;
+                animation-iteration-count: 1 !important;
+                transition-duration: 0.01ms !important;
+                scroll-behavior: auto !important;
+            }
+        }
+        @media print {
+            *, *::before, *::after { animation: none !important; transition: none !important; }
+        }
     </style>
 </head>
 <body class="theme-bg-marinho theme-accent-azul min-h-screen font-sans transition-colors duration-200">
@@ -1092,6 +1252,6 @@
         </div>
     </div>
 
-    <script src="./app.js?v=20"></script>
+    <script src="./app.js?v=21"></script>
 </body>
 </html>
