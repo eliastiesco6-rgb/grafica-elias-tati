@@ -41,7 +41,8 @@ e sincronizam com a nuvem quando a conexão volta.
   Entradas são valores recebidos no mês (fiado só quando a parcela é paga).
   O lucro é metade do recebido; a outra metade é o caixa de reposição.
 - **Ajustes:** temas azul/roxo, opção para ativar ou desativar as
-  animações, instalação do app e backup completo dos dados em JSON.
+  animações, taxa de atualização atual do aparelho, instalação do app
+  e backup completo dos dados em JSON.
 
 ## Visual e animações
 
@@ -64,7 +65,10 @@ de forma fluida em telas de até 120 Hz, quando o aparelho e a
 configuração da tela permitem essa taxa.
 
 Em **Ajustes > Aparência**, a opção **Animações do app** permite ativar
-ou desativar os movimentos; a escolha fica salva no aparelho. Se o
+ou desativar os movimentos; a escolha fica salva no aparelho. Logo
+abaixo, **Taxa de atualização atual** mede e mostra a taxa aproximada
+da tela no aparelho em uso, atualizando enquanto a aba Ajustes estiver
+aberta. Se o
 aparelho estiver configurado para reduzir movimento
 (`prefers-reduced-motion`), as animações também são praticamente
 desligadas.
@@ -120,3 +124,5 @@ desligadas.
   com a escolha salva no aparelho.
 - **Passo 22:** animações otimizadas para telas de até 120 Hz, com
   movimentos leves e vidro menos pesado no celular.
+- **Passo 23:** Ajustes mostra a taxa de atualização atual medida no
+  aparelho.

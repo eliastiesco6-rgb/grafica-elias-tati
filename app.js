@@ -319,7 +319,10 @@
             trocarAba(Object.prototype.hasOwnProperty.call(PAGINAS, abaSalva) ? abaSalva : 'inicio', true);
 
             setInterval(verificarVirada, 60000);
-            document.addEventListener('visibilitychange', function () { if (!document.hidden) verificarVirada(); });
+            document.addEventListener('visibilitychange', function () {
+                if (document.hidden) pararMedicaoTaxaAtualizacao();
+                else { verificarVirada(); if (abaAtual === 'ajustes') iniciarMedicaoTaxaAtualizacao(); }
+            });
             // Esc fecha o menu no celular
             document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { fecharMenu(); fecharPainelMes(); } });
 
@@ -336,6 +339,7 @@
                     fecharPainelMes();
                     document.getElementById('telaApp').classList.add('hidden-app');
                     document.getElementById('toast').classList.add('hidden-app');
+                    pararMedicaoTaxaAtualizacao();
                     document.getElementById('telaLogin').classList.remove('hidden-app');
                 }
             });
@@ -381,6 +385,8 @@
             document.getElementById('tituloPagina').textContent = PAGINAS[aba];
             try { localStorage.setItem('grafica_aba', aba); } catch (e) {}
             if (!semFechar) fecharMenu();
+            if (aba === 'ajustes') iniciarMedicaoTaxaAtualizacao();
+            else pararMedicaoTaxaAtualizacao();
             window.scrollTo(0, 0);
         }
 
@@ -2195,4 +2201,60 @@
             aplicarAnimacoes(ativadas);
             try { localStorage.setItem('grafica_animacoes', ativadas ? '1' : '0'); } catch (e) {}
             mostrarToast(ativadas ? 'Animações ativadas.' : 'Animações desativadas.');
+        }
+
+        let medicaoTaxaAtualizacaoId = null;
+
+        function pararMedicaoTaxaAtualizacao() {
+            if (medicaoTaxaAtualizacaoId !== null) cancelAnimationFrame(medicaoTaxaAtualizacaoId);
+            medicaoTaxaAtualizacaoId = null;
+        }
+
+        function iniciarMedicaoTaxaAtualizacao() {
+            pararMedicaoTaxaAtualizacao();
+            const valor = document.getElementById('taxaAtualizacaoValor');
+            const detalhe = document.getElementById('taxaAtualizacaoDetalhe');
+            if (!valor || !detalhe || document.hidden) return;
+            valor.textContent = 'Medindo...';
+            detalhe.textContent = 'Medindo a tela deste aparelho...';
+
+            let ultimoQuadro = null;
+            let ultimaAtualizacao = 0;
+            const intervalos = [];
+            const taxasComuns = [24, 30, 48, 50, 60, 72, 75, 90, 100, 120, 144, 165, 180, 240, 360];
+
+            function quadro(agora) {
+                if (abaAtual !== 'ajustes' || document.hidden) {
+                    medicaoTaxaAtualizacaoId = null;
+                    return;
+                }
+                if (ultimoQuadro !== null) {
+                    const intervalo = agora - ultimoQuadro;
+                    if (intervalo > 2 && intervalo < 100) {
+                        intervalos.push(intervalo);
+                        if (intervalos.length > 90) intervalos.shift();
+                    }
+                }
+                ultimoQuadro = agora;
+
+                if (intervalos.length >= 20 && agora - ultimaAtualizacao >= 500) {
+                    const ordenados = intervalos.slice().sort(function (a, b) { return a - b; });
+                    const meio = Math.floor(ordenados.length / 2);
+                    const mediana = ordenados.length % 2
+                        ? ordenados[meio]
+                        : (ordenados[meio - 1] + ordenados[meio]) / 2;
+                    let hz = 1000 / mediana;
+                    for (let i = 0; i < taxasComuns.length; i++) {
+                        if (Math.abs(hz - taxasComuns[i]) / taxasComuns[i] <= 0.025) {
+                            hz = taxasComuns[i];
+                            break;
+                        }
+                    }
+                    valor.textContent = '≈ ' + Math.round(hz) + ' Hz';
+                    detalhe.textContent = 'Medida agora neste aparelho. Pode variar com taxa adaptativa ou economia de bateria.';
+                    ultimaAtualizacao = agora;
+                }
+                medicaoTaxaAtualizacaoId = requestAnimationFrame(quadro);
+            }
+            medicaoTaxaAtualizacaoId = requestAnimationFrame(quadro);
         }
