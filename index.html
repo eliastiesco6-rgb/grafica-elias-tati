@@ -580,7 +580,7 @@
                             <form id="vendaForm" onsubmit="registrarVenda(event)" class="grid grid-cols-1 sm:grid-cols-3 gap-3">
                                 <div>
                                     <label class="block text-xs font-bold text-subtle mb-1">Valor (R$)</label>
-                                    <input type="text" inputmode="decimal" id="valorInput" placeholder="0,00" required autocomplete="off"
+                                    <input type="text" inputmode="decimal" id="valorInput" placeholder="0,00" required autocomplete="off" oninput="atualizarAjudaParcelasFiado()"
                                            class="w-full input-bg accent-ring border rounded-xl px-3.5 py-2 text-sm focus:outline-none focus:ring-2 font-mono font-bold">
                                 </div>
                                 <div class="sm:col-span-2">
@@ -593,9 +593,19 @@
                                     <input type="date" id="dataInput" class="w-full input-bg accent-ring border rounded-xl px-3.5 py-2 text-sm focus:outline-none focus:ring-2">
                                 </div>
                                 <div id="campoCliente" class="hidden-app sm:col-span-3">
-                                    <label class="block text-xs font-bold text-subtle mb-1">Cliente (fiado)</label>
-                                    <input type="text" id="clienteInput" placeholder="Ex: Maria Silva" autocomplete="off"
-                                        class="w-full input-bg accent-ring border rounded-xl px-3.5 py-2 text-sm focus:outline-none focus:ring-2">
+                                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                                        <div class="sm:col-span-2">
+                                            <label class="block text-xs font-bold text-subtle mb-1">Cliente (fiado)</label>
+                                            <input type="text" id="clienteInput" placeholder="Ex: Maria Silva" autocomplete="off"
+                                                class="w-full input-bg accent-ring border rounded-xl px-3.5 py-2 text-sm focus:outline-none focus:ring-2">
+                                        </div>
+                                        <div>
+                                            <label class="block text-xs font-bold text-subtle mb-1">Parcelas do fiado</label>
+                                            <input type="number" id="parcelasFiadoInput" value="1" min="1" max="60" step="1" inputmode="numeric" oninput="atualizarAjudaParcelasFiado()"
+                                                class="w-full input-bg accent-ring border rounded-xl px-3.5 py-2 text-sm focus:outline-none focus:ring-2 font-mono font-bold">
+                                        </div>
+                                    </div>
+                                    <p id="ajudaParcelasFiado" class="text-[11px] text-subtle mt-1">O valor só entra na tabela do mês quando o cliente pagar.</p>
                                 </div>
                                 <div class="sm:col-span-3 flex justify-end">
                                     <button type="submit" id="btnSalvar" class="w-full sm:w-auto bg-slate-900 hover:bg-slate-800 text-white text-sm font-bold px-6 py-2.5 rounded-xl transition-all shadow flex items-center justify-center gap-2">
@@ -733,7 +743,7 @@
                             <span class="text-xs font-bold uppercase tracking-wider text-subtle">Total a receber</span>
                             <span class="text-sm sm:text-2xl font-black font-mono accent-text break-words" id="fiadosTotal">R$ 0,00</span>
                         </div>
-                        <p class="text-xs text-subtle">Só aparecem aqui as vendas em Fiado ainda não pagas. Quando o cliente pagar, toque em "Pago" — a venda continua no mês original, só sai desta lista.</p>
+                        <p class="text-xs text-subtle">Aqui fica o saldo que falta receber. Ao tocar em "Receber parcela" (ou "Pago"), só o valor recebido entra na tabela daquele mês; o restante continua aqui.</p>
                     </section>
 
                     <section class="card-bg p-5 rounded-2xl shadow-sm border">
@@ -773,12 +783,18 @@
                             </div>
                             <div>
                                 <label class="block text-xs font-bold text-subtle mb-1">Pagamento na entrega</label>
-                                <select id="pedidoPagamento" class="w-full input-bg accent-ring border rounded-xl px-3.5 py-2 text-sm focus:outline-none focus:ring-2">
+                                <select id="pedidoPagamento" onchange="atualizarCampoPedidoParcelas()" class="w-full input-bg accent-ring border rounded-xl px-3.5 py-2 text-sm focus:outline-none focus:ring-2">
                                     <option value="pix">Pix</option>
                                     <option value="dinheiro">Dinheiro</option>
                                     <option value="cartao">Cartão</option>
                                     <option value="fiado">Fiado</option>
                                 </select>
+                            </div>
+                            <div id="campoPedidoParcelas" class="hidden-app">
+                                <label class="block text-xs font-bold text-subtle mb-1">Parcelas do fiado</label>
+                                <input type="number" id="pedidoParcelas" value="1" min="1" max="60" step="1" inputmode="numeric"
+                                    class="w-full input-bg accent-ring border rounded-xl px-3.5 py-2 text-sm focus:outline-none focus:ring-2 font-mono font-bold">
+                                <p class="text-[11px] text-subtle mt-1">Cada parcela entra no mês em que for paga.</p>
                             </div>
                             <div class="sm:col-span-2 flex items-end">
                                 <button type="submit" id="btnSalvarPedido" class="w-full sm:w-auto bg-slate-900 hover:bg-slate-800 text-white text-sm font-bold px-6 py-2.5 rounded-xl transition-all shadow flex items-center justify-center gap-2">
@@ -1050,7 +1066,7 @@
                         <tfoot id="painelMesTotais"></tfoot>
                     </table>
                 </div>
-                <p class="text-[11px] text-subtle mt-2">Regra do lucro: metade de cada venda é lucro e a outra metade vai para o caixa de reposição. As saídas aparecem separadas na planilha e no gráfico.</p>
+                <p class="text-[11px] text-subtle mt-2">Regra do lucro: metade do valor recebido é lucro e a outra metade vai para o caixa de reposição. Fiado só entra nesta tabela no mês em que cada parcela for paga.</p>
             </section>
         </div>
     </div>
@@ -1076,6 +1092,6 @@
         </div>
     </div>
 
-    <script src="./app.js?v=19"></script>
+    <script src="./app.js?v=20"></script>
 </body>
 </html>

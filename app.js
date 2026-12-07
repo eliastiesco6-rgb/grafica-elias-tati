@@ -83,6 +83,7 @@
         let vendasDia = [], saidasDia = [];
         let produtos = [];
         let fiados = [];
+        let vendasFiadoTodas = [];
         let pedidos = [];
         let catalogo = [];
         let orcamentos = [];
@@ -130,6 +131,115 @@
 
         function somaCent(lista) {
             return lista.reduce(function (acc, v) { return acc + toCentavos(v.valor); }, 0);
+        }
+
+        // ---------- FIADO POR RECEBIMENTO / PARCELAS ----------
+        // A venda fiada NÃO conta como entrada no mês da venda. Cada parcela
+        // recebida conta no mês do pagamento. Fiados antigos já quitados sem
+        // lista de pagamentos são tratados como recebidos na data da venda,
+        // para não apagar o histórico que já estava na tabela.
+        function parcelasTotalFiado(v) {
+            var n = parseInt(v && v.parcelasTotal, 10);
+            if (!isFinite(n) || n < 1) n = 1;
+            return Math.min(60, n);
+        }
+        function pagamentosFiado(v) {
+            if (!v) return [];
+            if (Array.isArray(v.pagamentosFiado) && v.pagamentosFiado.length) {
+                return v.pagamentosFiado.filter(function (p) { return p && toCentavos(p.valor) > 0 && p.data; });
+            }
+            if (v.quitado) return [{ valor: Number(v.valor) || 0, data: v.data, parcela: 1, legado: true }];
+            return [];
+        }
+        function pagamentosFiadoReais(v) {
+            return (v && Array.isArray(v.pagamentosFiado)) ? v.pagamentosFiado.filter(function (p) { return p && toCentavos(p.valor) > 0 && p.data; }) : [];
+        }
+        function valorRecebidoFiadoCent(v) {
+            return pagamentosFiado(v).reduce(function (acc, p) { return acc + toCentavos(p.valor); }, 0);
+        }
+        function saldoFiadoCent(v) {
+            return Math.max(0, toCentavos(v && v.valor) - valorRecebidoFiadoCent(v));
+        }
+        function parcelasPagasFiado(v) {
+            if (v && v.quitado && pagamentosFiadoReais(v).length === 0) return parcelasTotalFiado(v);
+            return pagamentosFiadoReais(v).length;
+        }
+        function proximaParcelaFiadoCent(v) {
+            var saldo = saldoFiadoCent(v);
+            if (saldo <= 0) return 0;
+            var restantes = Math.max(1, parcelasTotalFiado(v) - parcelasPagasFiado(v));
+            return Math.min(saldo, Math.ceil(saldo / restantes));
+        }
+        function chaveMesDeData(iso) {
+            var d = new Date(iso);
+            if (isNaN(d)) return '';
+            return d.getFullYear() + '-' + pad(d.getMonth() + 1);
+        }
+        function chaveDiaDeData(iso) {
+            var d = new Date(iso);
+            if (isNaN(d)) return '';
+            return chaveData(d);
+        }
+        function recebimentosFiadoMes(mes) {
+            var lista = [];
+            vendasFiadoTodas.forEach(function (v) {
+                pagamentosFiado(v).forEach(function (p, i) {
+                    if (chaveMesDeData(p.data) !== mes) return;
+                    lista.push({
+                        tipo: 'Recebimento fiado', data: p.data, obs: v.obs, cliente: v.cliente || '',
+                        detalhe: 'Fiado · parcela ' + (p.parcela || (i + 1)) + '/' + parcelasTotalFiado(v),
+                        forma: '', valorCent: toCentavos(p.valor), pagamento: 'fiado'
+                    });
+                });
+            });
+            return lista;
+        }
+        function entradasRecebidasMes(mes) {
+            var lista = vendasMes.filter(function (v) { return v.pagamento !== 'fiado'; }).map(function (v) {
+                return { tipo: 'Venda', data: v.data, obs: v.obs, cliente: v.cliente || '', detalhe: nomePagamento(v.pagamento), forma: '', valorCent: toCentavos(v.valor), pagamento: v.pagamento || 'outro' };
+            });
+            return lista.concat(recebimentosFiadoMes(mes));
+        }
+        function totalRecebidoMesCent(mes) {
+            return entradasRecebidasMes(mes).reduce(function (acc, e) { return acc + e.valorCent; }, 0);
+        }
+        function recebimentosFiadoDia(dia) {
+            var lista = [];
+            vendasFiadoTodas.forEach(function (v) {
+                pagamentosFiado(v).forEach(function (p, i) {
+                    if (chaveDiaDeData(p.data) !== dia) return;
+                    lista.push({ venda: v, pagamento: p, indice: i, valorCent: toCentavos(p.valor) });
+                });
+            });
+            return lista;
+        }
+        function totalRecebidoFiadoDiaCent(dia) {
+            return recebimentosFiadoDia(dia).reduce(function (acc, r) { return acc + r.valorCent; }, 0);
+        }
+        function lerParcelasInput(id) {
+            var el = document.getElementById(id);
+            var n = parseInt(el && el.value, 10);
+            return isFinite(n) ? n : NaN;
+        }
+        function atualizarAjudaParcelasFiado() {
+            var ajuda = document.getElementById('ajudaParcelasFiado');
+            if (!ajuda) return;
+            var valor = parseValor(document.getElementById('valorInput').value);
+            var parcelas = lerParcelasInput('parcelasFiadoInput');
+            if (isFinite(valor) && valor > 0 && isFinite(parcelas) && parcelas >= 1 && parcelas <= 60) {
+                var totalCent = Math.round(valor * 100);
+                var primeira = Math.ceil(totalCent / parcelas);
+                ajuda.textContent = parcelas === 1
+                    ? 'Pagamento único de ' + formatarReais(totalCent) + ': só entra na tabela do mês em que for pago.'
+                    : parcelas + ' parcelas de cerca de ' + formatarReais(primeira) + ': cada parcela só entra na tabela do mês em que for paga.';
+            } else {
+                ajuda.textContent = 'O valor só entra na tabela do mês quando o cliente pagar.';
+            }
+        }
+        function atualizarCampoPedidoParcelas() {
+            var campo = document.getElementById('campoPedidoParcelas');
+            var select = document.getElementById('pedidoPagamento');
+            if (campo && select) campo.classList.toggle('hidden-app', select.value !== 'fiado');
         }
 
         function nomePagamento(id) {
@@ -353,6 +463,7 @@
             vendasDia = []; saidasDia = [];
             produtos = [];
             fiados = [];
+            vendasFiadoTodas = [];
             pedidos = [];
             catalogo = [];
             orcamentos = [];
@@ -427,7 +538,7 @@
                 return '<div class="flex items-center gap-3 py-3 border-b border-subtle">' +
                     '<div class="min-w-0 flex-1">' +
                     '<div class="font-semibold text-sm break-words">' + escapeHtml(p.cliente) + ' — ' + escapeHtml(p.obs) + '</div>' +
-                    '<div class="text-[11px] text-subtle font-mono mt-0.5">' + nomeStatusPedido(p.status) + ' · Entrega: ' + escapeHtml(formatarEntrega(p.entrega)) + ' · ' + escapeHtml(nomePagamento(p.pagamento)) + ' · ' + dataCSV(p.data) + '</div>' +
+                    '<div class="text-[11px] text-subtle font-mono mt-0.5">' + nomeStatusPedido(p.status) + ' · Entrega: ' + escapeHtml(formatarEntrega(p.entrega)) + ' · ' + escapeHtml(nomePagamento(p.pagamento)) + (p.pagamento === 'fiado' ? ' em ' + parcelasTotalFiado({ parcelasTotal: p.parcelasFiado }) + 'x' : '') + ' · ' + dataCSV(p.data) + '</div>' +
                     '</div>' +
                     '<div class="font-mono font-bold text-sm whitespace-nowrap">' + formatarReais(toCentavos(p.valor)) + '</div>' +
                     '<div class="flex items-center gap-1 shrink-0">' + botoes + '</div>' +
@@ -441,19 +552,24 @@
             const valor = parseValor(document.getElementById('pedidoValor').value);
             const entrega = document.getElementById('pedidoEntrega').value || '';
             const pagamento = document.getElementById('pedidoPagamento').value;
+            const parcelasFiado = pagamento === 'fiado' ? lerParcelasInput('pedidoParcelas') : 1;
             if (!cliente || !obs || !isFinite(valor) || valor <= 0) {
                 alert('Informe o cliente, a descrição e um valor válido (ex: 12,50).');
                 return;
             }
+            if (pagamento === 'fiado' && (!isFinite(parcelasFiado) || parcelasFiado < 1 || parcelasFiado > 60)) {
+                alert('Informe as parcelas do fiado entre 1 e 60.');
+                return;
+            }
             if (editandoPedidoId) {
                 db.collection('pedidos').doc(editandoPedidoId).update({
-                    cliente: cliente, obs: obs, valor: Math.round(valor * 100) / 100, entrega: entrega, pagamento: pagamento
+                    cliente: cliente, obs: obs, valor: Math.round(valor * 100) / 100, entrega: entrega, pagamento: pagamento, parcelasFiado: parcelasFiado
                 }).catch(function (err) { alert('Erro ao editar o pedido: ' + err.message); });
                 editandoPedidoId = null;
             } else {
                 db.collection('pedidos').add({
                     cliente: cliente, obs: obs, valor: Math.round(valor * 100) / 100,
-                    entrega: entrega, pagamento: pagamento, status: 'pendente', vendaId: '',
+                    entrega: entrega, pagamento: pagamento, parcelasFiado: parcelasFiado, status: 'pendente', vendaId: '',
                     data: new Date().toISOString(),
                     autor: (auth.currentUser && auth.currentUser.email) || ''
                 }).catch(function (err) { alert('Erro ao guardar o pedido: ' + err.message); });
@@ -462,6 +578,8 @@
             document.getElementById('pedidoObs').value = '';
             document.getElementById('pedidoValor').value = '';
             document.getElementById('pedidoEntrega').value = '';
+            document.getElementById('pedidoParcelas').value = '1';
+            atualizarCampoPedidoParcelas();
             document.getElementById('btnSalvarPedido').innerHTML = '<span>Adicionar Pedido</span>';
             document.getElementById('pedidoCliente').focus();
         }
@@ -474,6 +592,8 @@
             document.getElementById('pedidoValor').value = Number(p.valor).toFixed(2).replace('.', ',');
             document.getElementById('pedidoEntrega').value = p.entrega || '';
             document.getElementById('pedidoPagamento').value = p.pagamento || 'pix';
+            document.getElementById('pedidoParcelas').value = parcelasTotalFiado({ parcelasTotal: p.parcelasFiado });
+            atualizarCampoPedidoParcelas();
             document.getElementById('btnSalvarPedido').innerHTML = '<span>Salvar edição</span>';
             document.getElementById('pedidoForm').scrollIntoView({ behavior: 'smooth' });
             document.getElementById('pedidoCliente').focus();
@@ -487,6 +607,8 @@
                 obs: p.obs,
                 pagamento: p.pagamento || 'pix',
                 cliente: p.pagamento === 'fiado' ? p.cliente : '',
+                parcelasTotal: p.pagamento === 'fiado' ? parcelasTotalFiado({ parcelasTotal: p.parcelasFiado }) : 1,
+                pagamentosFiado: [],
                 quitado: false,
                 data: new Date().toISOString(),
                 autor: (auth.currentUser && auth.currentUser.email) || ''
@@ -513,15 +635,18 @@
             cancelar('fiados');
             unsubs.fiados = db.collection('vendas').where('pagamento', '==', 'fiado').onSnapshot(function (snap) {
                 errosMostrados.delete('vendas');
-                fiados = snap.docs.map(function (d) { return Object.assign({ id: d.id }, d.data()); })
-                    .filter(function (v) { return !v.quitado; });
+                vendasFiadoTodas = snap.docs.map(function (d) { return Object.assign({ id: d.id }, d.data()); });
+                fiados = vendasFiadoTodas.filter(function (v) { return saldoFiadoCent(v) > 0; });
                 renderFiados();
+                renderMes();
+                renderResumoHoje();
+                renderCaixa();
             }, tratarErro('vendas'));
         }
         function renderFiados() {
             var alvo = document.getElementById('listaFiados');
             if (!alvo) return;
-            var total = somaCent(fiados);
+            var total = fiados.reduce(function (acc, v) { return acc + saldoFiadoCent(v); }, 0);
             document.getElementById('fiadosTotal').textContent = formatarReais(total);
             if (fiados.length === 0) {
                 alvo.innerHTML = '<div class="py-8 text-center text-subtle text-xs italic">Nenhum fiado a receber.</div>';
@@ -534,7 +659,9 @@
                 porCliente[nome].push(v);
             });
             var nomes = Object.keys(porCliente).sort(function (a, b) {
-                return somaCent(porCliente[b]) - somaCent(porCliente[a]);
+                var saldoB = porCliente[b].reduce(function (acc, v) { return acc + saldoFiadoCent(v); }, 0);
+                var saldoA = porCliente[a].reduce(function (acc, v) { return acc + saldoFiadoCent(v); }, 0);
+                return saldoB - saldoA;
             });
             var termoBuscaF = buscaFiadosTxt.trim().toLowerCase();
             if (termoBuscaF) { nomes = nomes.filter(function (n) { return n.toLowerCase().indexOf(termoBuscaF) !== -1; }); }
@@ -542,25 +669,58 @@
             alvo.innerHTML = nomes.map(function (nome) {
                 var lista = porCliente[nome].slice().sort(function (a, b) { return new Date(b.data) - new Date(a.data); });
                 var itens = lista.map(function (v) {
+                    var totalParcelas = parcelasTotalFiado(v);
+                    var pagas = parcelasPagasFiado(v);
+                    var saldo = saldoFiadoCent(v);
+                    var proxima = proximaParcelaFiadoCent(v);
                     return '<div class="flex items-center gap-3 py-3 border-b border-subtle">' +
                         '<div class="min-w-0 flex-1">' +
                         '<div class="font-semibold text-sm break-words">' + escapeHtml(v.obs) + '</div>' +
-                        '<div class="text-[11px] text-subtle font-mono mt-0.5">' + dataCSV(v.data) + '</div>' +
+                        '<div class="text-[11px] text-subtle font-mono mt-0.5">' + dataCSV(v.data) + ' · venda de ' + formatarReais(toCentavos(v.valor)) + ' · ' + pagas + '/' + totalParcelas + ' parcela(s) paga(s)</div>' +
                         '</div>' +
-                        '<div class="font-mono font-bold text-sm whitespace-nowrap">' + formatarReais(toCentavos(v.valor)) + '</div>' +
-                        '<button type="button" data-id="' + escapeHtml(v.id) + '" class="btn-fiado-pago no-print accent-bg text-white text-xs font-bold px-3 py-1.5 rounded-lg" title="Marcar como pago">Pago</button>' +
-                        '</div>';
+                        '<div class="text-right shrink-0"><div class="font-mono font-bold text-sm whitespace-nowrap">' + formatarReais(saldo) + '</div><div class="text-[10px] text-subtle">falta receber</div></div>' +
+                        '<div class="flex flex-col gap-1 shrink-0">' +
+                        '<button type="button" data-id="' + escapeHtml(v.id) + '" class="btn-fiado-pago no-print accent-bg text-white text-xs font-bold px-3 py-1.5 rounded-lg" title="Receber a próxima parcela">' + (totalParcelas > 1 ? 'Receber ' + formatarReais(proxima) : 'Pago') + '</button>' +
+                        '<button type="button" data-id="' + escapeHtml(v.id) + '" class="btn-fiado-parcelas no-print text-subtle text-[11px] font-bold px-2 py-1" title="Alterar número de parcelas">Parcelas: ' + totalParcelas + 'x</button>' +
+                        '</div></div>';
                 }).join('');
-                return '<div class="py-2"><div class="flex justify-between items-baseline gap-2"><span class="font-bold text-sm">' + escapeHtml(nome) + '</span><span class="font-mono font-bold text-sm">' + formatarReais(somaCent(lista)) + ' · ' + lista.length + ' venda(s)</span></div>' + itens + '</div>';
+                var saldoCliente = lista.reduce(function (acc, v) { return acc + saldoFiadoCent(v); }, 0);
+                return '<div class="py-2"><div class="flex justify-between items-baseline gap-2"><span class="font-bold text-sm">' + escapeHtml(nome) + '</span><span class="font-mono font-bold text-sm">' + formatarReais(saldoCliente) + ' · ' + lista.length + ' venda(s)</span></div>' + itens + '</div>';
             }).join('');
         }
         function marcarFiadoPago(id) {
             var v = fiados.find(function (x) { return x.id === id; });
             if (!v) return;
             var nome = String(v.cliente || '').trim() || 'Sem cliente';
-            if (!confirm('Confirmar que ' + nome + ' pagou ' + formatarReais(toCentavos(v.valor)) + ' (' + v.obs + ')? A venda continua no mês original, só sai da lista de fiados.')) return;
-            db.collection('vendas').doc(id).update({ quitado: true })
-                .catch(function (err) { alert('Erro ao dar baixa: ' + err.message); });
+            var totalParcelas = parcelasTotalFiado(v);
+            var pagas = parcelasPagasFiado(v);
+            var valorParcela = proximaParcelaFiadoCent(v);
+            var saldoDepois = saldoFiadoCent(v) - valorParcela;
+            var textoParcela = totalParcelas > 1 ? ('a parcela ' + (pagas + 1) + '/' + totalParcelas + ' de ') : '';
+            if (!confirm('Confirmar que ' + nome + ' pagou ' + textoParcela + formatarReais(valorParcela) + ' (' + v.obs + ')? Esse valor entra na tabela deste mês.' + (saldoDepois > 0 ? ' Ainda faltará ' + formatarReais(saldoDepois) + '.' : ' O fiado ficará quitado.'))) return;
+            var pagamentos = pagamentosFiadoReais(v).slice();
+            pagamentos.push({ valor: valorParcela / 100, data: new Date().toISOString(), parcela: pagas + 1 });
+            var recebido = pagamentos.reduce(function (acc, p) { return acc + toCentavos(p.valor); }, 0);
+            db.collection('vendas').doc(id).update({
+                parcelasTotal: totalParcelas,
+                pagamentosFiado: pagamentos,
+                quitado: recebido >= toCentavos(v.valor)
+            }).catch(function (err) { alert('Erro ao dar baixa: ' + err.message); });
+        }
+        function alterarParcelasFiado(id) {
+            var v = fiados.find(function (x) { return x.id === id; });
+            if (!v) return;
+            var atual = parcelasTotalFiado(v);
+            var resposta = prompt('Em quantas parcelas este fiado de ' + formatarReais(toCentavos(v.valor)) + ' será pago? (1 a 60)', String(atual));
+            if (resposta === null) return;
+            var novo = parseInt(resposta, 10);
+            var minimo = parcelasPagasFiado(v) + (saldoFiadoCent(v) > 0 ? 1 : 0);
+            if (!isFinite(novo) || novo < 1 || novo > 60 || novo < minimo) {
+                alert('Informe um número de parcelas entre ' + Math.max(1, minimo) + ' e 60.');
+                return;
+            }
+            db.collection('vendas').doc(id).update({ parcelasTotal: novo })
+                .catch(function (err) { alert('Erro ao alterar as parcelas: ' + err.message); });
         }
 
         function mesSelecionado() {
@@ -637,6 +797,7 @@
         function atualizarCampoCliente() {
             var campo = document.getElementById('campoCliente');
             if (campo) campo.classList.toggle('hidden-app', pagamentoSelecionado !== 'fiado');
+            atualizarAjudaParcelasFiado();
         }
         function selecionarPagamento(id) {
             pagamentoSelecionado = id;
@@ -710,6 +871,7 @@
             document.getElementById('valorInput').value = Number(v.valor).toFixed(2).replace('.', ',');
             document.getElementById('obsInput').value = v.obs || '';
             document.getElementById('clienteInput').value = v.cliente || '';
+            document.getElementById('parcelasFiadoInput').value = parcelasTotalFiado(v);
             document.getElementById('dataInput').value = dataParaInput(v.data);
             pagamentoSelecionado = v.pagamento || 'pix';
             if (typeof montarBotoesPagamento === 'function') montarBotoesPagamento();
@@ -745,15 +907,42 @@
                 alert('Informe o nome do cliente para o fiado.');
                 return;
             }
+            const parcelasFiado = pagamentoSelecionado === 'fiado' ? lerParcelasInput('parcelasFiadoInput') : 1;
+            if (pagamentoSelecionado === 'fiado' && (!isFinite(parcelasFiado) || parcelasFiado < 1 || parcelasFiado > 60)) {
+                alert('Informe as parcelas do fiado entre 1 e 60.');
+                return;
+            }
             const dataISO = inputParaData(document.getElementById('dataInput').value);
             const originalVenda = editandoVendaId ? vendasMes.find(function (x) { return x.id === editandoVendaId; }) : null;
+            var pagamentosOriginais = originalVenda ? pagamentosFiadoReais(originalVenda).slice() : [];
+            if (originalVenda && originalVenda.pagamento === 'fiado' && originalVenda.quitado && pagamentosOriginais.length === 0) {
+                pagamentosOriginais = [{ valor: Number(originalVenda.valor) || 0, data: originalVenda.data, parcela: 1 }];
+            }
+            var recebidoOriginalCent = pagamentosOriginais.reduce(function (acc, p) { return acc + toCentavos(p.valor); }, 0);
+            if (editandoVendaId && recebidoOriginalCent > 0 && pagamentoSelecionado !== 'fiado') {
+                alert('Esta venda já tem parcela(s) de fiado recebida(s). Para não duplicar o valor na tabela, ela precisa continuar como Fiado.');
+                return;
+            }
+            if (editandoVendaId && pagamentoSelecionado === 'fiado' && Math.round(valor * 100) < recebidoOriginalCent) {
+                alert('O valor da venda não pode ficar menor que o já recebido no fiado (' + formatarReais(recebidoOriginalCent) + ').');
+                return;
+            }
+            if (editandoVendaId && pagamentoSelecionado === 'fiado') {
+                var minimoParcelas = pagamentosOriginais.length + (Math.round(valor * 100) > recebidoOriginalCent ? 1 : 0);
+                if (parcelasFiado < minimoParcelas) {
+                    alert('As parcelas não podem ser menos que ' + minimoParcelas + ', porque já há pagamento(s) registrado(s).');
+                    return;
+                }
+            }
             if (editandoVendaId) {
                 db.collection('vendas').doc(editandoVendaId).update({
                     valor: Math.round(valor * 100) / 100,
                     obs: obs,
                     pagamento: pagamentoSelecionado,
                     cliente: pagamentoSelecionado === 'fiado' ? cliente : '',
-                    quitado: pagamentoSelecionado === 'fiado' ? (originalVenda && originalVenda.quitado ? true : false) : false,
+                    parcelasTotal: parcelasFiado,
+                    pagamentosFiado: pagamentoSelecionado === 'fiado' ? pagamentosOriginais : [],
+                    quitado: pagamentoSelecionado === 'fiado' ? recebidoOriginalCent >= Math.round(valor * 100) : false,
                     data: dataISO
                 }).catch(function (err) {
                     alert('Erro ao editar na nuvem: ' + err.message);
@@ -765,6 +954,8 @@
                     obs: obs,
                     pagamento: pagamentoSelecionado,
                     cliente: pagamentoSelecionado === 'fiado' ? cliente : '',
+                    parcelasTotal: parcelasFiado,
+                    pagamentosFiado: [],
                     quitado: false,
                     data: dataISO,
                     autor: (auth.currentUser && auth.currentUser.email) || ''
@@ -775,6 +966,7 @@
             document.getElementById('valorInput').value = '';
             document.getElementById('obsInput').value = '';
             document.getElementById('clienteInput').value = '';
+            document.getElementById('parcelasFiadoInput').value = '1';
             document.getElementById('dataInput').value = hojeInput();
             atualizarCampoCliente();
             document.getElementById('valorInput').focus();
@@ -801,6 +993,8 @@
                 obs: obs,
                 pagamento: pagamentoSelecionado,
                 cliente: '',
+                parcelasTotal: 1,
+                pagamentosFiado: [],
                 quitado: false,
                 data: new Date().toISOString(),
                 autor: (auth.currentUser && auth.currentUser.email) || ''
@@ -1549,7 +1743,8 @@
 
         // ---------- RENDERIZAÇÃO ----------
         function renderResumoHoje() {
-            const ent = somaCent(vendasHoje);
+            const ent = vendasHoje.filter(function (v) { return v.pagamento !== 'fiado'; })
+                .reduce(function (acc, v) { return acc + toCentavos(v.valor); }, 0) + totalRecebidoFiadoDiaCent(hojeChave);
             const sai = somaCent(saidasHoje);
             document.getElementById('hojeEnt').textContent = formatarReais(ent);
             document.getElementById('hojeSai').textContent = formatarReais(sai);
@@ -1609,23 +1804,24 @@
                 '<div class="text-[11px] text-subtle mt-1">' + escapeHtml(detalhe) + '</div></div>';
         }
         function renderPainelMes(mes, comparacao, erroGrafico) {
-            var ent = somaCent(vendasMes);
+            var entradas = entradasRecebidasMes(mes);
+            var ent = entradas.reduce(function (acc, e) { return acc + e.valorCent; }, 0);
             var sai = somaCent(saidasMes);
             var lucro = metadeCentavos(ent);
             var reposicao = ent - lucro;
             var saldo = ent - sai;
 
             document.getElementById('painelMesTitulo').textContent = 'Planilha de ' + nomeMesPainel(mes).toLowerCase();
-            document.getElementById('painelMesSubtitulo').textContent = vendasMes.length + ' venda(s) · ' + saidasMes.length + ' saída(s) · lucro e reposição são metade das vendas';
+            document.getElementById('painelMesSubtitulo').textContent = entradas.length + ' entrada(s) recebida(s) · ' + saidasMes.length + ' saída(s) · fiado só entra quando a parcela é paga';
             document.getElementById('painelMesResumo').innerHTML =
-                metricaPainel('Entradas', ent, 'Total vendido no mês') +
-                metricaPainel('Caixa de reposição', reposicao, '50% das vendas', '#4A74A7') +
-                metricaPainel('Lucro', lucro, '50% das vendas', '#C724B1') +
+                metricaPainel('Entradas', ent, 'Total recebido no mês') +
+                metricaPainel('Caixa de reposição', reposicao, '50% do recebido', '#4A74A7') +
+                metricaPainel('Lucro', lucro, '50% do recebido', '#C724B1') +
                 metricaPainel('Saídas', sai, 'Total de saídas', '#dc2626') +
                 metricaPainel('Saldo do mês', saldo, 'Entradas − saídas', saldo < 0 ? '#dc2626' : '#16a34a');
 
             var todos = [];
-            vendasMes.forEach(function (v) { todos.push({ tipo: 'Venda', data: v.data, obs: v.obs, cliente: v.cliente || '', detalhe: nomePagamento(v.pagamento), forma: '', valor: toCentavos(v.valor) }); });
+            entradas.forEach(function (e) { todos.push({ tipo: e.tipo, data: e.data, obs: e.obs, cliente: e.cliente || '', detalhe: e.detalhe, forma: e.forma || '', valor: e.valorCent }); });
             saidasMes.forEach(function (s) { todos.push({ tipo: 'Saída', data: s.data, obs: s.obs, cliente: '', detalhe: nomeCategoria(s.categoria), forma: s.forma === 'dinheiro' ? 'Dinheiro do caixa' : 'Pix / Cartão / Conta', valor: -toCentavos(s.valor) }); });
             todos.sort(function (a, b) { return new Date(a.data) - new Date(b.data); });
 
@@ -1649,8 +1845,8 @@
             document.getElementById('painelMesTotais').innerHTML =
                 linhaTotal('Total de entradas', ent, '#16a34a') +
                 linhaTotal('Total de saídas', -sai, '#dc2626') +
-                linhaTotal('Caixa de reposição (50% das vendas)', reposicao, '#4A74A7') +
-                linhaTotal('Lucro do mês (50% das vendas)', lucro, '#C724B1') +
+                linhaTotal('Caixa de reposição (50% do recebido)', reposicao, '#4A74A7') +
+                linhaTotal('Lucro do mês (50% do recebido)', lucro, '#C724B1') +
                 linhaTotal('Saldo do mês (entradas − saídas)', saldo, saldo < 0 ? '#dc2626' : '#16a34a');
 
             var grafico = document.getElementById('painelMesGrafico');
@@ -1698,9 +1894,10 @@
                 meses.push(item);
                 porMes[chave] = item;
             }
-            function somarSnapshot(snap, campo) {
+            function somarSnapshot(snap, campo, somenteNaoFiado) {
                 snap.forEach(function (doc) {
                     var dados = doc.data();
+                    if (somenteNaoFiado && dados.pagamento === 'fiado') return;
                     var data = new Date(dados.data);
                     if (isNaN(data)) return;
                     var chave = data.getFullYear() + '-' + pad(data.getMonth() + 1);
@@ -1709,10 +1906,18 @@
             }
             Promise.all([
                 db.collection('vendas').where('data', '>=', inicioData.toISOString()).where('data', '<', fimData.toISOString()).get(),
-                db.collection('saidas').where('data', '>=', inicioData.toISOString()).where('data', '<', fimData.toISOString()).get()
+                db.collection('saidas').where('data', '>=', inicioData.toISOString()).where('data', '<', fimData.toISOString()).get(),
+                db.collection('vendas').where('pagamento', '==', 'fiado').get()
             ]).then(function (snaps) {
-                somarSnapshot(snaps[0], 'entradas');
-                somarSnapshot(snaps[1], 'saidas');
+                somarSnapshot(snaps[0], 'entradas', true);
+                somarSnapshot(snaps[1], 'saidas', false);
+                snaps[2].forEach(function (doc) {
+                    var dados = doc.data();
+                    pagamentosFiado(dados).forEach(function (p) {
+                        var chave = chaveMesDeData(p.data);
+                        if (porMes[chave]) porMes[chave].entradas += toCentavos(p.valor);
+                    });
+                });
                 meses.forEach(function (m) { m.lucro = metadeCentavos(m.entradas); });
                 if (!painel.classList.contains('hidden-app') && mesSelecionado() === mes) renderPainelMes(mes, meses, '');
             }).catch(function (err) {
@@ -1721,20 +1926,21 @@
         }
 
         function renderMes() {
-            const ent = somaCent(vendasMes);
+            const mesAtual = mesSelecionado();
+            const ent = totalRecebidoMesCent(mesAtual);
             const sai = somaCent(saidasMes);
             document.getElementById('mesEnt').textContent = formatarReais(ent);
             document.getElementById('mesSai').textContent = formatarReais(sai);
             corSaldo('mesLuc', metadeCentavos(ent));
 
             const porPag = {};
-            vendasMes.forEach(function (v) {
-                const k = v.pagamento || 'outro';
-                porPag[k] = (porPag[k] || 0) + toCentavos(v.valor);
+            entradasRecebidasMes(mesAtual).forEach(function (e) {
+                const k = e.pagamento || 'outro';
+                porPag[k] = (porPag[k] || 0) + e.valorCent;
             });
             const chaves = Object.keys(porPag);
             document.getElementById('resumoPagamento').innerHTML = chaves.length === 0
-                ? '<span class="text-subtle font-medium">Nenhuma entrada neste mês.</span>'
+                ? '<span class="text-subtle font-medium">Nenhuma entrada recebida neste mês.</span>'
                 : chaves.map(function (k) {
                     const nome = k === 'outro' ? 'Sem forma' : nomePagamento(k);
                     return '<span class="input-bg border rounded-lg px-2.5 py-1">' + escapeHtml(nome) + ': <span class="font-mono">' + formatarReais(porPag[k]) + '</span></span>';
@@ -1773,9 +1979,12 @@
             }
 
             alvo.innerHTML = lista.map(function (v) {
+                var detalheFiado = v.pagamento === 'fiado'
+                    ? ' · ' + escapeHtml(v.cliente || 'Sem cliente') + ' · ' + parcelasPagasFiado(v) + '/' + parcelasTotalFiado(v) + ' parcela(s) paga(s)' + (saldoFiadoCent(v) > 0 ? ' · falta ' + formatarReais(saldoFiadoCent(v)) : ' · quitado')
+                    : '';
                 return itemLista('btn-excluir',
                     escapeHtml(v.obs),
-                    formatarDataHora(v.data) + ' · ' + escapeHtml(nomePagamento(v.pagamento)),
+                    formatarDataHora(v.data) + ' · ' + escapeHtml(nomePagamento(v.pagamento)) + detalheFiado,
                     '<span class="accent-text">' + formatarReais(toCentavos(v.valor)) + '</span>',
                     v.id, 'btn-editar-venda');
             }).join('');
@@ -1831,11 +2040,14 @@
 
             const porPag = { pix: 0, dinheiro: 0, cartao: 0, fiado: 0, outro: 0 };
             v.forEach(function (x) {
+                if (x.pagamento === 'fiado') return;
                 const k = Object.prototype.hasOwnProperty.call(porPag, x.pagamento) ? x.pagamento : 'outro';
-                if (k === 'fiado' && x.quitado) return;
                 porPag[k] += toCentavos(x.valor);
             });
-            const totalEnt = somaCent(v);
+            porPag.fiado = totalRecebidoFiadoDiaCent(diaCaixa);
+            const totalEnt = porPag.pix + porPag.dinheiro + porPag.cartao + porPag.fiado + porPag.outro;
+            const fiadoVendidoDiaFalta = v.filter(function (x) { return x.pagamento === 'fiado'; })
+                .reduce(function (acc, x) { return acc + saldoFiadoCent(x); }, 0);
 
             let saiDin = 0, saiOutro = 0;
             s.forEach(function (x) {
@@ -1846,18 +2058,18 @@
 
             let html = '<div class="text-xs font-bold uppercase tracking-wider text-subtle mb-1">Entradas por forma de pagamento</div>';
             FORMAS_PAGAMENTO.forEach(function (f) {
-                html += linhaCaixa(f.nome + (f.id === 'fiado' ? ' (a receber)' : ''), formatarReais(porPag[f.id]));
+                html += linhaCaixa(f.nome + (f.id === 'fiado' ? ' recebido' : ''), formatarReais(porPag[f.id]));
             });
             if (porPag.outro > 0) html += linhaCaixa('Sem forma informada', formatarReais(porPag.outro));
-            html += linhaCaixa('Total de vendas', formatarReais(totalEnt), { forte: true });
-            if (porPag.fiado > 0) {
-                html += '<p class="text-xs text-subtle py-1">Inclui ' + formatarReais(porPag.fiado) + ' em fiado ainda não recebido.</p>';
+            html += linhaCaixa('Total recebido', formatarReais(totalEnt), { forte: true });
+            if (fiadoVendidoDiaFalta > 0) {
+                html += '<p class="text-xs text-subtle py-1">Fiado vendido neste dia ainda a receber: ' + formatarReais(fiadoVendidoDiaFalta) + '. Ele só entra no caixa/tabela quando cada parcela for paga.</p>';
             }
             html += '<div class="text-xs font-bold uppercase tracking-wider text-subtle mt-4 mb-1">Saídas</div>';
             html += linhaCaixa('Pagas em dinheiro do caixa', '- ' + formatarReais(saiDin), { cor: '#dc2626' });
             html += linhaCaixa('Pagas por Pix / Cartão / Conta', '- ' + formatarReais(saiOutro), { cor: '#dc2626' });
             html += linhaCaixa('Total de saídas', '- ' + formatarReais(totalSai), { forte: true, cor: '#dc2626' });
-            html += '<div class="mt-4">' + linhaCaixa('Resultado do dia (vendas − saídas)', formatarReais(resultado), { forte: true, cor: resultado < 0 ? '#dc2626' : '#16a34a' }) + '</div>';
+            html += '<div class="mt-4">' + linhaCaixa('Resultado do dia (recebido − saídas)', formatarReais(resultado), { forte: true, cor: resultado < 0 ? '#dc2626' : '#16a34a' }) + '</div>';
 
             document.getElementById('caixaResumo').innerHTML = html;
             caixaCalc = { dinheiroEnt: porPag.dinheiro, saiDin: saiDin };
@@ -1911,6 +2123,8 @@
             if (b) { excluirPedido(b.dataset.id); return; }
             b = e.target.closest('.btn-fiado-pago');
             if (b) { marcarFiadoPago(b.dataset.id); return; }
+            b = e.target.closest('.btn-fiado-parcelas');
+            if (b) { alterarParcelasFiado(b.dataset.id); return; }
             b = e.target.closest('.btn-editar-venda');
             if (b) { iniciarEdicaoVenda(b.dataset.id); return; }
             b = e.target.closest('.btn-editar-saida');

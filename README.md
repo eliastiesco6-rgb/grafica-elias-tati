@@ -12,18 +12,21 @@ quando a conexão volta.
 - **Saídas:** registra valor, descrição, data, categoria (material, contas,
   pessoal, manutenção, outros) e de onde saiu (dinheiro do caixa ou
   Pix / Cartão / Conta). Também dá para editar.
-- **Fiados:** quando a venda é em Fiado, pede o nome do cliente. A página
-  Fiados mostra quem deve e quanto, por cliente, e o botão Pago dá baixa.
+- **Fiados:** quando a venda é em Fiado, pede o nome do cliente e o número
+  de parcelas. A página Fiados mostra o saldo que falta por cliente. O valor
+  não entra na tabela do mês da venda: cada parcela só entra no mês em que
+  for recebida, ao tocar em "Receber parcela" (ou "Pago").
 - **Pedidos:** encomenda com cliente, valor, descrição, data de entrega e
-  pagamento na entrega. Status: Pendente → Pronto → Entregue. Ao marcar
-  Entregue, o pedido vira venda automaticamente (se for Fiado, entra na
-  lista de Fiados).
+  pagamento na entrega (se for Fiado, também o número de parcelas).
+  Status: Pendente → Pronto → Entregue. Ao marcar Entregue, o pedido vira
+  venda automaticamente (se for Fiado, entra na lista de Fiados).
 - **Caixa do dia:** entradas por forma de pagamento, saídas e resultado
   do dia, com conferência da gaveta.
 - **Planilha do mês:** botão "Ver planilha do mês" na página inicial.
   Abre um painel com data, tipo, descrição, cliente, pagamento/categoria,
   forma, valor, totais e gráfico de comparação dos últimos 12 meses.
-  O lucro é metade das vendas; a outra metade é o caixa de reposição.
+  Entradas são valores recebidos no mês (fiado só quando a parcela é paga).
+  O lucro é metade do recebido; a outra metade é o caixa de reposição.
 - **Produtos rápidos:** botões com os produtos mais vendidos para lançar
   a venda com um toque.
 - **Orçamentos:** aba separada para montar e salvar orçamentos por cliente,
