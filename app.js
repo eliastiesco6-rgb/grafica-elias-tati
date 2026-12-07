@@ -280,11 +280,8 @@
         // ---------- INICIALIZAÇÃO ----------
         window.onload = function () {
             const savedBg = localStorage.getItem('grafica_theme_bg') || 'marinho';
-            const savedAccent = localStorage.getItem('grafica_theme_accent') || 'azul';
             alterarFundo(savedBg);
-            alterarDetalhes(savedAccent);
             document.getElementById('selectBg').value = savedBg;
-            document.getElementById('selectAccent').value = savedAccent;
             let animacoesAtivas = true;
             try { animacoesAtivas = localStorage.getItem('grafica_animacoes') !== '0'; } catch (e) {}
             aplicarAnimacoes(animacoesAtivas);
@@ -2202,17 +2199,19 @@
             } catch (e) {}
         }
 
+        function aplicarBotoesDoFundo(cor) {
+            const botoesPorFundo = { branco: 'azul', preto: 'rosa', marinho: 'azul', 'preto-puro': 'preto' };
+            const corBotoes = botoesPorFundo[cor] || botoesPorFundo.marinho;
+            document.body.classList.remove('theme-accent-azul', 'theme-accent-rosa', 'theme-accent-amarelo', 'theme-accent-vinho', 'theme-accent-branco', 'theme-accent-preto');
+            document.body.classList.add('theme-accent-' + corBotoes);
+        }
+
         function alterarFundo(cor) {
             document.body.classList.remove('theme-bg-branco', 'theme-bg-preto', 'theme-bg-marinho', 'theme-bg-preto-puro');
             document.body.classList.add('theme-bg-' + cor);
+            aplicarBotoesDoFundo(cor);
             atualizarCorBarrasSistema(cor);
             try { localStorage.setItem('grafica_theme_bg', cor); } catch (e) {}
-        }
-
-        function alterarDetalhes(cor) {
-            document.body.classList.remove('theme-accent-azul', 'theme-accent-rosa', 'theme-accent-amarelo', 'theme-accent-vinho', 'theme-accent-branco', 'theme-accent-preto');
-            document.body.classList.add('theme-accent-' + cor);
-            try { localStorage.setItem('grafica_theme_accent', cor); } catch (e) {}
         }
 
         function aplicarAnimacoes(ativadas) {

@@ -48,7 +48,8 @@ e sincronizam com a nuvem quando a conexão volta.
 
 O visual usa vidro fosco (glassmorphism) com as paletas azul premium,
 Tokyo Night (roxo) e preto. Em **Ajustes > Aparência**, dá para escolher
-**Preto** no fundo e também nos ícones/detalhes. As barras do celular
+**Preto** no fundo; os botões e detalhes acompanham automaticamente
+a cor do fundo, sem uma opção separada. As barras do celular
 acompanham a cor do fundo escolhido. A barra inferior do Android usa
 um manifesto do app para cada tema; numa instalação antiga, ela pode
 atualizar só quando o Chrome atualizar o app instalado ou após
@@ -136,3 +137,5 @@ desligadas.
 - **Passo 25:** barras do celular acompanham a cor do tema escolhido.
 - **Passo 26:** manifesto do app por tema para a barra inferior do
   Android acompanhar também a cor escolhida.
+- **Passo 27:** botões e detalhes acompanham automaticamente o fundo;
+  a opção separada de cor dos botões foi removida.
