@@ -72,6 +72,7 @@
             fiados:  'Fiados',
             pedidos: 'Pedidos',
             orcamentos: 'Orçamentos',
+            catalogo: 'Catálogo',
             caixa:   'Caixa do dia',
             ajustes: 'Ajustes'
         };
@@ -1064,6 +1065,7 @@
             document.getElementById('catalogoCodigoPreview').innerHTML = codigoBarrasSVG(item.codigoBarras);
             document.getElementById('btnSalvarCatalogo').innerHTML = '<i class="fa-solid fa-check"></i> Salvar alterações';
             document.getElementById('btnCancelarCatalogo').classList.remove('hidden-app');
+            trocarAba('catalogo');
             document.getElementById('formCatalogo').scrollIntoView({ behavior: 'smooth', block: 'start' });
         }
         function excluirCatalogo(id) {

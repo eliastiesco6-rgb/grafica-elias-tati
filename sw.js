@@ -4,7 +4,7 @@
 // usam cache primeiro: o app abre na hora, mesmo com internet fraca, e a
 // cópia é atualizada em segundo plano. Chamadas ao Firebase nunca passam
 // pelo cache do service worker.
-const VERSAO = 'grafica-v11';
+const VERSAO = 'grafica-v12';
 const ARQUIVOS = ['./', './index.html', './app.js', './manifest.json?v=13', './icon-192.png?v=13', './icon-512.png?v=13'];
 
 self.addEventListener('install', function (e) {

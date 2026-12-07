@@ -26,10 +26,12 @@ quando a conexão volta.
   O lucro é metade das vendas; a outra metade é o caixa de reposição.
 - **Produtos rápidos:** botões com os produtos mais vendidos para lançar
   a venda com um toque.
-- **Orçamentos:** catálogo de produtos/serviços com descrição e código de
-  barras interno gerado pelo app, busca por nome/descrição/código, scanner
-  pela câmera mostrando todas as informações do produto, impressão de
-  etiquetas, descontos especiais por quantidade e orçamentos salvos por cliente.
+- **Orçamentos:** aba separada para montar e salvar orçamentos por cliente,
+  com busca por nome/descrição/código e scanner pela câmera mostrando todas
+  as informações do produto.
+- **Catálogo:** aba separada para cadastrar produtos/serviços com descrição,
+  código de barras interno gerado pelo app, impressão de etiquetas e
+  descontos especiais por quantidade.
 
 ## Como usar
 

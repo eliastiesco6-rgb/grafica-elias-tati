@@ -255,8 +255,8 @@
         #listaCatalogo { display: grid; grid-template-columns: 1fr; gap: 0.75rem; }
         @media (min-width: 768px) { #listaCatalogo { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
         @media (max-width: 767px) {
-            #telaApp #sidebar .nav-item { font-size: 0.56rem; padding-left: 0.05rem; padding-right: 0.05rem; }
-            #telaApp #sidebar .nav-item i { font-size: 1.05rem; }
+            #telaApp #sidebar .nav-item { font-size: 0.5rem; padding-left: 0.02rem; padding-right: 0.02rem; }
+            #telaApp #sidebar .nav-item i { font-size: 0.98rem; }
         }
 
 
@@ -364,6 +364,7 @@
                 <button type="button" data-aba="fiados"  onclick="trocarAba('fiados')"  class="nav-item"><i class="fa-solid fa-handshake"></i> Fiados</button>
                 <button type="button" data-aba="pedidos" onclick="trocarAba('pedidos')" class="nav-item"><i class="fa-solid fa-clipboard-list"></i> Pedidos</button>
                 <button type="button" data-aba="orcamentos" onclick="trocarAba('orcamentos')" class="nav-item"><i class="fa-solid fa-file-invoice-dollar"></i> Orçamentos</button>
+                <button type="button" data-aba="catalogo" onclick="trocarAba('catalogo')" class="nav-item"><i class="fa-solid fa-boxes-stacked"></i> Catálogo</button>
                 <button type="button" data-aba="caixa"   onclick="trocarAba('caixa')"   class="nav-item"><i class="fa-solid fa-calculator"></i> Caixa do dia</button>
                 <button type="button" data-aba="ajustes" onclick="trocarAba('ajustes')" class="nav-item"><i class="fa-solid fa-gear"></i> Ajustes</button>
             </nav>
@@ -754,7 +755,7 @@
                 <div id="aba-orcamentos" class="hidden-app space-y-5">
                     <div class="hidden md:block">
                         <h2 class="text-2xl font-black tracking-tight">Orçamentos</h2>
-                        <p class="text-xs text-subtle font-medium">Catálogo com código de barras, scanner, descrição, descontos por quantidade e orçamentos para clientes</p>
+                        <p class="text-xs text-subtle font-medium">Novo orçamento para clientes, com busca, scanner e orçamentos salvos</p>
                     </div>
 
                     <section class="no-print card-bg p-5 rounded-2xl shadow-sm border space-y-4">
@@ -798,6 +799,22 @@
                             <button type="button" onclick="limparOrcamentoAtual()" class="input-bg border text-sm font-bold px-4 py-2.5 rounded-xl">Limpar</button>
                         </div>
                     </section>
+
+                    <section class="card-bg p-5 rounded-2xl shadow-sm border space-y-3">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <h3 class="text-sm font-black">Orçamentos salvos</h3>
+                            <span class="text-xs font-mono font-semibold text-subtle" id="qtdOrcamentos"></span>
+                        </div>
+                        <div id="listaOrcamentos"></div>
+                    </section>
+                </div>
+
+                <!-- ============ PÁGINA: CATÁLOGO ============ -->
+                <div id="aba-catalogo" class="hidden-app space-y-5">
+                    <div class="hidden md:block">
+                        <h2 class="text-2xl font-black tracking-tight">Catálogo</h2>
+                        <p class="text-xs text-subtle font-medium">Cadastrar produtos/serviços, descrição, código de barras, etiquetas e descontos por quantidade</p>
+                    </div>
 
                     <section class="no-print card-bg p-5 rounded-2xl shadow-sm border space-y-4">
                         <div>
@@ -866,13 +883,6 @@
                         <div id="listaCatalogo"></div>
                     </section>
 
-                    <section class="card-bg p-5 rounded-2xl shadow-sm border space-y-3">
-                        <div class="flex flex-wrap items-center justify-between gap-2">
-                            <h3 class="text-sm font-black">Orçamentos salvos</h3>
-                            <span class="text-xs font-mono font-semibold text-subtle" id="qtdOrcamentos"></span>
-                        </div>
-                        <div id="listaOrcamentos"></div>
-                    </section>
                 </div>
 
                 <!-- ============ PÁGINA: AJUSTES ============ -->
