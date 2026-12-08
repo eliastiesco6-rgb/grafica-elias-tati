@@ -1,8 +1,9 @@
 # Gráfica e Papelaria Elias & Tati
 
-Aplicativo web (PWA) para controlar vendas, saídas, fiados, pedidos, agenda de
-entregas, clientes, fornecedores, compras, orçamentos, catálogo, calculadoras
-de custo/margem e o caixa da Gráfica e
+Aplicativo web (PWA) para controlar vendas, modo balcão, saídas, fiados,
+pedidos, agenda de entregas, clientes, fornecedores, compras, orçamentos,
+catálogo, calculadoras de custo/margem, relatórios de gestão e o caixa da
+Gráfica e
 Papelaria Elias & Tati.
 
 **Abrir o app:** https://eliastiesco6-rgb.github.io/grafica-elias-tati/
@@ -57,6 +58,21 @@ e sincronizam com a nuvem quando a conexão volta.
   mostra custo total, preço sugerido pela margem desejada e lucro/margem real
   a partir de um preço de venda opcional. Os valores ficam só no aparelho e
   nenhum preço da loja vem preenchido.
+- **Modo balcão:** venda rápida com busca no catálogo e nos produtos
+  rápidos, carrinho com quantidades, desconto por quantidade, baixa de
+  estoque controlado, pagamento em Pix/dinheiro/cartão/fiado (com cliente e
+  parcelas), valor recebido e troco em dinheiro. Ao finalizar, cada item do
+  carrinho vira uma venda separada e dá para desfazer no aviso.
+- **Relatórios de gestão:** período do mês atual, mês anterior, últimos
+  30 dias ou datas personalizadas, com entradas recebidas (fiado só no
+  recebimento; sinal/restante de pedido sem dupla contagem), lucro e caixa
+  de reposição de 50%, saídas, resultado, formas de pagamento, categorias,
+  pedidos por status/etapa, fiado em aberto, contas vencidas/a vencer,
+  estoque baixo/zerado, compras/fornecedores e rankings de clientes por
+  pedidos e de fornecedores por compras no período.
+- **Etiqueta de pedido:** botão Etiqueta em cada pedido, com cliente,
+  descrição, entrega, status/etapa, prioridade, total, sinal/restante e
+  telefone quando o cliente cadastrado correspondente tem telefone.
 - **Caixa do dia:** entradas recebidas por forma de pagamento, saídas,
   resultado do dia e conferência do dinheiro da gaveta.
 - **Planilha do mês:** botão "Ver planilha do mês" na página inicial.
@@ -223,3 +239,10 @@ desligadas.
   saída vinculada opcional e entrada opcional no estoque controlado, com
   ajuste dos vínculos ao editar/excluir; fornecedores e compras entram no
   backup JSON.
+- **Passo 41:** relatórios de gestão por período (mês atual, mês anterior,
+  últimos 30 dias ou datas personalizadas) sem coleção nova, com entradas
+  recebidas sem dupla contagem de fiado/sinal/restante, lucro/reposição de
+  50%, pagamentos, categorias, pedidos, fiado, contas, estoque, compras e
+  rankings; etiqueta compacta de pedido para imprimir; e modo balcão com
+  carrinho do catálogo/produtos rápidos, desconto por quantidade, baixa de
+  estoque, fiado com cliente/parcelas, troco em dinheiro e desfazer.

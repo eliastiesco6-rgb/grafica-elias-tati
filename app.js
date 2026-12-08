@@ -68,6 +68,7 @@
         const PAGINAS = {
             inicio:  'Início',
             vendas:  'Vendas',
+            balcao:  'Modo balcão',
             saidas:  'Saídas',
             fiados:  'Fiados',
             pedidos: 'Pedidos',
@@ -78,6 +79,7 @@
             orcamentos: 'Orçamentos',
             catalogo: 'Catálogo',
             calculadoras: 'Calculadoras',
+            relatorios: 'Relatórios de gestão',
             caixa:   'Caixa do dia',
             ajustes: 'Ajustes'
         };
@@ -108,6 +110,15 @@
         var editandoPedidoId = null;
         var editandoCatalogoId = null;
         let pagamentoSelecionado = 'pix';
+        // Passo 41: estado do balcão e dos relatórios (só na tela, sem coleção nova)
+        let itensBalcao = [];
+        let pagamentoBalcao = 'pix';
+        let relatorioVendas = [];
+        let relatorioSaidas = [];
+        let relatorioCarregadoChave = '';
+        let relatorioCarregandoChave = '';
+        let relatorioErro = '';
+        let relatorioPedidoSeq = 0;
         let qtd = 1;
         let abaAtual = 'inicio';
         let hojeChave = '';
@@ -352,6 +363,8 @@
                     document.getElementById('emailLogado').textContent = user.email || '';
                     document.getElementById('emailAjustes').textContent = 'Conectado como ' + (user.email || '');
                     iniciarEscutas();
+                    if (abaAtual === 'relatorios') carregarRelatorio(false);
+                    if (abaAtual === 'balcao') renderBalcao();
                 } else {
                     pararEscutas();
                     fecharMenu();
@@ -406,6 +419,8 @@
             if (!semFechar) fecharMenu();
             if (aba === 'ajustes') iniciarMedicaoTaxaAtualizacao();
             else pararMedicaoTaxaAtualizacao();
+            if (aba === 'balcao') renderBalcao();
+            if (aba === 'relatorios') carregarRelatorio(false);
             window.scrollTo(0, 0);
         }
 
@@ -506,6 +521,11 @@
             catalogo = [];
             orcamentos = [];
             itensOrcamento = [];
+            relatorioVendas = [];
+            relatorioSaidas = [];
+            relatorioCarregadoChave = '';
+            relatorioCarregandoChave = '';
+            relatorioErro = '';
         }
 
         function escutarPedidos() {
@@ -516,6 +536,7 @@
                 renderPedidos();
                 renderAgenda();
                 renderClientes();
+                renderRelatorios();
             }, tratarErro('pedidos'));
         }
 
@@ -529,6 +550,8 @@
                 renderProdutos();
                 renderItensOrcamento();
                 atualizarOpcoesEstoqueCompra();
+                renderBalcao();
+                renderRelatorios();
             }, tratarErro('catalogo'));
         }
         function escutarOrcamentos() {
@@ -549,6 +572,7 @@
                 errosMostrados.delete('contas');
                 contas = snap.docs.map(function (d) { return Object.assign({ id: d.id }, d.data()); });
                 renderContas();
+                renderRelatorios();
             }, tratarErro('contas'));
         }
         function contaPorId(id) { return contas.find(function (c) { return c.id === id; }); }
@@ -965,6 +989,7 @@
                 renderFornecedores();
                 atualizarAutocompleteFornecedores();
                 atualizarUltimoPrecoCompra();
+                renderRelatorios();
             }, tratarErro('fornecedores'));
         }
         function escutarCompras() {
@@ -975,6 +1000,7 @@
                 renderCompras();
                 renderFornecedores();
                 atualizarUltimoPrecoCompra();
+                renderRelatorios();
             }, tratarErro('compras'));
         }
         function normalizarNomeFornecedor(nome) {
@@ -1388,6 +1414,7 @@
                     botoes += '<button type="button" data-id="' + escapeHtml(p.id) + '" class="btn-pedido-cancelar no-print text-subtle hover:text-amber-600 text-xs font-bold px-2 py-1.5" title="Cancelar pedido">Cancelar</button>';
                 }
                 botoes += '<button type="button" data-id="' + escapeHtml(p.id) + '" class="btn-pedido-recibo no-print input-bg border text-xs font-bold px-3 py-1.5 rounded-lg" title="Imprimir recibo"><i class="fa-solid fa-receipt"></i> Recibo</button>';
+                botoes += '<button type="button" data-id="' + escapeHtml(p.id) + '" class="btn-pedido-etiqueta no-print input-bg border text-xs font-bold px-3 py-1.5 rounded-lg" title="Imprimir etiqueta do pedido"><i class="fa-solid fa-tag"></i> Etiqueta</button>';
                 botoes += linkWhatsAppRecibo(p.cliente, textoReciboPedido(p));
                 botoes += '<button type="button" data-id="' + escapeHtml(p.id) + '" class="btn-pedido-del no-print text-subtle hover:text-red-500 p-2" title="Excluir pedido" aria-label="Excluir"><i class="fa-solid fa-trash-can"></i></button>';
                 return '<div class="lista-item-card flex flex-col gap-2 py-3 border-b border-subtle sm:flex-row sm:items-center sm:gap-3">' +
@@ -1579,6 +1606,7 @@
                 renderMes();
                 renderResumoHoje();
                 renderCaixa();
+                renderRelatorios();
             }, tratarErro('vendas'));
         }
         function renderFiados() {
@@ -1676,8 +1704,8 @@
             const p = valor.split('-').map(Number);
             const inicio = new Date(p[0], p[1] - 1, 1).toISOString();
             const fim = new Date(p[0], p[1], 1).toISOString();
-            unsubs.vMes = escutar('vendas', inicio, fim, function (l) { vendasMes = l; renderMes(); });
-            unsubs.sMes = escutar('saidas', inicio, fim, function (l) { saidasMes = l; renderMes(); });
+            unsubs.vMes = escutar('vendas', inicio, fim, function (l) { vendasMes = l; renderMes(); relatorioCarregadoChave = ''; renderRelatorios(); });
+            unsubs.sMes = escutar('saidas', inicio, fim, function (l) { saidasMes = l; renderMes(); relatorioCarregadoChave = ''; renderRelatorios(); });
         }
 
         function escutarHoje() {
@@ -1706,6 +1734,7 @@
                 produtos = snap.docs.map(function (d) { return Object.assign({ id: d.id }, d.data()); })
                     .sort(function (a, b) { return String(a.nome).localeCompare(String(b.nome), 'pt-BR'); });
                 renderProdutos();
+                renderBalcao();
             }, tratarErro('produtos'));
         }
 
@@ -3742,6 +3771,16 @@
             if (b) { imprimirReciboVenda(b.dataset.id); return; }
             b = e.target.closest('.btn-pedido-recibo');
             if (b) { imprimirReciboPedido(b.dataset.id); return; }
+            b = e.target.closest('.btn-pedido-etiqueta');
+            if (b) { imprimirEtiquetaPedido(b.dataset.id); return; }
+            b = e.target.closest('.btn-balcao-add');
+            if (b) { adicionarBalcao(b.dataset.id, b.dataset.origem); return; }
+            b = e.target.closest('.btn-balcao-mais');
+            if (b) { alterarQuantidadeBalcao(b.dataset.chave, 1); return; }
+            b = e.target.closest('.btn-balcao-menos');
+            if (b) { alterarQuantidadeBalcao(b.dataset.chave, -1); return; }
+            b = e.target.closest('.btn-balcao-remover');
+            if (b) { removerItemBalcao(b.dataset.chave); return; }
             b = e.target.closest('.btn-fechamento-abrir');
             if (b) { abrirFechamento(b.dataset.id); return; }
             b = e.target.closest('.btn-fechamento-excluir');
@@ -3794,6 +3833,650 @@
             b = e.target.closest('.btn-prod-del');
             if (b) { excluirProduto(b.dataset.id, b.dataset.origem); return; }
         });
+
+        // ---------- PASSO 41: RELATÓRIOS, ETIQUETA DE PEDIDO E MODO BALCÃO ----------
+        // Sem coleção nova e sem mudar regras/backup: relatórios leem as
+        // coleções existentes; o balcão grava vendas comuns (uma por item).
+
+        function chaveDataValidaRelatorio(chave) {
+            var p = String(chave || '').split('-').map(Number);
+            if (p.length !== 3 || !p[0] || !p[1] || !p[2]) return false;
+            var d = new Date(p[0], p[1] - 1, p[2]);
+            return d.getFullYear() === p[0] && d.getMonth() === p[1] - 1 && d.getDate() === p[2];
+        }
+        function periodoRelatorioPorTipo(tipo, hoje, inicioCustom, fimCustom) {
+            var base = hoje instanceof Date && !isNaN(hoje) ? new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate()) : new Date();
+            base.setHours(0, 0, 0, 0);
+            var inicio, fim;
+            if (tipo === 'mes-anterior') {
+                inicio = new Date(base.getFullYear(), base.getMonth() - 1, 1);
+                fim = new Date(base.getFullYear(), base.getMonth(), 0);
+            } else if (tipo === 'ultimos-30') {
+                fim = new Date(base);
+                inicio = new Date(base.getFullYear(), base.getMonth(), base.getDate() - 29);
+            } else if (tipo === 'personalizado') {
+                if (!chaveDataValidaRelatorio(inicioCustom) || !chaveDataValidaRelatorio(fimCustom)) return null;
+                if (String(inicioCustom) > String(fimCustom)) return null;
+                return { inicio: String(inicioCustom), fim: String(fimCustom) };
+            } else {
+                inicio = new Date(base.getFullYear(), base.getMonth(), 1);
+                fim = new Date(base.getFullYear(), base.getMonth() + 1, 0);
+            }
+            return { inicio: chaveData(inicio), fim: chaveData(fim) };
+        }
+        function periodoRelatorioAtual() {
+            var select = document.getElementById('relatorioPeriodo');
+            var tipo = select ? select.value : 'mes-atual';
+            var ini = document.getElementById('relatorioInicio');
+            var fim = document.getElementById('relatorioFim');
+            return periodoRelatorioPorTipo(tipo, new Date(), ini ? ini.value : '', fim ? fim.value : '');
+        }
+        function dataNoPeriodoRelatorio(iso, periodo) {
+            var chave = chaveDiaDeData(iso);
+            return !!chave && chave >= periodo.inicio && chave <= periodo.fim;
+        }
+        // Cálculo puro do relatório (testável sem Firebase).
+        // Entradas = vendas não-fiado do período + parcelas de fiado recebidas
+        // no período. Sinal/restante de pedido já são vendas separadas, por
+        // isso pedidos NÃO entram de novo nas entradas (sem dupla contagem).
+        function calcularRelatorioGestao(dados) {
+            var periodo = dados.periodo;
+            var hojeChaveRel = dados.hojeChave || chaveData(new Date());
+            var entradasCent = 0, qtdEntradas = 0;
+            var porPagamento = {};
+            function somarEntrada(pagamento, cent) {
+                if (!(cent > 0)) return;
+                entradasCent += cent;
+                qtdEntradas++;
+                var chave = pagamento || 'outro';
+                porPagamento[chave] = (porPagamento[chave] || 0) + cent;
+            }
+            (dados.vendas || []).forEach(function (v) {
+                if (!v || v.pagamento === 'fiado') return;
+                if (!dataNoPeriodoRelatorio(v.data, periodo)) return;
+                somarEntrada(v.pagamento, toCentavos(v.valor));
+            });
+            var fiadoAbertoCent = 0, fiadoAbertoQtd = 0, fiadoClientes = {};
+            (dados.vendasFiadoTodas || []).forEach(function (v) {
+                pagamentosFiado(v).forEach(function (p) {
+                    if (dataNoPeriodoRelatorio(p.data, periodo)) somarEntrada('fiado', toCentavos(p.valor));
+                });
+                var saldo = saldoFiadoCent(v);
+                if (saldo > 0) {
+                    fiadoAbertoCent += saldo;
+                    fiadoAbertoQtd++;
+                    fiadoClientes[String(v.cliente || '').trim() || 'Sem cliente'] = true;
+                }
+            });
+            var saidasCent = 0, porCategoria = {};
+            (dados.saidas || []).forEach(function (s) {
+                if (!s || !dataNoPeriodoRelatorio(s.data, periodo)) return;
+                var cent = toCentavos(s.valor);
+                saidasCent += cent;
+                var cat = s.categoria || 'outros';
+                porCategoria[cat] = (porCategoria[cat] || 0) + cent;
+            });
+            var lucroCent = Math.round(entradasCent / 2);
+            var pedidosPeriodo = (dados.pedidos || []).filter(function (p) {
+                return p && dataNoPeriodoRelatorio(p.data, periodo);
+            });
+            var pedidosPorStatus = {}, pedidosPorEtapa = {}, clientesPedidos = {};
+            pedidosPeriodo.forEach(function (p) {
+                var status = p.status || 'pendente';
+                var etapa = p.etapa || 'aguardando';
+                pedidosPorStatus[status] = (pedidosPorStatus[status] || 0) + 1;
+                pedidosPorEtapa[etapa] = (pedidosPorEtapa[etapa] || 0) + 1;
+                var nome = String(p.cliente || '').trim() || 'Sem cliente';
+                if (!clientesPedidos[nome]) clientesPedidos[nome] = { nome: nome, pedidos: 0, totalCent: 0 };
+                clientesPedidos[nome].pedidos++;
+                clientesPedidos[nome].totalCent += toCentavos(p.valor);
+            });
+            var pedidosAbertos = (dados.pedidos || []).filter(function (p) {
+                return p && (p.status === 'pendente' || p.status === 'pronto');
+            });
+            var faltaReceberPedidosCent = pedidosAbertos.reduce(function (acc, p) {
+                return acc + Math.max(0, toCentavos(p.valor) - Math.min(toCentavos(p.valor), Math.max(0, toCentavos(p.sinal || 0))));
+            }, 0);
+            var limite7 = (function () {
+                var p = hojeChaveRel.split('-').map(Number);
+                return chaveData(new Date(p[0], p[1] - 1, p[2] + 7));
+            })();
+            var contasResumo = {
+                vencidasPagar: { qtd: 0, cent: 0 }, vencidasReceber: { qtd: 0, cent: 0 },
+                proximasPagar: { qtd: 0, cent: 0 }, proximasReceber: { qtd: 0, cent: 0 }
+            };
+            (dados.contas || []).forEach(function (c) {
+                if (!c || c.status === 'pago' || !chaveDataValidaRelatorio(c.vencimento)) return;
+                var receber = c.tipo === 'receber';
+                var alvo = null;
+                if (c.vencimento < hojeChaveRel) alvo = receber ? contasResumo.vencidasReceber : contasResumo.vencidasPagar;
+                else if (c.vencimento <= limite7) alvo = receber ? contasResumo.proximasReceber : contasResumo.proximasPagar;
+                if (alvo) { alvo.qtd++; alvo.cent += toCentavos(c.valor); }
+            });
+            var estoqueAlertas = (dados.catalogo || []).filter(function (item) {
+                if (!item || !item.controlarEstoque) return false;
+                var atual = Math.max(0, Math.floor(Number(item.estoqueAtual) || 0));
+                var minimo = Math.max(0, Math.floor(Number(item.estoqueMinimo) || 0));
+                return atual <= minimo;
+            }).map(function (item) {
+                return {
+                    nome: item.nome || 'Sem nome',
+                    atual: Math.max(0, Math.floor(Number(item.estoqueAtual) || 0)),
+                    minimo: Math.max(0, Math.floor(Number(item.estoqueMinimo) || 0))
+                };
+            }).sort(function (a, b) { return a.atual - b.atual || String(a.nome).localeCompare(String(b.nome), 'pt-BR'); });
+            var comprasPeriodo = (dados.compras || []).filter(function (c) {
+                return c && chaveDataValidaRelatorio(c.dataCompra) && c.dataCompra >= periodo.inicio && c.dataCompra <= periodo.fim;
+            });
+            var fornecedoresCompras = {};
+            var comprasCent = 0;
+            comprasPeriodo.forEach(function (c) {
+                var cent = toCentavos(c.valorTotal);
+                comprasCent += cent;
+                var nome = String(c.fornecedor || '').trim() || 'Sem fornecedor';
+                if (!fornecedoresCompras[nome]) fornecedoresCompras[nome] = { nome: nome, compras: 0, totalCent: 0 };
+                fornecedoresCompras[nome].compras++;
+                fornecedoresCompras[nome].totalCent += cent;
+            });
+            function ranking(mapa) {
+                return Object.keys(mapa).map(function (k) { return mapa[k]; })
+                    .sort(function (a, b) { return b.totalCent - a.totalCent || String(a.nome).localeCompare(String(b.nome), 'pt-BR'); })
+                    .slice(0, 5);
+            }
+            return {
+                entradasCent: entradasCent, qtdEntradas: qtdEntradas,
+                lucroCent: lucroCent, reposicaoCent: entradasCent - lucroCent,
+                saidasCent: saidasCent, resultadoCent: entradasCent - saidasCent,
+                porPagamento: porPagamento, porCategoria: porCategoria,
+                pedidosPeriodoQtd: pedidosPeriodo.length,
+                pedidosPeriodoCent: pedidosPeriodo.reduce(function (acc, p) { return acc + toCentavos(p.valor); }, 0),
+                pedidosPorStatus: pedidosPorStatus, pedidosPorEtapa: pedidosPorEtapa,
+                pedidosAbertosQtd: pedidosAbertos.length, faltaReceberPedidosCent: faltaReceberPedidosCent,
+                fiadoAbertoCent: fiadoAbertoCent, fiadoAbertoQtd: fiadoAbertoQtd,
+                fiadoClientesQtd: Object.keys(fiadoClientes).length,
+                contas: contasResumo, estoqueAlertas: estoqueAlertas,
+                comprasQtd: comprasPeriodo.length, comprasCent: comprasCent,
+                fornecedoresCadastrados: (dados.fornecedores || []).length,
+                rankingClientesPedidos: ranking(clientesPedidos),
+                rankingFornecedores: ranking(fornecedoresCompras)
+            };
+        }
+        function atualizarPeriodoRelatorio() {
+            var select = document.getElementById('relatorioPeriodo');
+            var datas = document.getElementById('relatorioDatas');
+            if (datas && select) datas.classList.toggle('hidden-app', select.value !== 'personalizado');
+            if (select && select.value === 'personalizado') {
+                var ini = document.getElementById('relatorioInicio');
+                var fim = document.getElementById('relatorioFim');
+                var hoje = new Date();
+                if (ini && !ini.value) ini.value = hoje.getFullYear() + '-' + pad(hoje.getMonth() + 1) + '-01';
+                if (fim && !fim.value) fim.value = chaveData(hoje);
+            }
+            carregarRelatorio(false);
+        }
+        function carregarRelatorio(forcar) {
+            var conteudo = document.getElementById('relatorioConteudo');
+            if (!conteudo) return;
+            var periodo = periodoRelatorioAtual();
+            if (!periodo) {
+                relatorioErro = 'Confira as datas: a inicial precisa ser válida e não pode ser depois da final.';
+                renderRelatorios();
+                return;
+            }
+            if (!auth.currentUser) {
+                conteudo.innerHTML = '<section class="card-bg p-5 rounded-2xl shadow-sm border text-sm text-subtle">Entre no app para ver o relatório.</section>';
+                return;
+            }
+            var chave = periodo.inicio + '|' + periodo.fim;
+            if (!forcar && relatorioCarregadoChave === chave && !relatorioErro) { renderRelatorios(); return; }
+            if (relatorioCarregandoChave === chave) { renderRelatorios(); return; }
+            relatorioCarregandoChave = chave;
+            relatorioErro = '';
+            var seq = ++relatorioPedidoSeq;
+            renderRelatorios();
+            Promise.all([
+                db.collection('vendas').where('data', '>=', isoInicioDia(periodo.inicio)).where('data', '<', isoProximoDia(periodo.fim)).get(),
+                db.collection('saidas').where('data', '>=', isoInicioDia(periodo.inicio)).where('data', '<', isoProximoDia(periodo.fim)).get()
+            ]).then(function (snaps) {
+                if (seq !== relatorioPedidoSeq) return;
+                relatorioVendas = snaps[0].docs.map(function (d) { return Object.assign({ id: d.id }, d.data()); });
+                relatorioSaidas = snaps[1].docs.map(function (d) { return Object.assign({ id: d.id }, d.data()); });
+                relatorioCarregadoChave = chave;
+                relatorioCarregandoChave = '';
+                relatorioErro = '';
+                renderRelatorios();
+            }).catch(function (err) {
+                if (seq !== relatorioPedidoSeq) return;
+                relatorioCarregandoChave = '';
+                relatorioErro = 'Não foi possível carregar vendas/saídas do período: ' + (err.message || err);
+                renderRelatorios();
+            });
+        }
+        function linhaRelatorio(rotulo, valorCent, detalhe, cor) {
+            return '<div class="flex flex-wrap items-baseline justify-between gap-2 py-1.5 border-b border-subtle last:border-b-0 min-w-0">' +
+                '<div class="min-w-0"><div class="text-sm font-bold break-words">' + escapeHtml(rotulo) + '</div>' +
+                (detalhe ? '<div class="text-[11px] text-subtle break-words">' + escapeHtml(detalhe) + '</div>' : '') + '</div>' +
+                '<div class="font-mono font-black break-words"' + (cor ? ' style="color:' + cor + '"' : '') + '>' + formatarReais(valorCent) + '</div></div>';
+        }
+        function linhaRelatorioTexto(rotulo, textoValor, detalhe) {
+            return '<div class="flex flex-wrap items-baseline justify-between gap-2 py-1.5 border-b border-subtle last:border-b-0 min-w-0">' +
+                '<div class="min-w-0"><div class="text-sm font-bold break-words">' + escapeHtml(rotulo) + '</div>' +
+                (detalhe ? '<div class="text-[11px] text-subtle break-words">' + escapeHtml(detalhe) + '</div>' : '') + '</div>' +
+                '<div class="font-mono font-black break-words">' + escapeHtml(textoValor) + '</div></div>';
+        }
+        function secaoRelatorio(titulo, corpoHtml) {
+            return '<section class="relatorio-card card-bg p-5 rounded-2xl shadow-sm border space-y-2 min-w-0">' +
+                '<h3 class="text-sm font-black">' + escapeHtml(titulo) + '</h3>' + corpoHtml + '</section>';
+        }
+        function vazioRelatorio(texto) {
+            return '<p class="text-sm text-subtle py-2 text-center">' + escapeHtml(texto) + '</p>';
+        }
+        function renderRelatorios() {
+            var conteudo = document.getElementById('relatorioConteudo');
+            if (!conteudo) return;
+            var periodo = periodoRelatorioAtual();
+            if (!periodo) {
+                conteudo.innerHTML = secaoRelatorio('Período', vazioRelatorio(relatorioErro || 'Confira as datas do relatório.'));
+                return;
+            }
+            var chave = periodo.inicio + '|' + periodo.fim;
+            if (relatorioCarregandoChave === chave) {
+                conteudo.innerHTML = secaoRelatorio('Relatório', vazioRelatorio('Carregando vendas e saídas do período...'));
+                return;
+            }
+            if (relatorioErro) {
+                conteudo.innerHTML = secaoRelatorio('Relatório', vazioRelatorio(relatorioErro + ' Toque em Atualizar relatório para tentar de novo.'));
+                return;
+            }
+            if (relatorioCarregadoChave !== chave) {
+                if (abaAtual === 'relatorios' && auth.currentUser) { carregarRelatorio(false); return; }
+                conteudo.innerHTML = secaoRelatorio('Relatório', vazioRelatorio('Abra esta aba logado para carregar o relatório do período.'));
+                return;
+            }
+            var r = calcularRelatorioGestao({
+                periodo: periodo, hojeChave: hojeChave || chaveData(new Date()),
+                vendas: relatorioVendas, saidas: relatorioSaidas,
+                vendasFiadoTodas: vendasFiadoTodas, pedidos: pedidos, contas: contas,
+                catalogo: catalogo, compras: compras, fornecedores: fornecedores
+            });
+            var rotuloPeriodo = formatarEntrega(periodo.inicio) + ' a ' + formatarEntrega(periodo.fim);
+            var metricas = [
+                ['Entradas recebidas', r.entradasCent, r.qtdEntradas + ' recebimento(s) no período', ''],
+                ['Lucro (50%)', r.lucroCent, 'Metade do recebido', '#C724B1'],
+                ['Caixa de reposição (50%)', r.reposicaoCent, 'Metade do recebido', '#4A74A7'],
+                ['Saídas', r.saidasCent, 'Total lançado no período', '#dc2626'],
+                ['Resultado', r.resultadoCent, 'Entradas − saídas', r.resultadoCent < 0 ? '#dc2626' : '#16a34a']
+            ].map(function (m) {
+                return '<div class="input-bg border rounded-2xl p-3 min-w-0">' +
+                    '<div class="text-[10px] font-black uppercase tracking-wider text-subtle break-words">' + escapeHtml(m[0]) + '</div>' +
+                    '<div class="text-base sm:text-xl font-black font-mono break-words mt-1"' + (m[3] ? ' style="color:' + m[3] + '"' : '') + '>' + formatarReais(m[1]) + '</div>' +
+                    '<div class="text-[11px] text-subtle mt-1 break-words">' + escapeHtml(m[2]) + '</div></div>';
+            }).join('');
+            var pagamentos = FORMAS_PAGAMENTO.map(function (f) {
+                return linhaRelatorio(f.nome, r.porPagamento[f.id] || 0, f.id === 'fiado' ? 'Parcelas recebidas no período' : '');
+            }).join('') + (r.porPagamento.outro ? linhaRelatorio('Sem forma', r.porPagamento.outro, '') : '');
+            var categorias = CATEGORIAS_SAIDA.filter(function (c) { return (r.porCategoria[c.id] || 0) > 0; })
+                .sort(function (a, b) { return (r.porCategoria[b.id] || 0) - (r.porCategoria[a.id] || 0); })
+                .map(function (c) { return linhaRelatorio(c.nome, r.porCategoria[c.id] || 0, ''); }).join('');
+            var statusOrdem = ['pendente', 'pronto', 'entregue', 'cancelado'];
+            var etapasOrdem = ['aguardando', 'arte', 'producao', 'acabamento', 'pronto'];
+            var pedidosHtml = r.pedidosPeriodoQtd === 0
+                ? vazioRelatorio('Nenhum pedido criado neste período.')
+                : linhaRelatorio('Pedidos criados no período', r.pedidosPeriodoCent, r.pedidosPeriodoQtd + ' pedido(s) · valor total dos pedidos (não é entrada recebida)') +
+                  statusOrdem.map(function (st) {
+                      return linhaRelatorioTexto('Status: ' + nomeStatusPedido(st), (r.pedidosPorStatus[st] || 0) + ' pedido(s)', '');
+                  }).join('') +
+                  etapasOrdem.map(function (et) {
+                      return linhaRelatorioTexto('Etapa: ' + nomeEtapaPedido(et), (r.pedidosPorEtapa[et] || 0) + ' pedido(s)', '');
+                  }).join('');
+            pedidosHtml += linhaRelatorio('Falta receber de pedidos abertos (hoje)', r.faltaReceberPedidosCent, r.pedidosAbertosQtd + ' pedido(s) aberto(s) · restante depois do sinal');
+            var contasHtml =
+                linhaRelatorio('Contas a pagar vencidas', r.contas.vencidasPagar.cent, r.contas.vencidasPagar.qtd + ' conta(s)', '#dc2626') +
+                linhaRelatorio('Contas a receber vencidas', r.contas.vencidasReceber.cent, r.contas.vencidasReceber.qtd + ' conta(s)') +
+                linhaRelatorio('A pagar hoje ou nos próximos 7 dias', r.contas.proximasPagar.cent, r.contas.proximasPagar.qtd + ' conta(s)') +
+                linhaRelatorio('A receber hoje ou nos próximos 7 dias', r.contas.proximasReceber.cent, r.contas.proximasReceber.qtd + ' conta(s)');
+            var estoqueHtml = r.estoqueAlertas.length === 0
+                ? vazioRelatorio('Nenhum item controlado com estoque baixo ou zerado.')
+                : r.estoqueAlertas.map(function (item) {
+                    return linhaRelatorioTexto(item.nome, item.atual + ' un.', (item.atual <= 0 ? 'Estoque zerado' : 'Estoque baixo') + ' · mínimo ' + item.minimo);
+                }).join('');
+            var comprasHtml = (r.comprasQtd === 0
+                ? vazioRelatorio('Nenhuma compra registrada neste período.')
+                : linhaRelatorio('Compras no período', r.comprasCent, r.comprasQtd + ' compra(s) · valor informativo: a saída vinculada já está nas saídas, sem somar duas vezes')) +
+                linhaRelatorioTexto('Fornecedores cadastrados', r.fornecedoresCadastrados + '', '');
+            var rankingClientes = r.rankingClientesPedidos.length === 0
+                ? vazioRelatorio('Sem pedidos no período para montar o ranking.')
+                : r.rankingClientesPedidos.map(function (c) {
+                    return linhaRelatorio(c.nome, c.totalCent, c.pedidos + ' pedido(s) criado(s) no período');
+                }).join('');
+            var rankingFornecedores = r.rankingFornecedores.length === 0
+                ? vazioRelatorio('Sem compras no período para montar o ranking.')
+                : r.rankingFornecedores.map(function (f) {
+                    return linhaRelatorio(f.nome, f.totalCent, f.compras + ' compra(s) no período');
+                }).join('');
+            conteudo.innerHTML =
+                secaoRelatorio('Resumo de ' + rotuloPeriodo,
+                    '<div class="grid grid-cols-2 lg:grid-cols-5 gap-2 min-w-0">' + metricas + '</div>' +
+                    '<p class="text-[11px] text-subtle">Fiado só entra quando a parcela é recebida. Sinal e restante de pedido já são vendas separadas e não são somados de novo aqui.</p>') +
+                secaoRelatorio('Entradas por forma de pagamento', pagamentos) +
+                secaoRelatorio('Saídas por categoria', categorias || vazioRelatorio('Nenhuma saída neste período.')) +
+                secaoRelatorio('Pedidos', pedidosHtml) +
+                secaoRelatorio('Fiado em aberto (hoje)',
+                    r.fiadoAbertoCent > 0
+                        ? linhaRelatorio('Saldo a receber', r.fiadoAbertoCent, r.fiadoAbertoQtd + ' venda(s) fiada(s) · ' + r.fiadoClientesQtd + ' cliente(s)')
+                        : vazioRelatorio('Nenhum fiado em aberto.')) +
+                secaoRelatorio('Contas (hoje)', contasHtml) +
+                secaoRelatorio('Estoque baixo ou zerado (hoje)', estoqueHtml) +
+                secaoRelatorio('Compras e fornecedores', comprasHtml) +
+                secaoRelatorio('Clientes com mais pedidos no período', rankingClientes) +
+                secaoRelatorio('Fornecedores com mais compras no período', rankingFornecedores);
+        }
+
+        // Etiqueta compacta do pedido (reusa a janela de impressão dos recibos).
+        function imprimirEtiquetaPedido(id) {
+            var p = pedidos.find(function (x) { return x.id === id; });
+            if (!p) return;
+            var cliente = clientePorNome(p.cliente);
+            var telefone = cliente && cliente.telefone ? formatarTelefone(cliente.telefone) : '';
+            var sinal = sinalPedidoCent(p);
+            var restante = restantePedidoCent(p);
+            var linhas = [
+                ['Cliente', p.cliente || ''],
+                ['Pedido', p.obs || ''],
+                ['Entrega', formatarEntrega(p.entrega) + (p.horaEntrega ? ' às ' + p.horaEntrega : '')],
+                ['Status / etapa', nomeStatusPedido(p.status) + ' · ' + nomeEtapaPedido(p.etapa)],
+                ['Prioridade', nomePrioridadePedido(p.prioridade)]
+            ];
+            if (telefone) linhas.push(['Telefone', telefone]);
+            if (sinal > 0) {
+                linhas.push(['Sinal recebido', formatarReais(sinal)]);
+                linhas.push(['Restante', formatarReais(restante)]);
+            }
+            var corpo = '<div class="etiqueta-pedido">' +
+                '<div class="loja">Gráfica e Papelaria Elias &amp; Tati</div>' +
+                '<div class="titulo">Etiqueta de pedido</div>' +
+                '<table><tbody>' + linhas.map(function (l) {
+                    return '<tr><td><strong>' + escapeHtml(l[0]) + '</strong></td><td>' + escapeHtml(l[1]) + '</td></tr>';
+                }).join('') + '</tbody></table>' +
+                '<div class="total-etiqueta">Total: ' + formatarReais(toCentavos(p.valor)) + '</div></div>';
+            abrirJanelaImpressao('Etiqueta de pedido - ' + (p.cliente || ''), corpo,
+                '@page{margin:6mm}body{margin:0}.etiqueta-pedido{max-width:90mm;border:1.5px dashed #94a3b8;border-radius:3mm;padding:4mm;break-inside:avoid}' +
+                '.etiqueta-pedido .loja{font-size:11px;font-weight:800;text-align:center}.etiqueta-pedido .titulo{font-size:15px;font-weight:900;text-align:center;margin:2px 0 6px}' +
+                '.etiqueta-pedido table{font-size:12px}.etiqueta-pedido td{padding:4px 6px;vertical-align:top;overflow-wrap:anywhere}' +
+                '.etiqueta-pedido td:last-child{text-align:left}.total-etiqueta{font-size:16px;font-weight:900;text-align:right;margin-top:8px}');
+        }
+
+        // ---------- MODO BALCÃO ----------
+        function chaveItemBalcao(origem, id) { return origem + ':' + id; }
+        function listaItensBalcaoDisponiveis() {
+            var doCatalogo = catalogo.map(function (p) { return Object.assign({}, p, { origemBalcao: 'catalogo' }); });
+            var nomesCatalogo = {};
+            doCatalogo.forEach(function (p) { nomesCatalogo[normalizarBusca(p.nome)] = true; });
+            var legados = produtos.filter(function (p) { return !nomesCatalogo[normalizarBusca(p.nome)]; })
+                .map(function (p) { return Object.assign({}, p, { origemBalcao: 'legado' }); });
+            return doCatalogo.concat(legados).sort(function (a, b) {
+                var ra = a.origemBalcao === 'legado' || a.produtoRapido ? 0 : 1;
+                var rb = b.origemBalcao === 'legado' || b.produtoRapido ? 0 : 1;
+                if (ra !== rb) return ra - rb;
+                return String(a.nome || '').localeCompare(String(b.nome || ''), 'pt-BR');
+            });
+        }
+        function itemBalcaoAtual(origem, id) {
+            return origem === 'catalogo' ? itemCatalogoPorId(id) : produtos.find(function (x) { return x.id === id; });
+        }
+        function calcularLinhaBalcao(item, origem, quantidade) {
+            var q = Math.min(999, Math.max(1, Math.floor(Number(quantidade) || 1)));
+            if (origem === 'catalogo') return calcularItemOrcamento(item, q);
+            var unitario = toCentavos(item && item.preco);
+            return { quantidade: q, unitario: unitario, bruto: unitario * q, percentual: 0, desconto: 0, total: unitario * q };
+        }
+        function linhasBalcaoResolvidas() {
+            return itensBalcao.map(function (linha) {
+                var item = itemBalcaoAtual(linha.origem, linha.id);
+                return {
+                    chave: chaveItemBalcao(linha.origem, linha.id),
+                    origem: linha.origem, id: linha.id, quantidade: linha.quantidade,
+                    item: item || null,
+                    calc: item ? calcularLinhaBalcao(item, linha.origem, linha.quantidade) : null
+                };
+            });
+        }
+        function totaisBalcao(linhas) {
+            return (linhas || linhasBalcaoResolvidas()).reduce(function (acc, linha) {
+                if (!linha.calc) { acc.faltando++; return acc; }
+                acc.brutoCent += linha.calc.bruto;
+                acc.descontoCent += linha.calc.desconto;
+                acc.totalCent += linha.calc.total;
+                acc.itens += linha.calc.quantidade;
+                return acc;
+            }, { brutoCent: 0, descontoCent: 0, totalCent: 0, itens: 0, faltando: 0 });
+        }
+        function trocoBalcaoCent(totalCent, recebidoCent) {
+            if (recebidoCent === null || recebidoCent === undefined || !isFinite(recebidoCent)) return null;
+            return recebidoCent - totalCent;
+        }
+        function adicionarBalcao(id, origem) {
+            var item = itemBalcaoAtual(origem, id);
+            if (!item) return;
+            var existente = itensBalcao.find(function (l) { return l.origem === origem && l.id === id; });
+            if (!existente && itensBalcao.length >= 100) { alert('Carrinho com muitos itens diferentes. Finalize esta venda antes de adicionar mais.'); return; }
+            if (existente) existente.quantidade = Math.min(999, existente.quantidade + 1);
+            else itensBalcao.push({ origem: origem, id: id, quantidade: 1 });
+            renderBalcao();
+        }
+        function alterarQuantidadeBalcao(chave, delta) {
+            var linha = itensBalcao.find(function (l) { return chaveItemBalcao(l.origem, l.id) === chave; });
+            if (!linha) return;
+            linha.quantidade = Math.min(999, Math.max(1, linha.quantidade + delta));
+            renderBalcao();
+        }
+        function removerItemBalcao(chave) {
+            itensBalcao = itensBalcao.filter(function (l) { return chaveItemBalcao(l.origem, l.id) !== chave; });
+            renderBalcao();
+        }
+        function limparBalcao() {
+            if (itensBalcao.length && !confirm('Limpar o carrinho do balcão?')) return;
+            itensBalcao = [];
+            var recebido = document.getElementById('balcaoRecebido');
+            if (recebido) recebido.value = '';
+            renderBalcao();
+        }
+        function selecionarPagamentoBalcao(id) {
+            pagamentoBalcao = id;
+            renderBalcao();
+        }
+        function renderBalcao() {
+            var grade = document.getElementById('gradeBalcao');
+            if (!grade) return;
+            var buscaEl = document.getElementById('buscaBalcao');
+            var termo = normalizarBusca(buscaEl ? buscaEl.value : '');
+            var digitos = String(buscaEl ? buscaEl.value : '').replace(/\D/g, '');
+            var disponiveis = listaItensBalcaoDisponiveis().filter(function (p) {
+                if (!termo) return true;
+                return normalizarBusca(p.nome).indexOf(termo) !== -1 ||
+                    normalizarBusca(p.descricao).indexOf(termo) !== -1 ||
+                    (digitos && String(p.codigoBarras || '').indexOf(digitos) !== -1);
+            });
+            var exibidos = disponiveis.slice(0, 60);
+            var qtdNoCarrinho = {};
+            itensBalcao.forEach(function (l) { qtdNoCarrinho[chaveItemBalcao(l.origem, l.id)] = l.quantidade; });
+            grade.innerHTML = exibidos.length === 0
+                ? '<div class="col-span-2 sm:col-span-3 py-6 text-center text-subtle text-xs italic">Nenhum item encontrado. Cadastre no Catálogo ou ajuste a busca.</div>'
+                : exibidos.map(function (p) {
+                    var noCarrinho = qtdNoCarrinho[chaveItemBalcao(p.origemBalcao, p.id)] || 0;
+                    return '<button type="button" data-id="' + escapeHtml(p.id) + '" data-origem="' + p.origemBalcao + '" class="btn-balcao-add balcao-item-card input-bg border rounded-xl px-3 py-3 text-left active:scale-95 transition-transform min-w-0">' +
+                        '<div class="text-sm font-bold leading-tight break-words">' + escapeHtml(p.nome || '') + (p.origemBalcao === 'legado' ? ' <span class="text-[10px] text-subtle">(antigo)</span>' : '') + '</div>' +
+                        '<div class="text-xs font-mono font-bold accent-text mt-0.5 break-words">' + formatarReais(toCentavos(p.preco)) + '</div>' +
+                        (p.origemBalcao === 'catalogo' && p.controlarEstoque ? '<div class="text-[11px] font-bold mt-0.5 break-words">' + escapeHtml(textoEstoqueItem(p)) + '</div>' : '') +
+                        (p.origemBalcao === 'catalogo' && descontosDoItem(p).length ? '<div class="text-[11px] text-subtle mt-0.5 break-words">' + escapeHtml(textoDescontos(p)) + '</div>' : '') +
+                        (noCarrinho ? '<div class="text-[11px] font-black mt-1">No carrinho: ' + noCarrinho + '</div>' : '') +
+                        '</button>';
+                }).join('');
+            var aviso = document.getElementById('avisoBalcaoItens');
+            if (aviso) aviso.textContent = disponiveis.length > exibidos.length
+                ? 'Mostrando ' + exibidos.length + ' de ' + disponiveis.length + ' itens. Use a busca para encontrar os outros.'
+                : disponiveis.length + ' item(ns) disponível(is).';
+            var linhas = linhasBalcaoResolvidas();
+            var lista = document.getElementById('listaBalcaoItens');
+            lista.innerHTML = linhas.length === 0
+                ? '<div class="py-6 text-center text-subtle text-xs italic">Carrinho vazio. Toque num item acima para adicionar.</div>'
+                : linhas.map(function (linha) {
+                    if (!linha.item) {
+                        return '<div class="flex flex-wrap items-center justify-between gap-2 py-2 border-b border-subtle min-w-0">' +
+                            '<div class="text-sm font-bold break-words">Item removido do catálogo</div>' +
+                            '<button type="button" data-chave="' + escapeHtml(linha.chave) + '" class="btn-balcao-remover input-bg border text-xs font-bold px-3 py-2 rounded-xl">Remover</button></div>';
+                    }
+                    return '<div class="py-2 border-b border-subtle min-w-0">' +
+                        '<div class="flex flex-wrap items-baseline justify-between gap-2 min-w-0">' +
+                        '<div class="min-w-0 flex-1"><div class="text-sm font-bold break-words">' + escapeHtml(linha.item.nome || '') + '</div>' +
+                        '<div class="text-[11px] text-subtle break-words">' + formatarReais(linha.calc.unitario) + ' cada' +
+                        (linha.calc.percentual > 0 ? ' · desconto de ' + Number(linha.calc.percentual).toLocaleString('pt-BR') + '% (-' + formatarReais(linha.calc.desconto) + ')' : '') +
+                        (linha.origem === 'catalogo' && linha.item.controlarEstoque ? ' · ' + escapeHtml(textoEstoqueItem(linha.item)) : '') + '</div></div>' +
+                        '<div class="font-mono font-black break-words">' + formatarReais(linha.calc.total) + '</div></div>' +
+                        '<div class="balcao-linha-acoes flex items-center gap-2 mt-2">' +
+                        '<button type="button" data-chave="' + escapeHtml(linha.chave) + '" class="btn-balcao-menos input-bg border rounded-lg w-9 h-9 flex items-center justify-center" aria-label="Diminuir quantidade"><i class="fa-solid fa-minus"></i></button>' +
+                        '<span class="font-mono font-bold w-10 text-center">' + linha.calc.quantidade + 'x</span>' +
+                        '<button type="button" data-chave="' + escapeHtml(linha.chave) + '" class="btn-balcao-mais input-bg border rounded-lg w-9 h-9 flex items-center justify-center" aria-label="Aumentar quantidade"><i class="fa-solid fa-plus"></i></button>' +
+                        '<button type="button" data-chave="' + escapeHtml(linha.chave) + '" class="btn-balcao-remover input-bg border text-xs font-bold px-3 py-2 rounded-xl" style="color:#dc2626"><i class="fa-solid fa-trash-can"></i> Remover</button>' +
+                        '</div></div>';
+                }).join('');
+            document.getElementById('grupoPagamentoBalcao').innerHTML = FORMAS_PAGAMENTO.map(function (f) {
+                var ativo = f.id === pagamentoBalcao;
+                return '<button type="button" onclick="selecionarPagamentoBalcao(\'' + f.id + '\')" class="input-bg border rounded-xl px-3.5 py-2 text-xs font-bold flex items-center gap-2' + (ativo ? ' accent-bg text-white' : '') + '">' +
+                    '<i class="fa-solid ' + f.icone + '"></i> ' + f.nome + '</button>';
+            }).join('');
+            renderBalcaoResumo();
+        }
+        function renderBalcaoResumo() {
+            var totaisEl = document.getElementById('balcaoTotais');
+            if (!totaisEl) return;
+            var totais = totaisBalcao();
+            totaisEl.innerHTML =
+                '<div class="flex flex-wrap justify-between gap-2"><span class="text-subtle font-bold">Subtotal</span><span class="font-mono font-bold">' + formatarReais(totais.brutoCent) + '</span></div>' +
+                (totais.descontoCent > 0 ? '<div class="flex flex-wrap justify-between gap-2"><span class="text-subtle font-bold">Descontos por quantidade</span><span class="font-mono font-bold">-' + formatarReais(totais.descontoCent) + '</span></div>' : '') +
+                '<div class="flex flex-wrap justify-between gap-2 text-base"><span class="font-black">Total</span><span class="font-mono font-black">' + formatarReais(totais.totalCent) + '</span></div>';
+            var campoParcelas = document.getElementById('balcaoCampoParcelas');
+            if (campoParcelas) campoParcelas.classList.toggle('hidden-app', pagamentoBalcao !== 'fiado');
+            var campoRecebido = document.getElementById('balcaoCampoRecebido');
+            if (campoRecebido) campoRecebido.classList.toggle('hidden-app', pagamentoBalcao !== 'dinheiro');
+            var trocoEl = document.getElementById('balcaoTroco');
+            if (trocoEl) {
+                var recebidoEl = document.getElementById('balcaoRecebido');
+                var recebidoTxt = recebidoEl ? recebidoEl.value.trim() : '';
+                if (pagamentoBalcao !== 'dinheiro' || !recebidoTxt) {
+                    trocoEl.textContent = '';
+                } else {
+                    var recebido = parseValor(recebidoTxt);
+                    if (!isFinite(recebido) || recebido < 0) {
+                        trocoEl.textContent = 'Confira o valor recebido.';
+                        trocoEl.style.color = '#dc2626';
+                    } else {
+                        var troco = trocoBalcaoCent(totais.totalCent, Math.round(recebido * 100));
+                        trocoEl.textContent = troco >= 0 ? 'Troco: ' + formatarReais(troco) : 'Falta: ' + formatarReais(-troco);
+                        trocoEl.style.color = troco >= 0 ? '#16a34a' : '#dc2626';
+                    }
+                }
+            }
+            var btn = document.getElementById('btnFinalizarBalcao');
+            if (btn) btn.disabled = itensBalcao.length === 0 || totais.faltando > 0;
+        }
+        function finalizarBalcao() {
+            var linhas = linhasBalcaoResolvidas();
+            if (!linhas.length) { alert('Adicione pelo menos um item ao carrinho.'); return; }
+            if (linhas.some(function (l) { return !l.item; })) {
+                alert('Um item do carrinho foi removido do catálogo. Remova essa linha e tente de novo.');
+                return;
+            }
+            var totais = totaisBalcao(linhas);
+            if (totais.totalCent <= 0) {
+                alert('O total ficou zerado (desconto de 100%?). Confira os preços/descontos antes de finalizar.');
+                return;
+            }
+            var cliente = (document.getElementById('balcaoCliente').value || '').trim().slice(0, 100);
+            var parcelas = pagamentoBalcao === 'fiado' ? lerParcelasInput('balcaoParcelas') : 1;
+            if (pagamentoBalcao === 'fiado' && !cliente) {
+                alert('Informe o nome do cliente para o fiado.');
+                document.getElementById('balcaoCliente').focus();
+                return;
+            }
+            if (pagamentoBalcao === 'fiado' && (!isFinite(parcelas) || parcelas < 1 || parcelas > 60)) {
+                alert('Informe as parcelas do fiado entre 1 e 60.');
+                return;
+            }
+            var recebidoCent = null;
+            if (pagamentoBalcao === 'dinheiro') {
+                var recebidoTxt = (document.getElementById('balcaoRecebido').value || '').trim();
+                if (recebidoTxt) {
+                    var recebido = parseValor(recebidoTxt);
+                    if (!isFinite(recebido) || recebido < 0) { alert('Confira o valor recebido.'); return; }
+                    recebidoCent = Math.round(recebido * 100);
+                    if (recebidoCent < totais.totalCent) {
+                        alert('O valor recebido é menor que o total. Falta ' + formatarReais(totais.totalCent - recebidoCent) + '.');
+                        return;
+                    }
+                }
+            }
+            var semEstoque = linhas.filter(function (l) {
+                return l.origem === 'catalogo' && l.item.controlarEstoque && estoqueAtualItem(l.item) < l.calc.quantidade;
+            });
+            if (semEstoque.length && !confirm('Estoque insuficiente em: ' + semEstoque.map(function (l) {
+                return l.item.nome + ' (tem ' + estoqueAtualItem(l.item) + ', venda de ' + l.calc.quantidade + ')';
+            }).join('; ') + '. Registrar mesmo assim e deixar esses estoques em zero?')) return;
+
+            var agora = new Date().toISOString();
+            var autor = (auth.currentUser && auth.currentUser.email) || '';
+            var batch = db.batch();
+            var refsVendas = [];
+            var baixasEstoque = [];
+            linhas.forEach(function (linha) {
+                if (linha.calc.total > 0) {
+                    var ref = db.collection('vendas').doc();
+                    refsVendas.push(ref);
+                    batch.set(ref, {
+                        valor: linha.calc.total / 100,
+                        obs: ((linha.calc.quantidade > 1 ? linha.calc.quantidade + 'x ' : '') + (linha.item.nome || '')).slice(0, 200),
+                        pagamento: pagamentoBalcao,
+                        cliente: cliente,
+                        parcelasTotal: parcelas,
+                        pagamentosFiado: [],
+                        quitado: false,
+                        data: agora,
+                        autor: autor
+                    });
+                }
+                if (linha.origem === 'catalogo' && linha.item.controlarEstoque) {
+                    baixasEstoque.push({ id: linha.item.id, quantidade: linha.calc.quantidade });
+                    batch.update(db.collection('catalogo').doc(linha.item.id), {
+                        estoqueAtual: Math.max(0, estoqueAtualItem(linha.item) - linha.calc.quantidade)
+                    });
+                }
+            });
+            var totalCent = totais.totalCent;
+            var pagamentoNome = nomePagamento(pagamentoBalcao);
+            var troco = recebidoCent === null ? null : trocoBalcaoCent(totalCent, recebidoCent);
+            batch.commit().catch(function (err) {
+                alert('Erro ao guardar a venda do balcão na nuvem: ' + err.message + ' Confira em Vendas se ela entrou; se não entrou, registre de novo.');
+            });
+            mostrarToast('✓ Balcão · ' + formatarReais(totalCent) + ' · ' + pagamentoNome +
+                (troco !== null && troco > 0 ? ' · troco ' + formatarReais(troco) : ''), function () {
+                var desfazer = db.batch();
+                refsVendas.forEach(function (ref) { desfazer.delete(ref); });
+                baixasEstoque.forEach(function (baixa) {
+                    var atual = itemCatalogoPorId(baixa.id);
+                    if (atual && atual.controlarEstoque) {
+                        desfazer.update(db.collection('catalogo').doc(baixa.id), {
+                            estoqueAtual: estoqueAtualItem(atual) + baixa.quantidade
+                        });
+                    }
+                });
+                desfazer.commit().catch(function (err) { alert('Erro ao desfazer a venda do balcão: ' + err.message); });
+            });
+            itensBalcao = [];
+            document.getElementById('balcaoCliente').value = '';
+            document.getElementById('balcaoParcelas').value = '1';
+            document.getElementById('balcaoRecebido').value = '';
+            renderBalcao();
+        }
 
         // ---------- TEMAS ----------
         function atualizarCorBarrasSistema(cor) {

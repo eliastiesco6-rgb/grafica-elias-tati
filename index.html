@@ -685,6 +685,11 @@
         .lista-item-acoes { flex: 1 1 auto; min-width: 0; max-width: 100%; }
         .lista-item-botoes { flex: 1 1 auto; min-width: 0; max-width: 100%; }
         .lista-item-botoes > button, .lista-item-botoes > a { max-width: 100%; }
+        /* Passo 41: balcão e relatórios sem estourar no celular */
+        #aba-balcao, #aba-relatorios { min-width: 0; max-width: 100%; }
+        #aba-balcao button, #aba-relatorios button { max-width: 100%; }
+        .balcao-item-card, .relatorio-card { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
+        .balcao-linha-acoes { flex-wrap: wrap; min-width: 0; max-width: 100%; }
         @media (max-width: 639px) {
             .lista-item-acoes { flex-wrap: wrap; }
             .lista-item-botoes { flex-basis: 12rem; }
@@ -741,6 +746,7 @@
             <nav class="px-3 py-2 space-y-1 flex-1 overflow-y-auto">
                 <button type="button" data-aba="inicio"  onclick="trocarAba('inicio')"  class="nav-item"><i class="fa-solid fa-house"></i> Início</button>
                 <button type="button" data-aba="vendas"  onclick="trocarAba('vendas')"  class="nav-item"><i class="fa-solid fa-cash-register"></i> Vendas</button>
+                <button type="button" data-aba="balcao" onclick="trocarAba('balcao')" class="nav-item"><i class="fa-solid fa-store"></i> Balcão</button>
                 <button type="button" data-aba="saidas"  onclick="trocarAba('saidas')"  class="nav-item"><i class="fa-solid fa-arrow-trend-down"></i> Saídas</button>
                 <button type="button" data-aba="fiados"  onclick="trocarAba('fiados')"  class="nav-item"><i class="fa-solid fa-handshake"></i> Fiados</button>
                 <button type="button" data-aba="pedidos" onclick="trocarAba('pedidos')" class="nav-item"><i class="fa-solid fa-clipboard-list"></i> Pedidos</button>
@@ -751,6 +757,7 @@
                 <button type="button" data-aba="orcamentos" onclick="trocarAba('orcamentos')" class="nav-item"><i class="fa-solid fa-file-invoice-dollar"></i> Orçamentos</button>
                 <button type="button" data-aba="catalogo" onclick="trocarAba('catalogo')" class="nav-item"><i class="fa-solid fa-boxes-stacked"></i> Catálogo</button>
                 <button type="button" data-aba="calculadoras" onclick="trocarAba('calculadoras')" class="nav-item"><i class="fa-solid fa-calculator"></i> Calculadoras</button>
+                <button type="button" data-aba="relatorios" onclick="trocarAba('relatorios')" class="nav-item"><i class="fa-solid fa-chart-column"></i> Relatórios</button>
                 <button type="button" data-aba="caixa"   onclick="trocarAba('caixa')"   class="nav-item"><i class="fa-solid fa-vault"></i> Caixa do dia</button>
                 <button type="button" data-aba="ajustes" onclick="trocarAba('ajustes')" class="nav-item"><i class="fa-solid fa-gear"></i> Ajustes</button>
             </nav>
@@ -858,6 +865,12 @@
                         </button>
                         <button type="button" onclick="trocarAba('caixa')" class="card-bg border rounded-2xl py-4 text-sm font-bold flex items-center justify-center gap-2">
                             <i class="fa-solid fa-calculator accent-text"></i> Fechar caixa
+                        </button>
+                        <button type="button" onclick="trocarAba('balcao')" class="card-bg border rounded-2xl py-4 text-sm font-bold flex items-center justify-center gap-2">
+                            <i class="fa-solid fa-store accent-text"></i> Modo balcão
+                        </button>
+                        <button type="button" onclick="trocarAba('relatorios')" class="card-bg border rounded-2xl py-4 text-sm font-bold flex items-center justify-center gap-2">
+                            <i class="fa-solid fa-chart-column accent-text"></i> Relatórios
                         </button>
                     </section>
                 </div>
@@ -970,6 +983,61 @@
                         <div class="text-xs font-mono font-semibold text-subtle mb-1" id="qtdVendas">A carregar...</div>
                         <input type="search" id="buscaVendas" class="no-print input-bg border rounded-xl px-3 py-2 text-sm w-full mb-2" placeholder="Buscar venda por descrição ou cliente..." oninput="buscaVendasTxt = this.value; renderEntradas();">
                         <div id="listaVendas"></div>
+                    </section>
+                </div>
+
+<!-- ============ PÁGINA: MODO BALCÃO (Passo 41) ============ -->
+                <div id="aba-balcao" class="hidden-app space-y-5">
+                    <div class="hidden md:block">
+                        <h2 class="text-2xl font-black tracking-tight">Modo balcão</h2>
+                        <p class="text-xs text-subtle font-medium">Venda rápida com catálogo e produtos rápidos</p>
+                    </div>
+
+                    <section class="no-print card-bg p-5 rounded-2xl shadow-sm border space-y-3">
+                        <div>
+                            <label class="block text-xs font-bold text-subtle mb-1.5" for="buscaBalcao">Buscar produto ou serviço</label>
+                            <input type="search" id="buscaBalcao" placeholder="Nome, descrição ou código de barras" oninput="renderBalcao()" class="w-full input-bg border rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 accent-ring">
+                            <p class="text-[11px] text-subtle mt-1">Toque num item para adicionar ao carrinho. Produtos rápidos aparecem primeiro.</p>
+                        </div>
+                        <div id="gradeBalcao" class="grid grid-cols-2 sm:grid-cols-3 gap-2 min-w-0"></div>
+                        <p id="avisoBalcaoItens" class="text-[11px] text-subtle"></p>
+                    </section>
+
+                    <section class="no-print card-bg p-5 rounded-2xl shadow-sm border space-y-4">
+                        <h3 class="text-sm font-bold">Carrinho</h3>
+                        <div id="listaBalcaoItens" class="min-w-0"></div>
+                        <div id="balcaoTotais" class="space-y-1 text-sm"></div>
+
+                        <div>
+                            <label class="block text-xs font-bold text-subtle mb-1.5">Forma de pagamento</label>
+                            <div class="flex flex-wrap gap-2 min-w-0" id="grupoPagamentoBalcao"></div>
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div>
+                                <label class="block text-xs font-bold text-subtle mb-1" for="balcaoCliente">Cliente <span class="font-medium">(obrigatório no fiado)</span></label>
+                                <input type="text" id="balcaoCliente" list="listaClientesAutocomplete" maxlength="100" placeholder="Nome do cliente" class="w-full input-bg border rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 accent-ring">
+                            </div>
+                            <div id="balcaoCampoParcelas" class="hidden-app">
+                                <label class="block text-xs font-bold text-subtle mb-1" for="balcaoParcelas">Parcelas do fiado (1 a 60)</label>
+                                <input type="number" id="balcaoParcelas" min="1" max="60" step="1" value="1" inputmode="numeric" class="w-full input-bg border rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 accent-ring">
+                            </div>
+                            <div id="balcaoCampoRecebido" class="hidden-app">
+                                <label class="block text-xs font-bold text-subtle mb-1" for="balcaoRecebido">Valor recebido (R$, opcional)</label>
+                                <input type="text" id="balcaoRecebido" inputmode="decimal" placeholder="Ex: 50,00" oninput="renderBalcaoResumo()" class="w-full input-bg border rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 accent-ring">
+                            </div>
+                        </div>
+                        <div id="balcaoTroco" class="text-sm font-black break-words" aria-live="polite"></div>
+
+                        <div class="flex flex-wrap gap-2 min-w-0">
+                            <button type="button" id="btnFinalizarBalcao" onclick="finalizarBalcao()" class="accent-bg text-white text-sm font-bold px-4 py-3 rounded-xl flex items-center gap-2">
+                                <i class="fa-solid fa-check"></i> Finalizar venda
+                            </button>
+                            <button type="button" onclick="limparBalcao()" class="input-bg border text-sm font-bold px-4 py-3 rounded-xl flex items-center gap-2">
+                                <i class="fa-solid fa-eraser"></i> Limpar carrinho
+                            </button>
+                        </div>
+                        <p class="text-[11px] text-subtle">Ao finalizar, cada item do carrinho vira uma venda separada (com o desconto por quantidade do catálogo) e o estoque controlado é baixado. Dá para desfazer no aviso que aparece.</p>
                     </section>
                 </div>
 
@@ -1714,6 +1782,46 @@
                     </section>
                 </div>
 
+<!-- ============ PÁGINA: RELATÓRIOS (Passo 41) ============ -->
+                <div id="aba-relatorios" class="hidden-app space-y-5">
+                    <div class="hidden md:block">
+                        <h2 class="text-2xl font-black tracking-tight">Relatórios de gestão</h2>
+                        <p class="text-xs text-subtle font-medium">Resumo do período a partir dos dados já lançados</p>
+                    </div>
+
+                    <section class="no-print card-bg p-5 rounded-2xl shadow-sm border space-y-3">
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div>
+                                <label class="block text-xs font-bold text-subtle mb-1" for="relatorioPeriodo">Período</label>
+                                <select id="relatorioPeriodo" onchange="atualizarPeriodoRelatorio()" class="w-full input-bg border rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 accent-ring">
+                                    <option value="mes-atual" selected>Mês atual</option>
+                                    <option value="mes-anterior">Mês anterior</option>
+                                    <option value="ultimos-30">Últimos 30 dias</option>
+                                    <option value="personalizado">Datas personalizadas</option>
+                                </select>
+                            </div>
+                            <div class="flex items-end">
+                                <button type="button" onclick="carregarRelatorio(true)" class="input-bg border text-xs font-bold px-3 py-2 rounded-xl flex items-center gap-2">
+                                    <i class="fa-solid fa-rotate"></i> Atualizar relatório
+                                </button>
+                            </div>
+                        </div>
+                        <div id="relatorioDatas" class="hidden-app grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div>
+                                <label class="block text-xs font-bold text-subtle mb-1" for="relatorioInicio">Data inicial</label>
+                                <input type="date" id="relatorioInicio" onchange="atualizarPeriodoRelatorio()" class="w-full input-bg border rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 accent-ring">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-subtle mb-1" for="relatorioFim">Data final</label>
+                                <input type="date" id="relatorioFim" onchange="atualizarPeriodoRelatorio()" class="w-full input-bg border rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 accent-ring">
+                            </div>
+                        </div>
+                        <p class="text-[11px] text-subtle">Entradas são valores recebidos no período: fiado só conta quando a parcela é paga; sinal e restante de pedido já são vendas separadas, então nada é somado duas vezes.</p>
+                    </section>
+
+                    <div id="relatorioConteudo" class="space-y-5 min-w-0" aria-live="polite"></div>
+                </div>
+
                 <!-- ============ PÁGINA: AJUSTES ============ -->
                 <div id="aba-ajustes" class="hidden-app space-y-5">
                     <div class="hidden md:block">
@@ -1870,6 +1978,6 @@
         </div>
     </div>
 
-    <script src="./app.js?v=44"></script>
+    <script src="./app.js?v=45"></script>
 </body>
 </html>
