@@ -879,7 +879,9 @@
             var dadosStatus = { status: novoStatus };
             if (novoStatus === 'pronto') dadosStatus.etapa = 'pronto';
             if (novoStatus === 'pendente' && p.etapa === 'pronto') dadosStatus.etapa = 'acabamento';
-            db.collection('pedidos').doc(id).update(dadosStatus)
+            var antes = novoStatus === 'cancelado' ? devolverEstoquePedido(p) : Promise.resolve();
+            if (novoStatus === 'cancelado') dadosStatus.estoqueDevolvido = true;
+            antes.then(function () { return db.collection('pedidos').doc(id).update(dadosStatus); })
                 .catch(function (err) { alert('Erro ao atualizar o pedido: ' + err.message); });
         }
 
@@ -896,7 +898,8 @@
             var p = pedidos.find(function (x) { return x.id === id; });
             if (!p) return;
             if (!confirm('Excluir o pedido de ' + p.cliente + ' (' + p.obs + ')?' + (p.status === 'entregue' ? ' A venda já registrada NÃO será apagada.' : ''))) return;
-            db.collection('pedidos').doc(id).delete()
+            var devolver = p.status === 'entregue' ? Promise.resolve() : devolverEstoquePedido(p);
+            devolver.then(function () { return db.collection('pedidos').doc(id).delete(); })
                 .catch(function (err) { alert('Erro ao excluir o pedido: ' + err.message); });
         }
 
@@ -1471,12 +1474,71 @@
             descontos.sort(function (a, b) { return a.quantidadeMinima - b.quantidadeMinima; });
             return descontos;
         }
+
+        function estoqueAtualItem(item) {
+            return Math.max(0, Math.floor(Number(item && item.estoqueAtual) || 0));
+        }
+        function estoqueMinimoItem(item) {
+            return Math.max(0, Math.floor(Number(item && item.estoqueMinimo) || 0));
+        }
+        function textoEstoqueItem(item) {
+            if (!item || !item.controlarEstoque) return 'Estoque não controlado';
+            var atual = estoqueAtualItem(item);
+            var minimo = estoqueMinimoItem(item);
+            if (atual <= 0) return '⚠️ Estoque zerado · mínimo ' + minimo;
+            if (atual <= minimo) return '⚠️ Estoque baixo: ' + atual + ' · mínimo ' + minimo;
+            return 'Estoque: ' + atual + ' · mínimo ' + minimo;
+        }
+        function ajustarEstoqueCatalogo(id, sinal) {
+            var item = itemCatalogoPorId(id);
+            if (!item || !item.controlarEstoque) return;
+            var rotulo = sinal > 0 ? 'entrada' : 'saída';
+            var resposta = prompt('Quantidade de ' + rotulo + ' de estoque para "' + item.nome + '":', '1');
+            if (resposta === null) return;
+            var qtd = Math.floor(Number(String(resposta).replace(',', '.')));
+            if (!isFinite(qtd) || qtd <= 0) { alert('Informe uma quantidade maior que zero.'); return; }
+            var novo = Math.max(0, estoqueAtualItem(item) + sinal * qtd);
+            db.collection('catalogo').doc(id).update({ estoqueAtual: novo })
+                .then(function () { mostrarToast('Estoque de ' + item.nome + ': ' + novo + '.'); })
+                .catch(function (err) { alert('Erro ao ajustar estoque: ' + err.message); });
+        }
+        function baixarEstoqueOrcamento(orcamento) {
+            var baixas = [];
+            var operacoes = [];
+            (orcamento.itens || []).forEach(function (i) {
+                var item = itemCatalogoPorId(i.catalogoId);
+                if (!item || !item.controlarEstoque) return;
+                var qtd = Math.max(0, Math.floor(Number(i.quantidade) || 0));
+                if (!qtd) return;
+                baixas.push({ catalogoId: item.id, quantidade: qtd });
+                operacoes.push(db.collection('catalogo').doc(item.id).update({
+                    estoqueAtual: Math.max(0, estoqueAtualItem(item) - qtd)
+                }));
+            });
+            return Promise.all(operacoes).then(function () { return baixas; });
+        }
+        function devolverEstoquePedido(pedido) {
+            if (!pedido || pedido.estoqueDevolvido || !Array.isArray(pedido.estoqueBaixado) || !pedido.estoqueBaixado.length) {
+                return Promise.resolve();
+            }
+            var operacoes = pedido.estoqueBaixado.map(function (baixa) {
+                var item = itemCatalogoPorId(baixa.catalogoId);
+                if (!item || !item.controlarEstoque) return Promise.resolve();
+                return db.collection('catalogo').doc(item.id).update({
+                    estoqueAtual: estoqueAtualItem(item) + Math.max(0, Math.floor(Number(baixa.quantidade) || 0))
+                });
+            });
+            return Promise.all(operacoes);
+        }
         function limparFormularioCatalogo() {
             editandoCatalogoId = null;
             document.getElementById('catalogoNome').value = '';
             document.getElementById('catalogoDescricao').value = '';
             document.getElementById('catalogoTipo').value = 'produto';
             document.getElementById('catalogoPreco').value = '';
+            document.getElementById('catalogoControlarEstoque').checked = false;
+            document.getElementById('catalogoEstoqueAtual').value = '';
+            document.getElementById('catalogoEstoqueMinimo').value = '';
             document.getElementById('descontosQuantidade').innerHTML = '';
             adicionarLinhaDesconto('', '');
             document.getElementById('catalogoCodigoPreview').innerHTML = '<span class="text-xs text-subtle font-medium">O código de barras será criado automaticamente ao salvar.</span>';
@@ -1489,9 +1551,13 @@
             var descricao = document.getElementById('catalogoDescricao').value.trim();
             var tipo = document.getElementById('catalogoTipo').value;
             var preco = parseValor(document.getElementById('catalogoPreco').value);
+            var controlarEstoque = document.getElementById('catalogoControlarEstoque').checked;
+            var estoqueAtual = Math.floor(Number(document.getElementById('catalogoEstoqueAtual').value) || 0);
+            var estoqueMinimo = Math.floor(Number(document.getElementById('catalogoEstoqueMinimo').value) || 0);
             var descontos = lerDescontosFormulario();
             if (!nome || !isFinite(preco) || preco <= 0) { alert('Informe o nome e um preço válido.'); return; }
             if (descontos === null) { alert('Confira os descontos por quantidade: informe quantidade e percentual de 0 a 100.'); return; }
+            if (estoqueAtual < 0 || estoqueMinimo < 0) { alert('Estoque atual e mínimo não podem ser negativos.'); return; }
             var duplicado = catalogo.some(function (p) {
                 return p.id !== editandoCatalogoId && normalizarBusca(p.nome) === normalizarBusca(nome);
             });
@@ -1505,6 +1571,9 @@
                 preco: Math.round(preco * 100) / 100,
                 codigoBarras: codigo,
                 descontosQuantidade: descontos,
+                controlarEstoque: controlarEstoque,
+                estoqueAtual: controlarEstoque ? estoqueAtual : 0,
+                estoqueMinimo: controlarEstoque ? estoqueMinimo : 0,
                 criado: existente && existente.criado ? existente.criado : new Date().toISOString(),
                 autor: (auth.currentUser && auth.currentUser.email) || ''
             };
@@ -1524,6 +1593,9 @@
             document.getElementById('catalogoDescricao').value = item.descricao || '';
             document.getElementById('catalogoTipo').value = item.tipo || 'produto';
             document.getElementById('catalogoPreco').value = Number(item.preco || 0).toFixed(2).replace('.', ',');
+            document.getElementById('catalogoControlarEstoque').checked = !!item.controlarEstoque;
+            document.getElementById('catalogoEstoqueAtual').value = item.controlarEstoque ? estoqueAtualItem(item) : '';
+            document.getElementById('catalogoEstoqueMinimo').value = item.controlarEstoque ? estoqueMinimoItem(item) : '';
             document.getElementById('descontosQuantidade').innerHTML = '';
             var descontos = descontosDoItem(item);
             if (!descontos.length) adicionarLinhaDesconto('', '');
@@ -1549,7 +1621,8 @@
             if (!alvo) return;
             var termo = document.getElementById('buscaCatalogo').value;
             var lista = filtrarCatalogo(termo);
-            document.getElementById('qtdCatalogo').textContent = lista.length + ' item(ns)';
+            var emAlerta = catalogo.filter(function (p) { return p.controlarEstoque && estoqueAtualItem(p) <= estoqueMinimoItem(p); }).length;
+            document.getElementById('qtdCatalogo').textContent = lista.length + ' item(ns)' + (emAlerta ? ' · ⚠️ ' + emAlerta + ' em alerta de estoque' : '');
             alvo.innerHTML = lista.length === 0
                 ? '<div class="py-8 text-center text-subtle text-xs italic">Nenhum produto/serviço encontrado. Cadastre o primeiro acima.</div>'
                 : lista.map(function (p) {
@@ -1561,11 +1634,13 @@
                         '</div>' +
                         (p.descricao ? '<p class="text-xs text-subtle mt-2 whitespace-pre-wrap break-words">' + escapeHtml(p.descricao) + '</p>' : '') +
                         '<div class="catalogo-codigo my-2">' + codigoBarrasSVG(p.codigoBarras) + '</div>' +
-                        '<div class="text-[11px] text-subtle font-medium mb-3">' + escapeHtml(textoDescontos(p)) + '</div>' +
+                        '<div class="text-[11px] text-subtle font-medium mb-1">' + escapeHtml(textoDescontos(p)) + '</div>' +
+                        '<div class="text-xs font-bold mb-3">' + escapeHtml(textoEstoqueItem(p)) + '</div>' +
                         '<div class="flex flex-wrap gap-2">' +
                             '<button type="button" data-id="' + escapeHtml(p.id) + '" class="btn-catalogo-adicionar accent-bg text-white text-xs font-bold px-3 py-2 rounded-xl"><i class="fa-solid fa-plus"></i> Orçamento</button>' +
                             '<button type="button" data-id="' + escapeHtml(p.id) + '" class="btn-catalogo-detalhes input-bg border text-xs font-bold px-3 py-2 rounded-xl"><i class="fa-solid fa-circle-info"></i> Detalhes</button>' +
                             '<button type="button" data-id="' + escapeHtml(p.id) + '" class="btn-catalogo-etiqueta input-bg border text-xs font-bold px-3 py-2 rounded-xl"><i class="fa-solid fa-print"></i> Etiqueta</button>' +
+                            (p.controlarEstoque ? '<button type="button" data-id="' + escapeHtml(p.id) + '" class="btn-estoque-entrada input-bg border text-xs font-bold px-3 py-2 rounded-xl">+ Entrada</button><button type="button" data-id="' + escapeHtml(p.id) + '" class="btn-estoque-saida input-bg border text-xs font-bold px-3 py-2 rounded-xl">− Saída</button>' : '') +
                             '<button type="button" data-id="' + escapeHtml(p.id) + '" class="btn-catalogo-editar input-bg border text-xs font-bold px-3 py-2 rounded-xl"><i class="fa-solid fa-pen"></i> Editar</button>' +
                             '<button type="button" data-id="' + escapeHtml(p.id) + '" class="btn-catalogo-excluir input-bg border text-xs font-bold px-3 py-2 rounded-xl" style="color:#dc2626"><i class="fa-solid fa-trash-can"></i></button>' +
                         '</div></article>';
@@ -1583,7 +1658,7 @@
                 : lista.map(function (p) {
                     return '<div class="flex items-center gap-3 py-2 border-b border-subtle">' +
                         '<div class="min-w-0 flex-1"><div class="font-bold text-sm break-words">' + escapeHtml(p.nome) + '</div>' +
-                        '<div class="text-[11px] text-subtle font-mono">' + escapeHtml(p.codigoBarras || '') + ' · ' + escapeHtml(textoDescontos(p)) + '</div>' +
+                        '<div class="text-[11px] text-subtle font-mono">' + escapeHtml(p.codigoBarras || '') + ' · ' + escapeHtml(textoDescontos(p)) + ' · ' + escapeHtml(textoEstoqueItem(p)) + '</div>' +
                         (p.descricao ? '<div class="text-[11px] text-subtle mt-0.5 break-words">' + escapeHtml(p.descricao) + '</div>' : '') + '</div>' +
                         '<div class="font-mono font-bold text-sm">' + formatarReais(toCentavos(p.preco)) + '</div>' +
                         '<button type="button" data-id="' + escapeHtml(p.id) + '" class="btn-catalogo-adicionar accent-bg text-white text-xs font-bold px-3 py-2 rounded-xl">Adicionar</button></div>';
@@ -1774,7 +1849,15 @@
             var descricao = textoItensOrcamento(o);
             if (o.obs) descricao += ' · ' + o.obs;
             if (descricao.length > 200) descricao = descricao.slice(0, 197) + '...';
-            if (!confirm('Transformar o orçamento de ' + o.cliente + ' (' + formatarReais(toCentavos(o.total)) + ') em pedido pendente?')) return;
+            var faltas = (o.itens || []).filter(function (i) {
+                var item = itemCatalogoPorId(i.catalogoId);
+                return item && item.controlarEstoque && estoqueAtualItem(item) < Math.floor(Number(i.quantidade) || 0);
+            }).map(function (i) {
+                var item = itemCatalogoPorId(i.catalogoId);
+                return item.nome + ' (tem ' + estoqueAtualItem(item) + ', precisa ' + i.quantidade + ')';
+            });
+            var avisoEstoque = faltas.length ? '\n\n⚠️ Estoque insuficiente: ' + faltas.join(', ') + '. A baixa deixará esses itens em zero.' : '';
+            if (!confirm('Transformar o orçamento de ' + o.cliente + ' (' + formatarReais(toCentavos(o.total)) + ') em pedido pendente?' + avisoEstoque)) return;
             db.collection('pedidos').add({
                 cliente: o.cliente,
                 obs: descricao || 'Pedido do orçamento aprovado',
@@ -1794,7 +1877,11 @@
                 data: new Date().toISOString(),
                 autor: (auth.currentUser && auth.currentUser.email) || ''
             }).then(function (ref) {
-                return db.collection('orcamentos').doc(o.id).update({ pedidoId: ref.id });
+                return baixarEstoqueOrcamento(o).then(function (baixas) {
+                    return db.collection('pedidos').doc(ref.id).update({ estoqueBaixado: baixas, estoqueDevolvido: false });
+                }).then(function () {
+                    return db.collection('orcamentos').doc(o.id).update({ pedidoId: ref.id });
+                });
             }).then(function () {
                 mostrarToast('Orçamento virou pedido.');
                 trocarAba('pedidos');
@@ -1986,6 +2073,7 @@
                 linhaInformacaoProduto('Código de barras', item.codigoBarras) +
                 linhaInformacaoProduto('Preço unitário', formatarReais(toCentavos(item.preco))) +
                 linhaInformacaoProduto('Descontos por quantidade', textoDescontos(item)) +
+                linhaInformacaoProduto('Estoque', textoEstoqueItem(item)) +
                 linhaInformacaoProduto('Cadastrado em', item.criado ? dataCSV(item.criado) : '-') +
                 '<div class="flex flex-wrap gap-2 mt-5">' +
                     '<button type="button" data-id="' + escapeHtml(item.id) + '" class="btn-info-adicionar accent-bg text-white text-sm font-bold px-4 py-2.5 rounded-xl"><i class="fa-solid fa-plus"></i> Adicionar ao orçamento</button>' +
@@ -2461,6 +2549,10 @@
             if (b) { adicionarItemOrcamento(b.dataset.id); return; }
             b = e.target.closest('.btn-catalogo-etiqueta');
             if (b) { imprimirEtiqueta(b.dataset.id); return; }
+            b = e.target.closest('.btn-estoque-entrada');
+            if (b) { ajustarEstoqueCatalogo(b.dataset.id, 1); return; }
+            b = e.target.closest('.btn-estoque-saida');
+            if (b) { ajustarEstoqueCatalogo(b.dataset.id, -1); return; }
             b = e.target.closest('.btn-catalogo-editar');
             if (b) { editarCatalogo(b.dataset.id); return; }
             b = e.target.closest('.btn-catalogo-excluir');

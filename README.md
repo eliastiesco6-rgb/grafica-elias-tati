@@ -163,3 +163,7 @@ desligadas.
 - **Passo 32:** pedidos de produção com etapa, prioridade, hora de entrega,
   sinal já recebido e restante; o sinal entra como venda e a entrega registra
   somente o restante.
+
+- **Passo 33:** estoque opcional por item do catálogo, com mínimo, alerta,
+  entrada/saída manual e baixa automática ao converter orçamento aprovado em
+  pedido; cancelar/excluir pedido aberto devolve a baixa.
