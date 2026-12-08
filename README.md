@@ -167,3 +167,7 @@ desligadas.
 - **Passo 33:** estoque opcional por item do catálogo, com mínimo, alerta,
   entrada/saída manual e baixa automática ao converter orçamento aprovado em
   pedido; cancelar/excluir pedido aberto devolve a baixa.
+
+- **Passo 34:** restauração de backup JSON com validação, prévia das
+  quantidades, confirmação e download automático de um backup de segurança
+  dos dados atuais antes de substituir as coleções.

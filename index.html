@@ -1426,6 +1426,15 @@
                         <button type="button" onclick="baixarBackupCompleto(this)" class="accent-bg text-white px-4 py-2.5 rounded-xl text-sm font-bold flex items-center gap-2">
                             <i class="fa-solid fa-cloud-arrow-down"></i> Baixar backup completo (JSON)
                         </button>
+                        <div class="border-t border-subtle pt-3 space-y-3">
+                            <h4 class="text-xs font-black uppercase tracking-wider">Restaurar backup</h4>
+                            <p class="text-xs text-subtle">Escolha um arquivo JSON baixado pelo app. Você verá uma prévia antes de confirmar. Ao restaurar, os dados atuais são substituídos e um backup de segurança dos dados atuais é baixado antes.</p>
+                            <input type="file" id="arquivoBackup" accept="application/json,.json" onchange="previsualizarBackup(this)" class="w-full input-bg border rounded-xl px-3 py-2 text-sm">
+                            <div id="previaBackup" class="hidden-app input-bg border rounded-2xl p-3 text-xs space-y-1"></div>
+                            <button type="button" id="btnRestaurarBackup" onclick="restaurarBackup(this)" disabled class="accent-bg text-white px-4 py-2.5 rounded-xl text-sm font-bold flex items-center gap-2 disabled:opacity-40">
+                                <i class="fa-solid fa-cloud-arrow-up"></i> Restaurar backup escolhido
+                            </button>
+                        </div>
                     </section>
                 </div>
 
@@ -1516,6 +1525,6 @@
         </div>
     </div>
 
-    <script src="./app.js?v=35"></script>
+    <script src="./app.js?v=36"></script>
 </body>
 </html>

@@ -2158,30 +2158,192 @@
             if (isNaN(d)) return '';
             return pad(d.getDate()) + '/' + pad(d.getMonth() + 1) + '/' + d.getFullYear();
         }
-        function baixarBackupCompleto(btn) {
-            if (btn) { btn.disabled = true; btn.textContent = 'A preparar backup...'; }
-            var colecoes = ['vendas', 'saidas', 'produtos', 'pedidos', 'clientes', 'catalogo', 'orcamentos'];
-            var promessas = colecoes.map(function (c) { return db.collection(c).get(); });
-            Promise.all(promessas).then(function (snaps) {
+        var COLECOES_BACKUP = ['vendas', 'saidas', 'produtos', 'pedidos', 'clientes', 'catalogo', 'orcamentos'];
+        var backupParaRestaurar = null;
+        function obterDadosBackup() {
+            return Promise.all(COLECOES_BACKUP.map(function (c) { return db.collection(c).get(); })).then(function (snaps) {
                 var dados = { app: 'Gráfica e Papelaria Elias & Tati', exportadoEm: new Date().toISOString() };
                 snaps.forEach(function (snap, i) {
-                    dados[colecoes[i]] = [];
-                    snap.forEach(function (doc) { var d = doc.data(); d.id = doc.id; dados[colecoes[i]].push(d); });
+                    dados[COLECOES_BACKUP[i]] = [];
+                    snap.forEach(function (doc) { var d = doc.data(); d.id = doc.id; dados[COLECOES_BACKUP[i]].push(d); });
                 });
-                var blob = new Blob([JSON.stringify(dados, null, 2)], { type: 'application/json;charset=utf-8' });
-                var a = document.createElement('a');
-                a.href = URL.createObjectURL(blob);
+                return dados;
+            });
+        }
+        function baixarDadosBackup(dados, nomeArquivo) {
+            var blob = new Blob([JSON.stringify(dados, null, 2)], { type: 'application/json;charset=utf-8' });
+            var a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = nomeArquivo;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+        }
+        function resumoBackup(dados) {
+            return dados.vendas.length + ' venda(s), ' + dados.saidas.length + ' saída(s), ' + dados.produtos.length + ' produto(s), ' + dados.pedidos.length + ' pedido(s), ' + dados.clientes.length + ' cliente(s), ' + dados.catalogo.length + ' item(ns) do catálogo, ' + dados.orcamentos.length + ' orçamento(s)';
+        }
+        function baixarBackupCompleto(btn) {
+            if (btn) { btn.disabled = true; btn.textContent = 'A preparar backup...'; }
+            obterDadosBackup().then(function (dados) {
                 var hoje = new Date();
-                a.download = 'backup-grafica-' + hoje.getFullYear() + '-' + pad(hoje.getMonth() + 1) + '-' + pad(hoje.getDate()) + '.json';
-                document.body.appendChild(a);
-                a.click();
-                document.body.removeChild(a);
-                setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
-                alert('Backup completo baixado: ' + dados.vendas.length + ' venda(s), ' + dados.saidas.length + ' saída(s), ' + dados.produtos.length + ' produto(s), ' + dados.pedidos.length + ' pedido(s), ' + dados.clientes.length + ' cliente(s), ' + dados.catalogo.length + ' item(ns) do catálogo, ' + dados.orcamentos.length + ' orçamento(s). Guarde o arquivo num lugar seguro.');
+                baixarDadosBackup(dados, 'backup-grafica-' + hoje.getFullYear() + '-' + pad(hoje.getMonth() + 1) + '-' + pad(hoje.getDate()) + '.json');
+                alert('Backup completo baixado: ' + resumoBackup(dados) + '. Guarde o arquivo num lugar seguro.');
             }).catch(function (err) {
                 alert('Erro ao baixar o backup: ' + err.message);
             }).finally(function () {
                 if (btn) { btn.disabled = false; btn.innerHTML = '<i class="fa-solid fa-cloud-arrow-down"></i> Baixar backup completo (JSON)'; }
+            });
+        }
+        function textoValidoBackup(valor, maximo, obrigatorio) {
+            return typeof valor === 'string' && valor.length <= maximo && (!obrigatorio || valor.trim().length > 0);
+        }
+        function numeroValidoBackup(valor, permitirZero) {
+            return typeof valor === 'number' && isFinite(valor) && (permitirZero ? valor >= 0 : valor > 0);
+        }
+        function validarERegularizarBackup(dados) {
+            var erros = [];
+            if (!dados || typeof dados !== 'object' || Array.isArray(dados)) return { erros: ['O arquivo não contém um objeto JSON de backup.'] };
+            if (dados.app && dados.app !== 'Gráfica e Papelaria Elias & Tati') erros.push('O arquivo parece ser de outro aplicativo: ' + dados.app);
+            var presentes = COLECOES_BACKUP.filter(function (c) { return Object.prototype.hasOwnProperty.call(dados, c); });
+            if (!presentes.length) erros.push('Nenhuma coleção conhecida da gráfica foi encontrada.');
+            var agora = new Date().toISOString();
+            var autorAtual = (auth.currentUser && auth.currentUser.email) || '';
+            var resultado = { app: 'Gráfica e Papelaria Elias & Tati', exportadoEm: dados.exportadoEm || '' };
+            COLECOES_BACKUP.forEach(function (colecao) {
+                var lista = dados[colecao] == null ? [] : dados[colecao];
+                if (!Array.isArray(lista)) { erros.push(colecao + ' não é uma lista.'); lista = []; }
+                var ids = {};
+                resultado[colecao] = lista.map(function (original, indice) {
+                    if (!original || typeof original !== 'object' || Array.isArray(original)) {
+                        erros.push(colecao + '[' + indice + '] não é um registro válido.');
+                        return null;
+                    }
+                    var d = JSON.parse(JSON.stringify(original));
+                    var id = typeof d.id === 'string' && d.id && d.id.indexOf('/') === -1 ? d.id : '';
+                    if (!id) id = colecao + '-restaurado-' + (indice + 1) + '-' + Date.now();
+                    if (ids[id]) erros.push(colecao + ' tem ID duplicado: ' + id);
+                    ids[id] = true;
+                    delete d.id;
+                    if (colecao === 'vendas') {
+                        d.autor = typeof d.autor === 'string' ? d.autor : autorAtual;
+                        if (!numeroValidoBackup(d.valor) || !textoValidoBackup(d.obs, 200, true) || ['pix','dinheiro','cartao','fiado'].indexOf(d.pagamento) === -1 || typeof d.data !== 'string') erros.push('vendas[' + indice + '] está incompleta ou inválida.');
+                    } else if (colecao === 'saidas') {
+                        d.autor = typeof d.autor === 'string' ? d.autor : autorAtual;
+                        if (!numeroValidoBackup(d.valor) || !textoValidoBackup(d.obs, 200, true) || ['material','contas','pessoal','manutencao','outros'].indexOf(d.categoria) === -1 || ['dinheiro','outro'].indexOf(d.forma) === -1 || typeof d.data !== 'string') erros.push('saidas[' + indice + '] está incompleta ou inválida.');
+                    } else if (colecao === 'produtos') {
+                        d.criado = typeof d.criado === 'string' ? d.criado : agora;
+                        if (!textoValidoBackup(d.nome, 100, true) || !numeroValidoBackup(d.preco)) erros.push('produtos[' + indice + '] está incompleto ou inválido.');
+                    } else if (colecao === 'pedidos') {
+                        d.entrega = typeof d.entrega === 'string' ? d.entrega : '';
+                        d.vendaId = typeof d.vendaId === 'string' ? d.vendaId : '';
+                        d.autor = typeof d.autor === 'string' ? d.autor : autorAtual;
+                        if (!textoValidoBackup(d.cliente, 100, true) || !textoValidoBackup(d.obs, 200, true) || !numeroValidoBackup(d.valor) || typeof d.data !== 'string' || ['pendente','pronto','entregue','cancelado'].indexOf(d.status) === -1 || ['pix','dinheiro','cartao','fiado'].indexOf(d.pagamento) === -1) erros.push('pedidos[' + indice + '] está incompleto ou inválido.');
+                    } else if (colecao === 'clientes') {
+                        d.telefone = typeof d.telefone === 'string' ? d.telefone : '';
+                        d.obs = typeof d.obs === 'string' ? d.obs : '';
+                        d.criado = typeof d.criado === 'string' ? d.criado : agora;
+                        d.autor = typeof d.autor === 'string' ? d.autor : autorAtual;
+                        if (!textoValidoBackup(d.nome, 100, true) || d.telefone.length > 13 || d.obs.length > 300) erros.push('clientes[' + indice + '] está incompleto ou inválido.');
+                    } else if (colecao === 'catalogo') {
+                        d.descricao = typeof d.descricao === 'string' ? d.descricao : '';
+                        d.descontosQuantidade = Array.isArray(d.descontosQuantidade) ? d.descontosQuantidade : [];
+                        d.criado = typeof d.criado === 'string' ? d.criado : agora;
+                        d.autor = typeof d.autor === 'string' ? d.autor : autorAtual;
+                        if (!textoValidoBackup(d.nome, 100, true) || d.descricao.length > 500 || ['produto','servico'].indexOf(d.tipo) === -1 || !numeroValidoBackup(d.preco) || typeof d.codigoBarras !== 'string' || d.codigoBarras.length !== 13 || d.descontosQuantidade.length > 10) erros.push('catalogo[' + indice + '] está incompleto ou inválido.');
+                    } else if (colecao === 'orcamentos') {
+                        d.validade = typeof d.validade === 'string' ? d.validade : '';
+                        d.obs = typeof d.obs === 'string' ? d.obs : '';
+                        d.status = ['aberto','aprovado','recusado'].indexOf(d.status) !== -1 ? d.status : 'aberto';
+                        d.autor = typeof d.autor === 'string' ? d.autor : autorAtual;
+                        if (!textoValidoBackup(d.cliente, 100, true) || !Array.isArray(d.itens) || !d.itens.length || d.itens.length > 100 || !numeroValidoBackup(d.subtotal, true) || !numeroValidoBackup(d.descontoTotal, true) || !numeroValidoBackup(d.total, true) || d.obs.length > 500 || typeof d.data !== 'string') erros.push('orcamentos[' + indice + '] está incompleto ou inválido.');
+                    }
+                    return { id: id, dados: d };
+                }).filter(Boolean);
+            });
+            return { dados: resultado, erros: erros };
+        }
+        function previsualizarBackup(input) {
+            var arquivo = input.files && input.files[0];
+            var previa = document.getElementById('previaBackup');
+            var botao = document.getElementById('btnRestaurarBackup');
+            backupParaRestaurar = null;
+            botao.disabled = true;
+            if (!arquivo) { previa.classList.add('hidden-app'); previa.innerHTML = ''; return; }
+            arquivo.text().then(function (texto) {
+                var bruto;
+                try { bruto = JSON.parse(texto); } catch (e) { throw new Error('O arquivo não é um JSON válido.'); }
+                var validacao = validarERegularizarBackup(bruto);
+                previa.classList.remove('hidden-app');
+                if (validacao.erros.length) {
+                    previa.innerHTML = '<div class="font-black" style="color:#dc2626">Arquivo recusado</div>' +
+                        validacao.erros.slice(0, 8).map(function (erro) { return '<div>• ' + escapeHtml(erro) + '</div>'; }).join('') +
+                        (validacao.erros.length > 8 ? '<div>• E mais ' + (validacao.erros.length - 8) + ' problema(s).</div>' : '');
+                    return;
+                }
+                backupParaRestaurar = validacao.dados;
+                var contagens = {};
+                COLECOES_BACKUP.forEach(function (c) { contagens[c] = backupParaRestaurar[c].length; });
+                previa.innerHTML = '<div class="font-black">Prévia do backup</div>' +
+                    '<div>Arquivo: ' + escapeHtml(arquivo.name) + '</div>' +
+                    (backupParaRestaurar.exportadoEm ? '<div>Exportado em: ' + escapeHtml(dataCSV(backupParaRestaurar.exportadoEm)) + '</div>' : '') +
+                    '<div>' + escapeHtml(resumoBackup(contagens)) + '.</div>' +
+                    '<div class="font-bold">Ao confirmar, esses dados substituem os atuais. Um backup de segurança dos dados atuais será baixado antes.</div>';
+                botao.disabled = false;
+            }).catch(function (err) {
+                previa.classList.remove('hidden-app');
+                previa.innerHTML = '<div class="font-black" style="color:#dc2626">Arquivo recusado</div><div>' + escapeHtml(err.message) + '</div>';
+            });
+        }
+        function executarOperacoesBackup(operacoes) {
+            var fila = Promise.resolve();
+            for (var i = 0; i < operacoes.length; i += 400) {
+                (function (lote) {
+                    fila = fila.then(function () {
+                        var batch = db.batch();
+                        lote.forEach(function (op) {
+                            var ref = db.collection(op.colecao).doc(op.id);
+                            if (op.tipo === 'delete') batch.delete(ref);
+                            else batch.set(ref, op.dados);
+                        });
+                        return batch.commit();
+                    });
+                })(operacoes.slice(i, i + 400));
+            }
+            return fila;
+        }
+        function restaurarBackup(btn) {
+            if (!backupParaRestaurar) { alert('Escolha um backup válido primeiro.'); return; }
+            var contagens = {};
+            COLECOES_BACKUP.forEach(function (c) { contagens[c] = backupParaRestaurar[c].length; });
+            if (!confirm('Restaurar este backup e substituir TODOS os dados atuais?\n\n' + resumoBackup(contagens) + '.\n\nAntes, o app baixará um backup de segurança dos dados atuais.')) return;
+            if (btn) { btn.disabled = true; btn.textContent = 'Restaurando...'; }
+            obterDadosBackup().then(function (atuais) {
+                var agora = new Date();
+                baixarDadosBackup(atuais, 'backup-antes-restaurar-' + agora.getFullYear() + '-' + pad(agora.getMonth() + 1) + '-' + pad(agora.getDate()) + '-' + pad(agora.getHours()) + pad(agora.getMinutes()) + '.json');
+                var exclusoes = [];
+                COLECOES_BACKUP.forEach(function (colecao) {
+                    atuais[colecao].forEach(function (doc) { exclusoes.push({ tipo: 'delete', colecao: colecao, id: doc.id }); });
+                });
+                return executarOperacoesBackup(exclusoes);
+            }).then(function () {
+                var gravacoes = [];
+                COLECOES_BACKUP.forEach(function (colecao) {
+                    backupParaRestaurar[colecao].forEach(function (doc) {
+                        gravacoes.push({ tipo: 'set', colecao: colecao, id: doc.id, dados: doc.dados });
+                    });
+                });
+                return executarOperacoesBackup(gravacoes);
+            }).then(function () {
+                alert('Backup restaurado com sucesso: ' + resumoBackup(contagens) + '.');
+                backupParaRestaurar = null;
+                document.getElementById('arquivoBackup').value = '';
+                document.getElementById('previaBackup').classList.add('hidden-app');
+                document.getElementById('previaBackup').innerHTML = '';
+            }).catch(function (err) {
+                alert('Erro ao restaurar o backup: ' + err.message + '\n\nO backup de segurança dos dados anteriores foi baixado antes da tentativa.');
+            }).finally(function () {
+                if (btn) { btn.disabled = !backupParaRestaurar; btn.innerHTML = '<i class="fa-solid fa-cloud-arrow-up"></i> Restaurar backup escolhido'; }
             });
         }
         function metadeCentavos(totalCentavos) {
