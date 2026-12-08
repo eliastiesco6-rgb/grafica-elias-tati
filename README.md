@@ -2,7 +2,8 @@
 
 Aplicativo web (PWA) para controlar vendas, modo balcão, saídas, fiados,
 pedidos, agenda de entregas, clientes, fornecedores, compras, orçamentos,
-catálogo, calculadoras de custo/margem, relatórios de gestão e o caixa da
+catálogo, calculadoras de custo/margem, relatórios de gestão, metas,
+exportações, lixeira/auditoria e o caixa da
 Gráfica e
 Papelaria Elias & Tati.
 
@@ -80,9 +81,18 @@ e sincronizam com a nuvem quando a conexão volta.
   forma, valor, totais e gráfico de comparação dos últimos 12 meses.
   Entradas são valores recebidos no mês (fiado só quando a parcela é paga).
   O lucro é metade do recebido; a outra metade é o caixa de reposição.
+- **Exportações:** em Relatórios, CSV para Excel em português de vendas,
+  saídas, pedidos, clientes, catálogo, contas e compras, além de imprimir o
+  relatório de gestão do período.
+- **Metas:** meta mensal compartilhada de entradas recebidas e de lucro de
+  50%, editável em Relatórios e com progresso no Início e em Relatórios.
+- **Lixeira e auditoria:** em Ajustes, exclusões normais podem ser
+  restauradas ou excluídas definitivamente; a auditoria recente registra
+  exclusões, restaurações, exclusão definitiva, meta, restauração de backup
+  e fechamento de caixa, com autor e data.
 - **Ajustes:** temas azul/roxo/preto, opção para ativar ou desativar as
-  animações, taxa de atualização atual do aparelho, instalação do app
-  e backup completo dos dados em JSON.
+  animações, taxa de atualização atual do aparelho, instalação do app,
+  versão visível (Passo 42), lixeira/auditoria e backup completo em JSON.
 
 ## Visual e animações
 
@@ -122,9 +132,9 @@ desligadas.
 ## Como usar
 
 1. Abra o app e entre com o e-mail e a senha da gráfica.
-2. Use o menu: Início, Vendas, Saídas, Fiados, Pedidos, Agenda, Contas,
-   Clientes, Fornecedores, Orçamentos, Catálogo, Calculadoras, Caixa do dia e
-   Ajustes. No celular, o menu abre pelos
+2. Use o menu: Início, Vendas, Balcão, Saídas, Fiados, Pedidos, Agenda,
+   Contas, Clientes, Fornecedores, Orçamentos, Catálogo, Calculadoras,
+   Relatórios, Caixa do dia e Ajustes. No celular, o menu abre pelos
    três tracinhos no topo.
 3. Para instalar no celular como aplicativo, abra Ajustes e toque em
    Instalar app (ou use a opção "Adicionar à tela inicial" do navegador).
@@ -149,9 +159,11 @@ desligadas.
 
 - Só as contas autorizadas da gráfica entram no app. As regras do
   Firestore liberam as coleções `vendas`, `saidas`, `produtos`, `pedidos`,
-  `contas`, `fechamentos`, `clientes`, `fornecedores`, `compras`, `catalogo`
-  e `orcamentos` apenas para essas contas, validam os campos
-  principais e bloqueiam qualquer outra coleção.
+  `contas`, `fechamentos`, `clientes`, `fornecedores`, `compras`, `catalogo`,
+  `orcamentos`, `metas`, `auditoria` e `lixeira` apenas para essas contas,
+  validam os campos principais e bloqueiam qualquer outra coleção. As regras
+  novas de metas/auditoria/lixeira precisam ser publicadas no Firebase antes
+  de usar essas funções.
 - As regras ficam no Firebase Console (Firestore Database > Regras),
   não neste repositório. Depois de mudar as regras, clique em Publicar.
 - Nunca coloque senhas, chaves ou UIDs neste repositório — ele é público.
@@ -161,7 +173,10 @@ desligadas.
 - **GitHub:** Code > Download ZIP, de tempos em tempos.
 - **Dados:** use o backup completo em JSON nos Ajustes e guarde o arquivo.
   Ele inclui vendas, saídas, produtos, pedidos, contas, fechamentos, clientes,
-  fornecedores, compras, catálogo e orçamentos.
+  fornecedores, compras, catálogo, orçamentos, metas, auditoria e lixeira.
+  Backups antigos sem as três coleções novas continuam aceitos; ao restaurar
+  um deles, metas/auditoria/lixeira atuais são substituídas por listas vazias
+  (e um evento da restauração é registrado na auditoria).
 
 ## Atualizações recentes
 
@@ -250,3 +265,39 @@ desligadas.
   listas de vendas/saídas/fiados tem largura mínima útil; valor e botões
   ficam numa área limitada e quebram para a linha seguinte quando necessário,
   sem espremer cliente/descrição e sem alterar o layout aprovado no celular.
+
+- **Passo 42:** exportações CSV para Excel em português (vendas, saídas,
+  pedidos, clientes, catálogo, contas e compras) e relatório de gestão
+  imprimível; meta mensal compartilhada de entradas recebidas/lucro de 50%
+  com progresso no Início e em Relatórios; lixeira e auditoria em Ajustes;
+  versão visível do app; metas, auditoria e lixeira incluídas no backup JSON.
+  Exclusões normais de vendas, saídas, produtos antigos, pedidos, contas,
+  fechamentos, clientes, fornecedores, compras, catálogo e orçamentos gravam
+  snapshot na lixeira e evento de auditoria no mesmo lote da exclusão.
+  Restaurar só acontece se o ID original estiver livre. Lançamento vinculado
+  de conta/compra que também estiver na lixeira é restaurado junto; estoque
+  de pedido/compra é reaplicado quando o item controlado ainda existe, ou o
+  app pergunta antes de restaurar sem esse efeito. Limitações: desfazer venda
+  rápida/balcão, migração de produto antigo para o catálogo, remoção de
+  vínculo ao editar e restauração de backup não colocam itens individuais na
+  lixeira; a auditoria não registra todas as edições, apenas exclusões,
+  restaurações da lixeira, exclusão definitiva, alteração de meta,
+  restauração de backup e fechamento de caixa. Como a restauração completa de
+  backup substitui todas as coleções, Elias/Tati também podem atualizar/apagar
+  auditoria e lixeira pelas regras; não é uma trilha imutável contra as contas
+  autorizadas.
+
+## Revisão final do Passo 42
+
+O sistema cobre a rotina principal da gráfica de ponta a ponta: venda no
+balcão e manual, fiado por recebimento, pedidos/produção/agenda, clientes e
+WhatsApp, orçamentos/catálogo/estoque, contas, caixa/fechamento, fornecedores/
+compras, calculadoras, relatórios/exportações, metas, backup com restauração
+e lixeira/auditoria das exclusões principais. A nota de revisão é **9,2/10**
+para uso interno de uma loja pequena: pontos fortes são a integração entre
+pedido, venda, fiado, estoque e caixa sem dupla contagem conhecida, o uso
+offline/PWA e as regras restritas às duas contas. Os limites restantes são
+reais: backup continua manual, auditoria não cobre todas as edições nem é
+imutável para as contas autorizadas, alguns efeitos vinculados antigos podem
+exigir conferência manual ao restaurar, e testes em aparelhos/regras reais
+continuam necessários a cada publicação.

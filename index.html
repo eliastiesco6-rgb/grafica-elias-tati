@@ -693,6 +693,14 @@
         #aba-balcao button, #aba-relatorios button { max-width: 100%; }
         .balcao-item-card, .relatorio-card { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
         .balcao-linha-acoes { flex-wrap: wrap; min-width: 0; max-width: 100%; }
+        /* Passo 42: metas, exportações, lixeira e auditoria sem overflow */
+        #aba-ajustes, #aba-inicio { min-width: 0; max-width: 100%; }
+        #aba-ajustes button, #aba-inicio button { max-width: 100%; }
+        .meta-progresso { height: .65rem; border-radius: 999px; overflow: hidden; background: rgba(100,116,139,.25); max-width: 100%; }
+        .meta-progresso > div { height: 100%; max-width: 100%; border-radius: 999px; }
+        .passo42-card { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
+        .passo42-botoes { display: flex; flex-wrap: wrap; gap: .5rem; min-width: 0; max-width: 100%; }
+        .passo42-botoes > button { max-width: 100%; }
         @media (max-width: 639px) {
             .lista-item-acoes { flex-wrap: wrap; }
             .lista-item-botoes { flex-basis: 12rem; }
@@ -866,6 +874,14 @@
                                 <i class="fa-solid fa-table"></i> Ver planilha do mês
                             </button>
                         </div>
+                    </section>
+
+                    <section class="card-bg p-5 rounded-2xl shadow-sm border space-y-3 passo42-card">
+                        <div class="flex flex-wrap justify-between items-center gap-2">
+                            <span class="text-xs font-bold uppercase tracking-wider text-subtle">Meta do mês</span>
+                            <button type="button" onclick="trocarAba('relatorios')" class="input-bg border text-xs font-bold px-3 py-2 rounded-xl">Editar meta</button>
+                        </div>
+                        <div id="metaInicioConteudo" class="space-y-3 min-w-0" aria-live="polite"></div>
                     </section>
 
                     <section id="alertaContas" class="hidden-app card-bg p-5 rounded-2xl shadow-sm border space-y-2"></section>
@@ -1834,6 +1850,40 @@
                         <p class="text-[11px] text-subtle">Entradas são valores recebidos no período: fiado só conta quando a parcela é paga; sinal e restante de pedido já são vendas separadas, então nada é somado duas vezes.</p>
                     </section>
 
+                    <section class="no-print card-bg p-5 rounded-2xl shadow-sm border space-y-3 passo42-card">
+                        <h3 class="text-sm font-black">Meta mensal compartilhada</h3>
+                        <p class="text-xs text-subtle">Vale para o mês atual e aparece para Elias e Tati. Use zero para deixar sem meta. O progresso usa entradas recebidas no mês; lucro é 50% do recebido.</p>
+                        <form onsubmit="salvarMetaMensal(event)" class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                            <div>
+                                <label class="block text-xs font-bold text-subtle mb-1" for="metaEntradasInput">Meta de entradas (R$)</label>
+                                <input id="metaEntradasInput" inputmode="decimal" placeholder="Ex: 5000,00" class="w-full input-bg border rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 accent-ring">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-subtle mb-1" for="metaLucroInput">Meta de lucro 50% (R$)</label>
+                                <input id="metaLucroInput" inputmode="decimal" placeholder="Ex: 2500,00" class="w-full input-bg border rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 accent-ring">
+                            </div>
+                            <div class="flex items-end">
+                                <button type="submit" class="accent-bg text-white text-xs font-bold px-3 py-2.5 rounded-xl flex items-center gap-2"><i class="fa-solid fa-bullseye"></i> Salvar meta</button>
+                            </div>
+                        </form>
+                        <div id="metaRelatorioConteudo" class="space-y-3 min-w-0" aria-live="polite"></div>
+                    </section>
+
+                    <section class="no-print card-bg p-5 rounded-2xl shadow-sm border space-y-3 passo42-card">
+                        <h3 class="text-sm font-black">Exportações</h3>
+                        <p class="text-xs text-subtle">CSV para Excel em português (ponto e vírgula). Vendas, saídas, pedidos, contas e compras respeitam o período escolhido acima; clientes e catálogo exportam o cadastro atual completo.</p>
+                        <div class="passo42-botoes">
+                            <button type="button" onclick="exportarCSV('vendas')" class="input-bg border text-xs font-bold px-3 py-2 rounded-xl">Vendas CSV</button>
+                            <button type="button" onclick="exportarCSV('saidas')" class="input-bg border text-xs font-bold px-3 py-2 rounded-xl">Saídas CSV</button>
+                            <button type="button" onclick="exportarCSV('pedidos')" class="input-bg border text-xs font-bold px-3 py-2 rounded-xl">Pedidos CSV</button>
+                            <button type="button" onclick="exportarCSV('clientes')" class="input-bg border text-xs font-bold px-3 py-2 rounded-xl">Clientes CSV</button>
+                            <button type="button" onclick="exportarCSV('catalogo')" class="input-bg border text-xs font-bold px-3 py-2 rounded-xl">Catálogo CSV</button>
+                            <button type="button" onclick="exportarCSV('contas')" class="input-bg border text-xs font-bold px-3 py-2 rounded-xl">Contas CSV</button>
+                            <button type="button" onclick="exportarCSV('compras')" class="input-bg border text-xs font-bold px-3 py-2 rounded-xl">Compras CSV</button>
+                            <button type="button" onclick="imprimirRelatorioGestao()" class="accent-bg text-white text-xs font-bold px-3 py-2 rounded-xl"><i class="fa-solid fa-print"></i> Imprimir relatório</button>
+                        </div>
+                    </section>
+
                     <div id="relatorioConteudo" class="space-y-5 min-w-0" aria-live="polite"></div>
                 </div>
 
@@ -1841,7 +1891,8 @@
                 <div id="aba-ajustes" class="hidden-app space-y-5">
                     <div class="hidden md:block">
                         <h2 class="text-2xl font-black tracking-tight">Ajustes</h2>
-                        <p class="text-xs text-subtle font-medium">Aparência, instalação e conta</p>
+                        <p class="text-xs text-subtle">Aparência, instalação, conta, lixeira e auditoria</p>
+                        <p class="text-xs font-black accent-text">Versão do app: Passo 42</p>
                     </div>
 
                     <section class="card-bg p-5 rounded-2xl shadow-sm border space-y-4">
@@ -1890,7 +1941,7 @@
 
                     <section class="card-bg p-5 rounded-2xl shadow-sm border space-y-3">
                         <h3 class="text-sm font-bold">Backup</h3>
-                        <p class="text-xs text-subtle">Baixa tudo de uma vez: vendas, saídas, produtos, pedidos, contas, fechamentos, clientes, fornecedores, compras, catálogo e orçamentos. Guarde o arquivo num lugar seguro (Drive, computador ou pen drive).</p>
+                        <p class="text-xs text-subtle">Baixa tudo de uma vez: vendas, saídas, produtos, pedidos, contas, fechamentos, clientes, fornecedores, compras, catálogo, orçamentos, metas, auditoria e lixeira. Guarde o arquivo num lugar seguro (Drive, computador ou pen drive). Backups antigos sem metas/auditoria/lixeira continuam aceitos; ao restaurar um deles, essas três coleções ficam vazias, como já acontecia com coleções novas.</p>
                         <button type="button" onclick="baixarBackupCompleto(this)" class="accent-bg text-white px-4 py-2.5 rounded-xl text-sm font-bold flex items-center gap-2">
                             <i class="fa-solid fa-cloud-arrow-down"></i> Baixar backup completo (JSON)
                         </button>
@@ -1903,6 +1954,18 @@
                                 <i class="fa-solid fa-cloud-arrow-up"></i> Restaurar backup escolhido
                             </button>
                         </div>
+                    </section>
+
+                    <section class="card-bg p-5 rounded-2xl shadow-sm border space-y-3 passo42-card">
+                        <h3 class="text-sm font-black">Lixeira</h3>
+                        <p class="text-xs text-subtle">Entram aqui exclusões normais de vendas, saídas, produtos antigos, pedidos, contas, fechamentos, clientes, fornecedores, compras, catálogo e orçamentos. Restaurar só funciona se o registro original ainda não existir. Vínculos de conta/compra que também foram para a lixeira são restaurados junto quando encontrados. Estoque de pedido/compra é reaplicado quando o item controlado ainda existe; se não existir, o app pergunta antes de restaurar sem esse efeito. Desfazer venda rápida/balcão, migração de produto antigo, remoção de vínculo ao editar e restauração de backup não colocam itens individuais na lixeira.</p>
+                        <div id="listaLixeira" class="space-y-2 min-w-0" aria-live="polite"></div>
+                    </section>
+
+                    <section class="card-bg p-5 rounded-2xl shadow-sm border space-y-3 passo42-card">
+                        <h3 class="text-sm font-black">Auditoria recente</h3>
+                        <p class="text-xs text-subtle">Registra exclusões, restaurações da lixeira, exclusões definitivas, alteração de meta, restauração de backup e fechamento de caixa. Não é um histórico de todas as edições do app.</p>
+                        <div id="listaAuditoria" class="space-y-2 min-w-0" aria-live="polite"></div>
                     </section>
                 </div>
 
@@ -1993,6 +2056,6 @@
         </div>
     </div>
 
-    <script src="./app.js?v=46"></script>
+    <script src="./app.js?v=47"></script>
 </body>
 </html>

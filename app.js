@@ -119,6 +119,14 @@
         let relatorioCarregandoChave = '';
         let relatorioErro = '';
         let relatorioPedidoSeq = 0;
+        // Passo 42: metas, lixeira e auditoria compartilhadas
+        let metaAtual = null;
+        let vendasMetaMes = [];
+        let lixeira = [];
+        let auditoria = [];
+        let erroMetasPasso42 = '';
+        let erroLixeiraPasso42 = '';
+        let erroAuditoriaPasso42 = '';
         let qtd = 1;
         let abaAtual = 'inicio';
         let hojeChave = '';
@@ -387,7 +395,7 @@
                 diaCaixa = hojeChave;
                 document.getElementById('caixaData').value = diaCaixa;
             }
-            if (auth.currentUser) { escutarHoje(); escutarDia(); }
+            if (auth.currentUser) { escutarHoje(); escutarDia(); escutarMetas(); }
         }
 
         // ---------- MENU LATERAL E PÁGINAS ----------
@@ -420,7 +428,9 @@
             if (aba === 'ajustes') iniciarMedicaoTaxaAtualizacao();
             else pararMedicaoTaxaAtualizacao();
             if (aba === 'balcao') renderBalcao();
-            if (aba === 'relatorios') carregarRelatorio(false);
+            if (aba === 'relatorios') { carregarRelatorio(false); renderMeta(); }
+            if (aba === 'ajustes') { renderLixeira(); renderAuditoria(); }
+            if (aba === 'inicio') renderMeta();
             window.scrollTo(0, 0);
         }
 
@@ -502,6 +512,9 @@
             escutarCompras();
             escutarCatalogo();
             escutarOrcamentos();
+            escutarMetas();
+            escutarLixeira();
+            escutarAuditoria();
         }
 
         function pararEscutas() {
@@ -526,6 +539,13 @@
             relatorioCarregadoChave = '';
             relatorioCarregandoChave = '';
             relatorioErro = '';
+            metaAtual = null;
+            vendasMetaMes = [];
+            lixeira = [];
+            auditoria = [];
+            erroMetasPasso42 = '';
+            erroLixeiraPasso42 = '';
+            erroAuditoriaPasso42 = '';
         }
 
         function escutarPedidos() {
@@ -688,9 +708,17 @@
             if (!conta) return;
             if (!confirm('Excluir a conta "' + conta.descricao + '"?' + (conta.status === 'pago' ? ' O lançamento vinculado também será removido.' : ''))) return;
             var colecao = conta.tipo === 'receber' ? 'vendas' : 'saidas';
-            var remover = conta.status === 'pago' && conta.lancamentoId ? db.collection(colecao).doc(conta.lancamentoId).delete() : Promise.resolve();
-            remover.then(function () { return db.collection('contas').doc(id).delete(); })
-                .catch(function (err) { alert('Erro ao excluir a conta: ' + err.message); });
+            var vinculadoPromise = conta.status === 'pago' && conta.lancamentoId
+                ? obterDocumentoVinculado(colecao, conta.lancamentoId)
+                : Promise.resolve(null);
+            vinculadoPromise.then(function (vinculado) {
+                return excluirRegistroComLixeira('contas', conta, function (batch) {
+                    if (conta.status === 'pago' && conta.lancamentoId) {
+                        if (vinculado) adicionarExclusaoLixeiraBatch(batch, colecao, vinculado);
+                        batch.delete(db.collection(colecao).doc(conta.lancamentoId));
+                    }
+                });
+            }).catch(function (err) { alert('Erro ao excluir a conta: ' + err.message); });
         }
         function renderContas() {
             var listaEl = document.getElementById('listaContas');
@@ -902,9 +930,9 @@
             var c = clientes.find(function (item) { return item.id === id; });
             if (!c) return;
             if (!confirm('Excluir o cadastro de ' + c.nome + '? Pedidos, orçamentos e fiados antigos não serão apagados.')) return;
-            db.collection('clientes').doc(id).delete().then(function () {
+            excluirRegistroComLixeira('clientes', c).then(function () {
                 if (editandoClienteId === id) limparFormularioCliente();
-                mostrarToast('Cliente excluído.');
+                mostrarToast('Cliente excluído e enviado para a lixeira.');
             }).catch(function (err) { alert('Erro ao excluir cliente: ' + err.message); });
         }
 
@@ -1121,9 +1149,9 @@
             var f = fornecedores.find(function (item) { return item.id === id; });
             if (!f) return;
             if (!confirm('Excluir o cadastro de ' + f.nome + '? As compras antigas não serão apagadas.')) return;
-            db.collection('fornecedores').doc(id).delete().then(function () {
+            excluirRegistroComLixeira('fornecedores', f).then(function () {
                 if (editandoFornecedorId === id) limparFormularioFornecedor();
-                mostrarToast('Fornecedor excluído.');
+                mostrarToast('Fornecedor excluído e enviado para a lixeira.');
             }).catch(function (err) { alert('Erro ao excluir fornecedor: ' + err.message); });
         }
         function novaCompraFornecedor(id) {
@@ -1305,15 +1333,20 @@
             if (c.saidaId) aviso += ' A saída vinculada também será removida.';
             if (c.estoqueAplicado) aviso += ' A entrada de estoque será desfeita.';
             if (!confirm(aviso)) return;
-            var batch = db.batch();
-            batch.delete(db.collection('compras').doc(id));
-            if (c.saidaId) batch.delete(db.collection('saidas').doc(c.saidaId));
-            var deltas = {};
-            if (c.estoqueAplicado && c.itemCatalogoId) deltas[c.itemCatalogoId] = -Math.max(0, Math.floor(Number(c.estoqueQuantidade) || 0));
-            aplicarDeltasEstoqueCompra(batch, deltas);
-            batch.commit().then(function () {
+            var vinculadaPromise = c.saidaId ? obterDocumentoVinculado('saidas', c.saidaId) : Promise.resolve(null);
+            vinculadaPromise.then(function (vinculada) {
+                return excluirRegistroComLixeira('compras', c, function (batch) {
+                    if (c.saidaId) {
+                        if (vinculada) adicionarExclusaoLixeiraBatch(batch, 'saidas', vinculada);
+                        batch.delete(db.collection('saidas').doc(c.saidaId));
+                    }
+                    var deltas = {};
+                    if (c.estoqueAplicado && c.itemCatalogoId) deltas[c.itemCatalogoId] = -Math.max(0, Math.floor(Number(c.estoqueQuantidade) || 0));
+                    aplicarDeltasEstoqueCompra(batch, deltas);
+                });
+            }).then(function () {
                 if (editandoCompraId === id) limparFormularioCompra();
-                mostrarToast('Compra excluída.');
+                mostrarToast('Compra excluída e enviada para a lixeira.');
             }).catch(function (err) { alert('Erro ao excluir a compra: ' + err.message); });
         }
         function renderCompras() {
@@ -1591,9 +1624,19 @@
             var p = pedidos.find(function (x) { return x.id === id; });
             if (!p) return;
             if (!confirm('Excluir o pedido de ' + p.cliente + ' (' + p.obs + ')?' + (p.status === 'entregue' ? ' A venda já registrada NÃO será apagada.' : ''))) return;
-            var devolver = p.status === 'entregue' ? Promise.resolve() : devolverEstoquePedido(p);
-            devolver.then(function () { return db.collection('pedidos').doc(id).delete(); })
-                .catch(function (err) { alert('Erro ao excluir o pedido: ' + err.message); });
+            var snapshotPedido = Object.assign({}, p);
+            var devolverEstoque = p.status !== 'entregue' && !p.estoqueDevolvido && Array.isArray(p.estoqueBaixado) && p.estoqueBaixado.length;
+            if (devolverEstoque) snapshotPedido.estoqueDevolvido = true;
+            excluirRegistroComLixeira('pedidos', snapshotPedido, function (batch) {
+                if (!devolverEstoque) return;
+                p.estoqueBaixado.forEach(function (baixa) {
+                    var item = itemCatalogoPorId(baixa.catalogoId);
+                    if (!item || !item.controlarEstoque) return;
+                    batch.update(db.collection('catalogo').doc(item.id), {
+                        estoqueAtual: estoqueAtualItem(item) + Math.max(0, Math.floor(Number(baixa.quantidade) || 0))
+                    });
+                });
+            }).catch(function (err) { alert('Erro ao excluir o pedido: ' + err.message); });
         }
 
         function escutarFiados() {
@@ -2079,7 +2122,7 @@
             var p = produtos.find(function (x) { return x.id === id; });
             if (!p) return;
             if (confirm('Remover o produto "' + p.nome + '" dos botões rápidos? (As vendas já registadas não mudam.)')) {
-                db.collection('produtos').doc(id).delete().catch(function (err) { alert('Erro ao remover: ' + err.message); });
+                excluirRegistroComLixeira('produtos', p).catch(function (err) { alert('Erro ao remover: ' + err.message); });
             }
         }
         function renderProdutos() {
@@ -2356,7 +2399,7 @@
             var item = itemCatalogoPorId(id);
             if (!item) return;
             if (!confirm('Excluir "' + item.nome + '" do catálogo? Orçamentos já salvos não mudam.')) return;
-            db.collection('catalogo').doc(id).delete().then(function () {
+            excluirRegistroComLixeira('catalogo', item).then(function () {
                 itensOrcamento = itensOrcamento.filter(function (i) { return i.catalogoId !== id; });
                 if (editandoCatalogoId === id) limparFormularioCatalogo();
                 renderItensOrcamento();
@@ -2638,7 +2681,7 @@
             var orcamento = orcamentos.find(function (o) { return o.id === id; });
             if (!orcamento) return;
             if (!confirm('Excluir o orçamento de "' + orcamento.cliente + '"?')) return;
-            db.collection('orcamentos').doc(id).delete()
+            excluirRegistroComLixeira('orcamentos', orcamento)
                 .catch(function (err) { alert('Erro ao excluir orçamento: ' + err.message); });
         }
         function abrirJanelaImpressao(titulo, corpoHtml, cssExtra) {
@@ -2962,11 +3005,16 @@
 
         function removerDoc(colecao, id) {
             const rotulo = colecao === 'saidas' ? 'saída' : 'entrada';
-            if (confirm('Tem certeza que deseja apagar esta ' + rotulo + '?')) {
-                db.collection(colecao).doc(id).delete().catch(function (err) {
-                    alert('Erro ao apagar: ' + err.message);
-                });
-            }
+            if (!confirm('Tem certeza que deseja apagar esta ' + rotulo + '? Ela vai para a lixeira.')) return;
+            var lista = colecao === 'saidas' ? saidasMes : vendasMes;
+            var registro = lista.find(function (x) { return x.id === id; });
+            var promessa = registro ? Promise.resolve(registro) : obterDocumentoVinculado(colecao, id);
+            promessa.then(function (doc) {
+                if (!doc) throw new Error('registro não encontrado para guardar na lixeira');
+                return excluirRegistroComLixeira(colecao, doc);
+            }).catch(function (err) {
+                alert('Erro ao apagar: ' + err.message);
+            });
         }
 
         // ---------- RENDERIZAÇÃO ----------
@@ -2985,7 +3033,7 @@
             if (isNaN(d)) return '';
             return pad(d.getDate()) + '/' + pad(d.getMonth() + 1) + '/' + d.getFullYear();
         }
-        var COLECOES_BACKUP = ['vendas', 'saidas', 'produtos', 'pedidos', 'contas', 'fechamentos', 'clientes', 'fornecedores', 'compras', 'catalogo', 'orcamentos'];
+        var COLECOES_BACKUP = ['vendas', 'saidas', 'produtos', 'pedidos', 'contas', 'fechamentos', 'clientes', 'fornecedores', 'compras', 'catalogo', 'orcamentos', 'metas', 'auditoria', 'lixeira'];
         var backupParaRestaurar = null;
         function obterDadosBackup() {
             return Promise.all(COLECOES_BACKUP.map(function (c) { return db.collection(c).get(); })).then(function (snaps) {
@@ -3008,7 +3056,7 @@
             setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
         }
         function resumoBackup(dados) {
-            return dados.vendas.length + ' venda(s), ' + dados.saidas.length + ' saída(s), ' + dados.produtos.length + ' produto(s), ' + dados.pedidos.length + ' pedido(s), ' + (dados.contas ? dados.contas.length : 0) + ' conta(s), ' + (dados.fechamentos ? dados.fechamentos.length : 0) + ' fechamento(s), ' + dados.clientes.length + ' cliente(s), ' + (dados.fornecedores ? dados.fornecedores.length : 0) + ' fornecedor(es), ' + (dados.compras ? dados.compras.length : 0) + ' compra(s), ' + dados.catalogo.length + ' item(ns) do catálogo, ' + dados.orcamentos.length + ' orçamento(s)';
+            return dados.vendas.length + ' venda(s), ' + dados.saidas.length + ' saída(s), ' + dados.produtos.length + ' produto(s), ' + dados.pedidos.length + ' pedido(s), ' + (dados.contas ? dados.contas.length : 0) + ' conta(s), ' + (dados.fechamentos ? dados.fechamentos.length : 0) + ' fechamento(s), ' + dados.clientes.length + ' cliente(s), ' + (dados.fornecedores ? dados.fornecedores.length : 0) + ' fornecedor(es), ' + (dados.compras ? dados.compras.length : 0) + ' compra(s), ' + dados.catalogo.length + ' item(ns) do catálogo, ' + dados.orcamentos.length + ' orçamento(s), ' + (dados.metas ? dados.metas.length : 0) + ' meta(s), ' + (dados.auditoria ? dados.auditoria.length : 0) + ' evento(s) de auditoria, ' + (dados.lixeira ? dados.lixeira.length : 0) + ' item(ns) na lixeira';
         }
         function baixarBackupCompleto(btn) {
             if (btn) { btn.disabled = true; btn.textContent = 'A preparar backup...'; }
@@ -3212,6 +3260,39 @@
                         d.status = ['aberto','aprovado','recusado'].indexOf(d.status) !== -1 ? d.status : 'aberto';
                         d.autor = typeof d.autor === 'string' ? d.autor : autorAtual;
                         if (!textoValidoBackup(d.cliente, 100, true) || !Array.isArray(d.itens) || !d.itens.length || d.itens.length > 100 || !numeroValidoBackup(d.subtotal, true) || !numeroValidoBackup(d.descontoTotal, true) || !numeroValidoBackup(d.total, true) || d.obs.length > 500 || typeof d.data !== 'string') erros.push('orcamentos[' + indice + '] está incompleto ou inválido.');
+                    } else if (colecao === 'metas') {
+                        var mesMeta = typeof d.mes === 'string' && /^\d{4}-\d{2}$/.test(d.mes) ? d.mes : (/^\d{4}-\d{2}$/.test(id) ? id : '');
+                        d = {
+                            mes: mesMeta,
+                            metaEntradas: Math.max(0, numeroBackup(d.metaEntradas) || 0),
+                            metaLucro: Math.max(0, numeroBackup(d.metaLucro) || 0),
+                            atualizadoEm: dataBackup(d.atualizadoEm, agora),
+                            autor: typeof d.autor === 'string' ? d.autor.slice(0, 200) : autorAtual
+                        };
+                        if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(d.mes) || !numeroValidoBackup(d.metaEntradas, true) || !numeroValidoBackup(d.metaLucro, true)) erros.push('metas[' + indice + '] está incompleta ou inválida.');
+                    } else if (colecao === 'auditoria') {
+                        d = {
+                            acao: textoBackup(d.acao, 50, ''),
+                            colecao: textoBackup(d.colecao, 50, ''),
+                            registroId: textoBackup(d.registroId, 128, ''),
+                            descricao: textoBackup(d.descricao, 300, 'Evento de auditoria'),
+                            autor: typeof d.autor === 'string' ? d.autor.slice(0, 200) : autorAtual,
+                            criado: dataBackup(d.criado, agora)
+                        };
+                        if (['exclusao','restauracao-lixeira','exclusao-definitiva','meta','restauracao-backup','fechamento-caixa'].indexOf(d.acao) === -1 || !textoValidoBackup(d.descricao, 300, true)) erros.push('auditoria[' + indice + '] está incompleta ou inválida.');
+                    } else if (colecao === 'lixeira') {
+                        var dadosLixeira = d.dados && typeof d.dados === 'object' && !Array.isArray(d.dados) ? JSON.parse(JSON.stringify(d.dados)) : null;
+                        if (dadosLixeira) delete dadosLixeira.id;
+                        d = {
+                            colecaoOriginal: textoBackup(d.colecaoOriginal, 50, ''),
+                            idOriginal: textoBackup(d.idOriginal, 128, ''),
+                            descricao: textoBackup(d.descricao, 300, 'Registro excluído'),
+                            dados: dadosLixeira || {},
+                            excluidoEm: dataBackup(d.excluidoEm, agora),
+                            autor: typeof d.autor === 'string' ? d.autor.slice(0, 200) : autorAtual
+                        };
+                        var colecoesLixeiraBackup = ['vendas','saidas','produtos','pedidos','contas','fechamentos','clientes','fornecedores','compras','catalogo','orcamentos'];
+                        if (colecoesLixeiraBackup.indexOf(d.colecaoOriginal) === -1 || !d.idOriginal || d.idOriginal.indexOf('/') !== -1 || !dadosLixeira || JSON.stringify(d.dados).length > 900000) erros.push('lixeira[' + indice + '] está incompleta ou inválida.');
                     }
                     return { id: id, dados: d };
                 }).filter(Boolean);
@@ -3289,6 +3370,9 @@
                     });
                 });
                 return executarOperacoesBackup(gravacoes);
+            }).then(function () {
+                return registrarAuditoria('restauracao-backup', 'backup', '', 'Backup restaurado: ' + resumoBackup(contagens))
+                    .catch(function (err) { console.warn('Auditoria da restauração não registrada:', err); });
             }).then(function () {
                 alert('Backup restaurado com sucesso: ' + resumoBackup(contagens) + '.');
                 backupParaRestaurar = null;
@@ -3466,6 +3550,7 @@
 
             renderEntradas();
             renderSaidas();
+            renderMeta();
         }
 
         // Histórico em lista (cabe no celular, sem rolagem lateral)
@@ -3682,7 +3767,11 @@
                 fechadoEm: new Date().toISOString(),
                 autor: (auth.currentUser && auth.currentUser.email) || ''
             };
-            db.collection('fechamentos').doc(diaCaixa).set(dados).then(function () {
+            var batchFechamento = db.batch();
+            batchFechamento.set(db.collection('fechamentos').doc(diaCaixa), dados);
+            adicionarAuditoriaBatch(batchFechamento, 'fechamento-caixa', 'fechamentos', diaCaixa,
+                'Fechamento de caixa de ' + diaCaixa.split('-').reverse().join('/') + (existente ? ' atualizado' : ' salvo'));
+            batchFechamento.commit().then(function () {
                 mostrarToast('Fechamento salvo no histórico.');
             }).catch(function (err) { alert('Erro ao salvar o fechamento: ' + err.message); });
         }
@@ -3702,7 +3791,7 @@
             var f = fechamentos.find(function (x) { return x.id === id; });
             if (!f) return;
             if (!confirm('Excluir o fechamento de ' + String(f.data).split('-').reverse().join('/') + '? As vendas e saídas não serão apagadas.')) return;
-            db.collection('fechamentos').doc(id).delete().catch(function (err) { alert('Erro ao excluir o fechamento: ' + err.message); });
+            excluirRegistroComLixeira('fechamentos', f).catch(function (err) { alert('Erro ao excluir o fechamento: ' + err.message); });
         }
         function renderFechamentos() {
             var listaEl = document.getElementById('listaFechamentos');
@@ -3826,6 +3915,10 @@
             if (b) { imprimirOrcamento(b.dataset.id); return; }
             b = e.target.closest('.btn-orcamento-excluir');
             if (b) { excluirOrcamento(b.dataset.id); return; }
+            b = e.target.closest('.btn-lixeira-restaurar');
+            if (b) { restaurarDaLixeira(b.dataset.id); return; }
+            b = e.target.closest('.btn-lixeira-excluir');
+            if (b) { excluirDefinitivamenteDaLixeira(b.dataset.id); return; }
             b = e.target.closest('.btn-prod');
             if (b) { venderRapido(b.dataset.id, b.dataset.origem); return; }
             b = e.target.closest('.btn-prod-edit');
@@ -4859,4 +4952,562 @@
             document.getElementById('calcPermitirRotacao').checked = true;
             try { localStorage.removeItem('grafica_calculadora'); } catch (e) {}
             aplicarTipoCalculadora();
+        }
+
+        // ---------- PASSO 42: EXPORTAÇÕES, METAS, AUDITORIA E LIXEIRA ----------
+        // Coleções novas: metas (documento YYYY-MM), auditoria e lixeira.
+        // Exclusões normais gravam snapshot + auditoria + exclusão no mesmo
+        // batch. Desfazer venda rápida/balcão, migração de produto antigo,
+        // remoção de vínculo ao editar e restauração de backup não geram
+        // itens individuais na lixeira (limitação documentada na tela/README).
+        var COLECOES_LIXEIRA = ['vendas', 'saidas', 'produtos', 'pedidos', 'contas', 'fechamentos', 'clientes', 'fornecedores', 'compras', 'catalogo', 'orcamentos'];
+        var NOMES_COLECOES = {
+            vendas: 'Venda', saidas: 'Saída', produtos: 'Produto antigo', pedidos: 'Pedido',
+            contas: 'Conta', fechamentos: 'Fechamento', clientes: 'Cliente',
+            fornecedores: 'Fornecedor', compras: 'Compra', catalogo: 'Item do catálogo',
+            orcamentos: 'Orçamento', metas: 'Meta', backup: 'Backup'
+        };
+        function autorAtualEmail() {
+            return (auth.currentUser && auth.currentUser.email) || '';
+        }
+        function nomeColecaoRegistro(colecao) {
+            return NOMES_COLECOES[colecao] || colecao;
+        }
+        function descricaoRegistro(colecao, r) {
+            r = r || {};
+            var texto = '';
+            if (colecao === 'vendas' || colecao === 'saidas') texto = (r.obs || '') + ' · ' + formatarReais(toCentavos(r.valor));
+            else if (colecao === 'produtos' || colecao === 'catalogo') texto = (r.nome || '') + ' · ' + formatarReais(toCentavos(r.preco));
+            else if (colecao === 'pedidos') texto = (r.cliente || '') + ' — ' + (r.obs || '') + ' · ' + formatarReais(toCentavos(r.valor));
+            else if (colecao === 'contas') texto = (r.descricao || '') + ' · ' + formatarReais(toCentavos(r.valor));
+            else if (colecao === 'fechamentos') texto = 'Fechamento de ' + String(r.data || '').split('-').reverse().join('/');
+            else if (colecao === 'clientes' || colecao === 'fornecedores') texto = r.nome || '';
+            else if (colecao === 'compras') texto = (r.material || '') + ' · ' + (r.fornecedor || '') + ' · ' + formatarReais(toCentavos(r.valorTotal));
+            else if (colecao === 'orcamentos') texto = (r.cliente || '') + ' · ' + formatarReais(toCentavos(r.total));
+            else texto = r.nome || r.descricao || r.obs || r.cliente || '';
+            return (nomeColecaoRegistro(colecao) + ': ' + texto).slice(0, 300);
+        }
+        function snapshotRegistro(registro) {
+            var dados = JSON.parse(JSON.stringify(registro || {}));
+            delete dados.id;
+            return dados;
+        }
+        function adicionarAuditoriaBatch(batch, acao, colecao, registroId, descricao) {
+            batch.set(db.collection('auditoria').doc(), {
+                acao: acao,
+                colecao: String(colecao || '').slice(0, 50),
+                registroId: String(registroId || '').slice(0, 128),
+                descricao: String(descricao || '').slice(0, 300),
+                autor: autorAtualEmail().slice(0, 200),
+                criado: new Date().toISOString()
+            });
+        }
+        function registrarAuditoria(acao, colecao, registroId, descricao) {
+            return db.collection('auditoria').add({
+                acao: acao,
+                colecao: String(colecao || '').slice(0, 50),
+                registroId: String(registroId || '').slice(0, 128),
+                descricao: String(descricao || '').slice(0, 300),
+                autor: autorAtualEmail().slice(0, 200),
+                criado: new Date().toISOString()
+            });
+        }
+        function adicionarExclusaoLixeiraBatch(batch, colecao, registro) {
+            var descricao = descricaoRegistro(colecao, registro);
+            batch.set(db.collection('lixeira').doc(), {
+                colecaoOriginal: colecao,
+                idOriginal: String(registro.id || '').slice(0, 128),
+                descricao: descricao,
+                dados: snapshotRegistro(registro),
+                excluidoEm: new Date().toISOString(),
+                autor: autorAtualEmail().slice(0, 200)
+            });
+            adicionarAuditoriaBatch(batch, 'exclusao', colecao, registro.id, 'Excluído: ' + descricao);
+        }
+        function excluirRegistroComLixeira(colecao, registro, prepararBatch) {
+            if (!registro || !registro.id) return Promise.reject(new Error('registro não encontrado'));
+            if (COLECOES_LIXEIRA.indexOf(colecao) === -1) return Promise.reject(new Error('coleção não permitida na lixeira'));
+            var batch = db.batch();
+            if (prepararBatch) prepararBatch(batch);
+            adicionarExclusaoLixeiraBatch(batch, colecao, registro);
+            batch.delete(db.collection(colecao).doc(registro.id));
+            return batch.commit();
+        }
+        function obterDocumentoVinculado(colecao, id) {
+            if (!id) return Promise.resolve(null);
+            return db.collection(colecao).doc(id).get().then(function (doc) {
+                return doc.exists ? Object.assign({ id: doc.id }, doc.data()) : null;
+            }).catch(function () { return null; });
+        }
+        function tratarErroPasso42(colecao, definirErro, renderizar) {
+            return function (error) {
+                console.error('Erro em ' + colecao + ':', error);
+                definirErro(error && error.code === 'permission-denied'
+                    ? 'Sem permissão para acessar "' + colecao + '". Publique as regras novas do Firestore.'
+                    : 'Não foi possível sincronizar "' + colecao + '".');
+                renderizar();
+            };
+        }
+
+        // ----- Metas mensais compartilhadas -----
+        function mesAtualChave() {
+            var hoje = new Date();
+            return hoje.getFullYear() + '-' + pad(hoje.getMonth() + 1);
+        }
+        function entradasMetaAtualCent() {
+            var mes = mesAtualChave();
+            var total = vendasMetaMes.filter(function (v) { return v.pagamento !== 'fiado'; })
+                .reduce(function (acc, v) { return acc + toCentavos(v.valor); }, 0);
+            vendasFiadoTodas.forEach(function (v) {
+                pagamentosFiado(v).forEach(function (p) {
+                    if (chaveMesDeData(p.data) === mes) total += toCentavos(p.valor);
+                });
+            });
+            return total;
+        }
+        function calcularProgressoMeta(atualCent, metaCent) {
+            atualCent = Math.max(0, Math.round(Number(atualCent) || 0));
+            metaCent = Math.max(0, Math.round(Number(metaCent) || 0));
+            if (!metaCent) return { atualCent: atualCent, metaCent: 0, percentual: 0, percentualBarra: 0, faltaCent: 0, atingida: false };
+            var percentual = atualCent / metaCent * 100;
+            return {
+                atualCent: atualCent, metaCent: metaCent,
+                percentual: percentual,
+                percentualBarra: Math.min(100, Math.max(0, percentual)),
+                faltaCent: Math.max(0, metaCent - atualCent),
+                atingida: atualCent >= metaCent
+            };
+        }
+        function htmlProgressoMeta(rotulo, progresso, cor) {
+            if (!progresso.metaCent) {
+                return '<div class="min-w-0"><div class="flex flex-wrap justify-between gap-2 text-sm"><span class="font-bold break-words">' + escapeHtml(rotulo) + '</span>' +
+                    '<span class="font-mono font-black break-words">' + formatarReais(progresso.atualCent) + '</span></div>' +
+                    '<p class="text-[11px] text-subtle mt-1">Sem meta definida para este mês.</p></div>';
+            }
+            var percentualTxt = progresso.percentual.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + '%';
+            var detalhe = progresso.atingida
+                ? 'Meta atingida' + (progresso.atualCent > progresso.metaCent ? ' · passou ' + formatarReais(progresso.atualCent - progresso.metaCent) : '')
+                : 'Falta ' + formatarReais(progresso.faltaCent);
+            return '<div class="min-w-0"><div class="flex flex-wrap justify-between gap-2 text-sm">' +
+                '<span class="font-bold break-words">' + escapeHtml(rotulo) + '</span>' +
+                '<span class="font-mono font-black break-words">' + formatarReais(progresso.atualCent) + ' de ' + formatarReais(progresso.metaCent) + ' · ' + percentualTxt + '</span></div>' +
+                '<div class="meta-progresso mt-2" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + Math.round(progresso.percentualBarra) + '"><div style="width:' + progresso.percentualBarra + '%;background:' + cor + '"></div></div>' +
+                '<p class="text-[11px] text-subtle mt-1">' + escapeHtml(detalhe) + '</p></div>';
+        }
+        function renderMeta() {
+            var inicio = document.getElementById('metaInicioConteudo');
+            var relatorio = document.getElementById('metaRelatorioConteudo');
+            if (!inicio && !relatorio) return;
+            var entradasCent = entradasMetaAtualCent();
+            var lucroCent = Math.round(entradasCent / 2);
+            var html;
+            if (erroMetasPasso42) {
+                html = '<p class="text-sm text-subtle break-words">' + escapeHtml(erroMetasPasso42) + '</p>';
+            } else {
+                html = '<p class="text-[11px] text-subtle">' + escapeHtml(nomeMesPainel(mesAtualChave())) + ' · entradas recebidas e lucro de 50%</p>' +
+                    htmlProgressoMeta('Entradas recebidas', calcularProgressoMeta(entradasCent, toCentavos(metaAtual && metaAtual.metaEntradas)), '#4A74A7') +
+                    htmlProgressoMeta('Lucro (50%)', calcularProgressoMeta(lucroCent, toCentavos(metaAtual && metaAtual.metaLucro)), '#C724B1');
+            }
+            if (inicio) inicio.innerHTML = html;
+            if (relatorio) relatorio.innerHTML = html;
+            var inputEntradas = document.getElementById('metaEntradasInput');
+            var inputLucro = document.getElementById('metaLucroInput');
+            if (inputEntradas && document.activeElement !== inputEntradas) {
+                inputEntradas.value = metaAtual && Number(metaAtual.metaEntradas) > 0 ? Number(metaAtual.metaEntradas).toFixed(2).replace('.', ',') : '';
+            }
+            if (inputLucro && document.activeElement !== inputLucro) {
+                inputLucro.value = metaAtual && Number(metaAtual.metaLucro) > 0 ? Number(metaAtual.metaLucro).toFixed(2).replace('.', ',') : '';
+            }
+        }
+        function escutarMetas() {
+            cancelar('metas');
+            cancelar('vendasMeta');
+            var mes = mesAtualChave();
+            var p = mes.split('-').map(Number);
+            var inicio = new Date(p[0], p[1] - 1, 1).toISOString();
+            var fim = new Date(p[0], p[1], 1).toISOString();
+            unsubs.metas = db.collection('metas').doc(mes).onSnapshot(function (doc) {
+                erroMetasPasso42 = '';
+                metaAtual = doc.exists ? Object.assign({ id: doc.id }, doc.data()) : null;
+                renderMeta();
+            }, tratarErroPasso42('metas', function (e) { erroMetasPasso42 = e; }, renderMeta));
+            unsubs.vendasMeta = db.collection('vendas').where('data', '>=', inicio).where('data', '<', fim).onSnapshot(function (snap) {
+                vendasMetaMes = snap.docs.map(function (d) { return Object.assign({ id: d.id }, d.data()); });
+                renderMeta();
+            }, tratarErroPasso42('metas', function (e) { erroMetasPasso42 = e; }, renderMeta));
+        }
+        function salvarMetaMensal(event) {
+            event.preventDefault();
+            var txtEntradas = document.getElementById('metaEntradasInput').value.trim();
+            var txtLucro = document.getElementById('metaLucroInput').value.trim();
+            var metaEntradas = txtEntradas ? parseValor(txtEntradas) : 0;
+            var metaLucro = txtLucro ? parseValor(txtLucro) : 0;
+            if (!isFinite(metaEntradas) || metaEntradas < 0 || !isFinite(metaLucro) || metaLucro < 0) {
+                alert('Informe metas válidas, sem valor negativo. Use zero para deixar sem meta.');
+                return;
+            }
+            var mes = mesAtualChave();
+            var dados = {
+                mes: mes,
+                metaEntradas: Math.round(metaEntradas * 100) / 100,
+                metaLucro: Math.round(metaLucro * 100) / 100,
+                atualizadoEm: new Date().toISOString(),
+                autor: autorAtualEmail().slice(0, 200)
+            };
+            var batch = db.batch();
+            batch.set(db.collection('metas').doc(mes), dados);
+            adicionarAuditoriaBatch(batch, 'meta', 'metas', mes,
+                'Meta de ' + mes + ' alterada: entradas ' + formatarReais(toCentavos(dados.metaEntradas)) + ', lucro ' + formatarReais(toCentavos(dados.metaLucro)));
+            batch.commit().then(function () {
+                mostrarToast('Meta do mês salva.');
+            }).catch(function (err) { alert('Erro ao salvar a meta: ' + err.message); });
+        }
+
+        // ----- Lixeira e auditoria -----
+        function escutarLixeira() {
+            cancelar('lixeira');
+            unsubs.lixeira = db.collection('lixeira').orderBy('excluidoEm', 'desc').limit(100).onSnapshot(function (snap) {
+                erroLixeiraPasso42 = '';
+                lixeira = snap.docs.map(function (d) { return Object.assign({ id: d.id }, d.data()); });
+                renderLixeira();
+            }, tratarErroPasso42('lixeira', function (e) { erroLixeiraPasso42 = e; }, renderLixeira));
+        }
+        function escutarAuditoria() {
+            cancelar('auditoria');
+            unsubs.auditoria = db.collection('auditoria').orderBy('criado', 'desc').limit(50).onSnapshot(function (snap) {
+                erroAuditoriaPasso42 = '';
+                auditoria = snap.docs.map(function (d) { return Object.assign({ id: d.id }, d.data()); });
+                renderAuditoria();
+            }, tratarErroPasso42('auditoria', function (e) { erroAuditoriaPasso42 = e; }, renderAuditoria));
+        }
+        function renderLixeira() {
+            var alvo = document.getElementById('listaLixeira');
+            if (!alvo) return;
+            if (erroLixeiraPasso42) {
+                alvo.innerHTML = '<p class="text-sm text-subtle break-words">' + escapeHtml(erroLixeiraPasso42) + '</p>';
+                return;
+            }
+            if (!lixeira.length) {
+                alvo.innerHTML = '<p class="text-sm text-subtle text-center py-3">Lixeira vazia.</p>';
+                return;
+            }
+            alvo.innerHTML = lixeira.map(function (item) {
+                return '<article class="input-bg border rounded-2xl p-3 passo42-card">' +
+                    '<div class="font-black text-sm break-words">' + escapeHtml(item.descricao || descricaoRegistro(item.colecaoOriginal, item.dados)) + '</div>' +
+                    '<div class="text-[11px] text-subtle font-bold mt-1 break-words">' + escapeHtml(nomeColecaoRegistro(item.colecaoOriginal)) +
+                    ' · excluído em ' + escapeHtml(formatarDataHora(item.excluidoEm)) +
+                    (item.autor ? ' · ' + escapeHtml(item.autor) : '') + '</div>' +
+                    '<div class="passo42-botoes mt-3">' +
+                    '<button type="button" data-id="' + escapeHtml(item.id) + '" class="btn-lixeira-restaurar accent-bg text-white text-xs font-bold px-3 py-2 rounded-xl"><i class="fa-solid fa-rotate-left"></i> Restaurar</button>' +
+                    '<button type="button" data-id="' + escapeHtml(item.id) + '" class="btn-lixeira-excluir input-bg border text-xs font-bold px-3 py-2 rounded-xl" style="color:#dc2626"><i class="fa-solid fa-trash-can"></i> Excluir definitivamente</button>' +
+                    '</div></article>';
+            }).join('');
+        }
+        function nomeAcaoAuditoria(acao) {
+            return {
+                'exclusao': 'Exclusão',
+                'restauracao-lixeira': 'Restauração da lixeira',
+                'exclusao-definitiva': 'Exclusão definitiva',
+                'meta': 'Alteração de meta',
+                'restauracao-backup': 'Restauração de backup',
+                'fechamento-caixa': 'Fechamento de caixa'
+            }[acao] || acao || 'Evento';
+        }
+        function renderAuditoria() {
+            var alvo = document.getElementById('listaAuditoria');
+            if (!alvo) return;
+            if (erroAuditoriaPasso42) {
+                alvo.innerHTML = '<p class="text-sm text-subtle break-words">' + escapeHtml(erroAuditoriaPasso42) + '</p>';
+                return;
+            }
+            if (!auditoria.length) {
+                alvo.innerHTML = '<p class="text-sm text-subtle text-center py-3">Nenhum evento de auditoria ainda.</p>';
+                return;
+            }
+            alvo.innerHTML = auditoria.map(function (evento) {
+                return '<article class="input-bg border rounded-2xl p-3 passo42-card">' +
+                    '<div class="font-black text-sm break-words">' + escapeHtml(nomeAcaoAuditoria(evento.acao)) + '</div>' +
+                    '<div class="text-xs mt-1 break-words">' + escapeHtml(evento.descricao || '') + '</div>' +
+                    '<div class="text-[11px] text-subtle font-bold mt-1 break-words">' + escapeHtml(formatarDataHora(evento.criado)) +
+                    (evento.autor ? ' · ' + escapeHtml(evento.autor) : '') + '</div></article>';
+            }).join('');
+        }
+        function validarRegistroLixeira(item) {
+            if (!item || COLECOES_LIXEIRA.indexOf(item.colecaoOriginal) === -1) return { erro: 'Coleção original não permitida.' };
+            if (!item.idOriginal || typeof item.idOriginal !== 'string' || item.idOriginal.indexOf('/') !== -1 || item.idOriginal.length > 128) return { erro: 'ID original inválido.' };
+            if (!item.dados || typeof item.dados !== 'object' || Array.isArray(item.dados)) return { erro: 'Dados do registro inválidos.' };
+            var fake = {};
+            fake[item.colecaoOriginal] = [Object.assign({}, item.dados, { id: item.idOriginal })];
+            var validacao = validarERegularizarBackup(fake);
+            if (validacao.erros.length) return { erro: validacao.erros.join(' ') };
+            return { dados: validacao.dados[item.colecaoOriginal][0].dados };
+        }
+        function entradasVinculadasLixeira(item, dadosValidados) {
+            var vinculadas = [];
+            if (item.colecaoOriginal === 'contas' && dadosValidados.status === 'pago' && dadosValidados.lancamentoId) {
+                var colecao = dadosValidados.tipo === 'receber' ? 'vendas' : 'saidas';
+                var entradaConta = lixeira.find(function (x) { return x.colecaoOriginal === colecao && x.idOriginal === dadosValidados.lancamentoId; });
+                if (entradaConta) vinculadas.push(entradaConta);
+            }
+            if (item.colecaoOriginal === 'compras' && dadosValidados.saidaId) {
+                var entradaCompra = lixeira.find(function (x) { return x.colecaoOriginal === 'saidas' && x.idOriginal === dadosValidados.saidaId; });
+                if (entradaCompra) vinculadas.push(entradaCompra);
+            }
+            return vinculadas;
+        }
+        function restaurarDaLixeira(id) {
+            var item = lixeira.find(function (x) { return x.id === id; });
+            if (!item) return;
+            var validacao = validarRegistroLixeira(item);
+            if (validacao.erro) { alert('Não foi possível restaurar: ' + validacao.erro); return; }
+            var vinculados = entradasVinculadasLixeira(item, validacao.dados);
+            var todos = [{ item: item, dados: validacao.dados }];
+            for (var i = 0; i < vinculados.length; i++) {
+                var v = validarRegistroLixeira(vinculados[i]);
+                if (v.erro) { alert('Não foi possível restaurar o vínculo: ' + v.erro); return; }
+                todos.push({ item: vinculados[i], dados: v.dados });
+            }
+            var aviso = 'Restaurar "' + (item.descricao || descricaoRegistro(item.colecaoOriginal, item.dados)) + '"?';
+            if (vinculados.length) aviso += ' O lançamento vinculado que está na lixeira também será restaurado.';
+            if (!confirm(aviso)) return;
+            Promise.all(todos.map(function (entrada) {
+                return db.collection(entrada.item.colecaoOriginal).doc(entrada.item.idOriginal).get();
+            })).then(function (snaps) {
+                for (var j = 0; j < snaps.length; j++) {
+                    if (snaps[j].exists) throw new Error('já existe um registro com o mesmo ID em ' + nomeColecaoRegistro(todos[j].item.colecaoOriginal) + '; restauração cancelada para não sobrescrever');
+                }
+                var batch = db.batch();
+                var dadosPrincipal = todos[0].dados;
+                // Reaplica estoque somente quando o item controlado ainda existe.
+                if (item.colecaoOriginal === 'compras' && dadosPrincipal.estoqueAplicado) {
+                    var itemEstoque = itemCatalogoPorId(dadosPrincipal.itemCatalogoId);
+                    if (itemEstoque && itemEstoque.controlarEstoque) {
+                        batch.update(db.collection('catalogo').doc(itemEstoque.id), {
+                            estoqueAtual: estoqueAtualItem(itemEstoque) + Math.max(0, Math.floor(Number(dadosPrincipal.estoqueQuantidade) || 0))
+                        });
+                    } else {
+                        if (!confirm('O item de estoque desta compra não existe mais ou não é controlado. Restaurar a compra sem reaplicar a entrada no estoque?')) throw new Error('restauração cancelada');
+                        dadosPrincipal.estoqueAplicado = false;
+                        dadosPrincipal.itemCatalogoId = '';
+                        dadosPrincipal.estoqueQuantidade = 0;
+                    }
+                }
+                if (item.colecaoOriginal === 'pedidos' && dadosPrincipal.estoqueDevolvido && Array.isArray(dadosPrincipal.estoqueBaixado) && dadosPrincipal.estoqueBaixado.length &&
+                    (dadosPrincipal.status === 'pendente' || dadosPrincipal.status === 'pronto')) {
+                    var faltando = dadosPrincipal.estoqueBaixado.some(function (baixa) {
+                        var it = itemCatalogoPorId(baixa.catalogoId);
+                        return !it || !it.controlarEstoque;
+                    });
+                    if (faltando) {
+                        if (!confirm('Algum item de estoque deste pedido não existe mais ou não é controlado. Restaurar o pedido sem baixar o estoque de novo?')) throw new Error('restauração cancelada');
+                    } else {
+                        dadosPrincipal.estoqueBaixado.forEach(function (baixa) {
+                            var it = itemCatalogoPorId(baixa.catalogoId);
+                            batch.update(db.collection('catalogo').doc(it.id), {
+                                estoqueAtual: Math.max(0, estoqueAtualItem(it) - Math.max(0, Math.floor(Number(baixa.quantidade) || 0)))
+                            });
+                        });
+                        dadosPrincipal.estoqueDevolvido = false;
+                    }
+                }
+                todos.forEach(function (entrada) {
+                    batch.set(db.collection(entrada.item.colecaoOriginal).doc(entrada.item.idOriginal), entrada.dados);
+                    batch.delete(db.collection('lixeira').doc(entrada.item.id));
+                    adicionarAuditoriaBatch(batch, 'restauracao-lixeira', entrada.item.colecaoOriginal, entrada.item.idOriginal,
+                        'Restaurado da lixeira: ' + (entrada.item.descricao || descricaoRegistro(entrada.item.colecaoOriginal, entrada.dados)));
+                });
+                return batch.commit();
+            }).then(function () {
+                mostrarToast('Registro restaurado da lixeira.');
+            }).catch(function (err) {
+                if (err.message !== 'restauração cancelada') alert('Erro ao restaurar: ' + err.message);
+            });
+        }
+        function excluirDefinitivamenteDaLixeira(id) {
+            var item = lixeira.find(function (x) { return x.id === id; });
+            if (!item) return;
+            if (!confirm('Excluir definitivamente "' + (item.descricao || 'registro') + '" da lixeira? Não será possível restaurar pelo app.')) return;
+            var batch = db.batch();
+            batch.delete(db.collection('lixeira').doc(id));
+            adicionarAuditoriaBatch(batch, 'exclusao-definitiva', item.colecaoOriginal, item.idOriginal,
+                'Excluído definitivamente da lixeira: ' + (item.descricao || descricaoRegistro(item.colecaoOriginal, item.dados)));
+            batch.commit().then(function () {
+                mostrarToast('Registro excluído definitivamente.');
+            }).catch(function (err) { alert('Erro ao excluir definitivamente: ' + err.message); });
+        }
+
+        // ----- Exportações CSV e relatório impresso -----
+        function celulaCSV(valor) {
+            if (valor === null || valor === undefined) return '';
+            if (typeof valor === 'number') return isFinite(valor) ? valor.toFixed(2).replace('.', ',') : '';
+            if (typeof valor === 'boolean') return valor ? 'Sim' : 'Não';
+            var texto = String(valor);
+            if (/^[=+\-@]/.test(texto.trim())) texto = "'" + texto;
+            return '"' + texto.replace(/"/g, '""') + '"';
+        }
+        function montarCSV(cabecalho, linhas) {
+            var todas = [cabecalho].concat(linhas || []);
+            return '\uFEFF' + todas.map(function (linha) {
+                return linha.map(celulaCSV).join(';');
+            }).join('\r\n') + '\r\n';
+        }
+        function baixarCSV(nomeArquivo, conteudo) {
+            var blob = new Blob([conteudo], { type: 'text/csv;charset=utf-8' });
+            var a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = nomeArquivo;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+        }
+        function dataHoraCSV(iso) {
+            var d = new Date(iso);
+            if (isNaN(d)) return '';
+            return pad(d.getDate()) + '/' + pad(d.getMonth() + 1) + '/' + d.getFullYear() + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+        }
+        function dataChaveCSV(chave) {
+            return chaveDataValidaRelatorio(chave) ? String(chave).split('-').reverse().join('/') : '';
+        }
+        function linhasExportacao(tipo, periodo, vendasPeriodo, saidasPeriodo) {
+            if (tipo === 'vendas') {
+                return {
+                    cabecalho: ['Data', 'Descrição', 'Cliente', 'Pagamento', 'Valor (R$)', 'Parcelas fiado', 'Recebido fiado (R$)', 'Saldo fiado (R$)'],
+                    linhas: (vendasPeriodo || []).slice().sort(function (a, b) { return new Date(a.data) - new Date(b.data); }).map(function (v) {
+                        return [dataHoraCSV(v.data), v.obs || '', v.cliente || '', nomePagamento(v.pagamento), Number(v.valor) || 0,
+                            v.pagamento === 'fiado' ? parcelasTotalFiado(v) : '',
+                            v.pagamento === 'fiado' ? valorRecebidoFiadoCent(v) / 100 : '',
+                            v.pagamento === 'fiado' ? saldoFiadoCent(v) / 100 : ''];
+                    })
+                };
+            }
+            if (tipo === 'saidas') {
+                return {
+                    cabecalho: ['Data', 'Descrição', 'Categoria', 'Forma', 'Valor (R$)'],
+                    linhas: (saidasPeriodo || []).slice().sort(function (a, b) { return new Date(a.data) - new Date(b.data); }).map(function (s) {
+                        return [dataHoraCSV(s.data), s.obs || '', nomeCategoria(s.categoria), s.forma === 'dinheiro' ? 'Dinheiro do caixa' : 'Pix/Cartão/Conta', Number(s.valor) || 0];
+                    })
+                };
+            }
+            if (tipo === 'pedidos') {
+                return {
+                    cabecalho: ['Data do pedido', 'Cliente', 'Descrição', 'Status', 'Etapa', 'Prioridade', 'Entrega', 'Hora', 'Pagamento', 'Valor (R$)', 'Sinal (R$)', 'Restante (R$)'],
+                    linhas: pedidos.filter(function (p) { return dataNoPeriodoRelatorio(p.data, periodo); })
+                        .sort(function (a, b) { return new Date(a.data) - new Date(b.data); }).map(function (p) {
+                            return [dataHoraCSV(p.data), p.cliente || '', p.obs || '', nomeStatusPedido(p.status), nomeEtapaPedido(p.etapa),
+                                nomePrioridadePedido(p.prioridade), dataChaveCSV(p.entrega), p.horaEntrega || '', nomePagamento(p.pagamento),
+                                Number(p.valor) || 0, sinalPedidoCent(p) / 100, restantePedidoCent(p) / 100];
+                        })
+                };
+            }
+            if (tipo === 'clientes') {
+                return {
+                    cabecalho: ['Nome', 'Telefone/WhatsApp', 'Observações', 'Cadastrado em'],
+                    linhas: clientes.slice().sort(function (a, b) { return String(a.nome || '').localeCompare(String(b.nome || ''), 'pt-BR'); }).map(function (c) {
+                        return [c.nome || '', c.telefone ? formatarTelefone(c.telefone) : '', c.obs || '', dataHoraCSV(c.criado)];
+                    })
+                };
+            }
+            if (tipo === 'catalogo') {
+                return {
+                    cabecalho: ['Nome', 'Descrição', 'Tipo', 'Preço (R$)', 'Código de barras', 'Produto rápido', 'Controla estoque', 'Estoque atual', 'Estoque mínimo', 'Descontos por quantidade'],
+                    linhas: catalogo.slice().sort(function (a, b) { return String(a.nome || '').localeCompare(String(b.nome || ''), 'pt-BR'); }).map(function (item) {
+                        var descontos = descontosDoItem(item).map(function (d) { return d.quantidadeMinima + '+ un.: ' + d.percentual + '%'; }).join(' | ');
+                        return [item.nome || '', item.descricao || '', nomeTipoCatalogo(item.tipo), Number(item.preco) || 0, item.codigoBarras || '',
+                            !!item.produtoRapido, !!item.controlarEstoque,
+                            item.controlarEstoque ? estoqueAtualItem(item) : '', item.controlarEstoque ? estoqueMinimoItem(item) : '', descontos];
+                    })
+                };
+            }
+            if (tipo === 'contas') {
+                return {
+                    cabecalho: ['Tipo', 'Descrição', 'Pessoa', 'Valor (R$)', 'Vencimento', 'Categoria', 'Forma de pagamento', 'Status', 'Pago/recebido em', 'Observações'],
+                    linhas: contas.filter(function (c) { return chaveDataValidaRelatorio(c.vencimento) && c.vencimento >= periodo.inicio && c.vencimento <= periodo.fim; })
+                        .sort(function (a, b) { return String(a.vencimento).localeCompare(String(b.vencimento)); }).map(function (c) {
+                            return [c.tipo === 'receber' ? 'A receber' : 'A pagar', c.descricao || '', c.pessoa || '', Number(c.valor) || 0,
+                                dataChaveCSV(c.vencimento), nomeCategoria(c.categoria), nomePagamento(c.formaPagamento),
+                                c.status === 'pago' ? (c.tipo === 'receber' ? 'Recebido' : 'Pago') : 'Pendente',
+                                c.pagoEm ? dataHoraCSV(c.pagoEm) : '', c.obs || ''];
+                        })
+                };
+            }
+            if (tipo === 'compras') {
+                return {
+                    cabecalho: ['Data da compra', 'Fornecedor', 'Material', 'Quantidade', 'Valor total (R$)', 'Valor unitário (R$)', 'Pagamento', 'Lançou em Saídas', 'Entrou no estoque', 'Observações'],
+                    linhas: compras.filter(function (c) { return chaveDataValidaRelatorio(c.dataCompra) && c.dataCompra >= periodo.inicio && c.dataCompra <= periodo.fim; })
+                        .sort(function (a, b) { return String(a.dataCompra).localeCompare(String(b.dataCompra)); }).map(function (c) {
+                            var qtd = Number(c.quantidade) || 0;
+                            return [dataChaveCSV(c.dataCompra), c.fornecedor || '', c.material || '', qtd, Number(c.valorTotal) || 0,
+                                qtd > 0 ? (Number(c.valorTotal) || 0) / qtd : '', nomePagamento(c.pagamento), !!c.lancarSaida, !!c.estoqueAplicado, c.obs || ''];
+                        })
+                };
+            }
+            return { cabecalho: [], linhas: [] };
+        }
+        function consultarVendasSaidasPeriodo(periodo) {
+            return Promise.all([
+                db.collection('vendas').where('data', '>=', isoInicioDia(periodo.inicio)).where('data', '<', isoProximoDia(periodo.fim)).get(),
+                db.collection('saidas').where('data', '>=', isoInicioDia(periodo.inicio)).where('data', '<', isoProximoDia(periodo.fim)).get()
+            ]).then(function (snaps) {
+                return {
+                    vendas: snaps[0].docs.map(function (d) { return Object.assign({ id: d.id }, d.data()); }),
+                    saidas: snaps[1].docs.map(function (d) { return Object.assign({ id: d.id }, d.data()); })
+                };
+            });
+        }
+        function exportarCSV(tipo) {
+            var periodo = periodoRelatorioAtual();
+            if (!periodo) { alert('Confira as datas do período antes de exportar.'); return; }
+            if (!auth.currentUser) { alert('Entre no app para exportar.'); return; }
+            var consulta = (tipo === 'vendas' || tipo === 'saidas')
+                ? consultarVendasSaidasPeriodo(periodo)
+                : Promise.resolve({ vendas: [], saidas: [] });
+            consulta.then(function (dados) {
+                var exportacao = linhasExportacao(tipo, periodo, dados.vendas, dados.saidas);
+                if (!exportacao.linhas.length) {
+                    alert('Nenhum registro para exportar neste período/cadastro.');
+                    return;
+                }
+                var hoje = new Date();
+                var sufixoPeriodo = (tipo === 'clientes' || tipo === 'catalogo')
+                    ? chaveData(hoje)
+                    : periodo.inicio + '-a-' + periodo.fim;
+                baixarCSV('grafica-' + tipo + '-' + sufixoPeriodo + '.csv', montarCSV(exportacao.cabecalho, exportacao.linhas));
+                mostrarToast('CSV de ' + tipo + ' baixado: ' + exportacao.linhas.length + ' linha(s).');
+            }).catch(function (err) { alert('Erro ao exportar: ' + err.message); });
+        }
+        function imprimirRelatorioGestao() {
+            var periodo = periodoRelatorioAtual();
+            if (!periodo) { alert('Confira as datas do período antes de imprimir.'); return; }
+            if (!auth.currentUser) { alert('Entre no app para imprimir o relatório.'); return; }
+            consultarVendasSaidasPeriodo(periodo).then(function (dados) {
+                var r = calcularRelatorioGestao({
+                    periodo: periodo, hojeChave: hojeChave || chaveData(new Date()),
+                    vendas: dados.vendas, saidas: dados.saidas, vendasFiadoTodas: vendasFiadoTodas,
+                    pedidos: pedidos, contas: contas, catalogo: catalogo, compras: compras, fornecedores: fornecedores
+                });
+                function linha(rotulo, valorCent) {
+                    return '<tr><td>' + escapeHtml(rotulo) + '</td><td>' + formatarReais(valorCent) + '</td></tr>';
+                }
+                var pagamentos = FORMAS_PAGAMENTO.map(function (f) { return linha(f.nome, r.porPagamento[f.id] || 0); }).join('');
+                var categorias = CATEGORIAS_SAIDA.filter(function (c) { return (r.porCategoria[c.id] || 0) > 0; })
+                    .map(function (c) { return linha(c.nome, r.porCategoria[c.id] || 0); }).join('') ||
+                    '<tr><td colspan="2">Nenhuma saída neste período.</td></tr>';
+                var corpo = '<h1>Gráfica e Papelaria Elias &amp; Tati</h1>' +
+                    '<p class="muted">Relatório de gestão · ' + escapeHtml(formatarEntrega(periodo.inicio)) + ' a ' + escapeHtml(formatarEntrega(periodo.fim)) + '</p>' +
+                    '<h2>Resumo</h2><table><tbody>' +
+                    linha('Entradas recebidas', r.entradasCent) + linha('Lucro (50%)', r.lucroCent) +
+                    linha('Caixa de reposição (50%)', r.reposicaoCent) + linha('Saídas', r.saidasCent) +
+                    linha('Resultado', r.resultadoCent) + '</tbody></table>' +
+                    '<h2>Entradas por forma de pagamento</h2><table><tbody>' + pagamentos + '</tbody></table>' +
+                    '<h2>Saídas por categoria</h2><table><tbody>' + categorias + '</tbody></table>' +
+                    '<h2>Outros indicadores</h2><table><tbody>' +
+                    linha('Pedidos criados no período (valor total, não é entrada)', r.pedidosPeriodoCent) +
+                    linha('Falta receber de pedidos abertos hoje', r.faltaReceberPedidosCent) +
+                    linha('Fiado em aberto hoje', r.fiadoAbertoCent) +
+                    linha('Compras no período (informativo)', r.comprasCent) +
+                    '</tbody></table>' +
+                    '<p class="muted">Fiado só entra quando a parcela é recebida. Sinal e restante de pedido já são vendas separadas.</p>';
+                abrirJanelaImpressao('Relatório de gestão', corpo, '');
+            }).catch(function (err) { alert('Erro ao imprimir o relatório: ' + err.message); });
         }
