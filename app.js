@@ -127,6 +127,10 @@
         // Passo 45: histórico de movimentações de estoque
         let movimentacoesEstoque = [];
         let erroMovimentacoesEstoque = '';
+        // Passo 46: lembrete compartilhado do último backup gerado pelo app
+        let ultimoBackupInfo = null;
+        let ultimoBackupCarregado = false;
+        let erroUltimoBackup = '';
         let erroMetasPasso42 = '';
         let erroLixeiraPasso42 = '';
         let erroAuditoriaPasso42 = '';
@@ -432,8 +436,8 @@
             else pararMedicaoTaxaAtualizacao();
             if (aba === 'balcao') renderBalcao();
             if (aba === 'relatorios') { carregarRelatorio(false); renderMeta(); }
-            if (aba === 'ajustes') { renderLixeira(); renderAuditoria(); }
-            if (aba === 'inicio') renderMeta();
+            if (aba === 'ajustes') { renderLixeira(); renderAuditoria(); renderUltimoBackup(); }
+            if (aba === 'inicio') { renderMeta(); renderUltimoBackup(); }
             window.scrollTo(0, 0);
         }
 
@@ -519,6 +523,7 @@
             escutarLixeira();
             escutarAuditoria();
             escutarMovimentacoesEstoque();
+            escutarConfiguracaoBackup();
         }
 
         function pararEscutas() {
@@ -549,6 +554,9 @@
             auditoria = [];
             movimentacoesEstoque = [];
             erroMovimentacoesEstoque = '';
+            ultimoBackupInfo = null;
+            ultimoBackupCarregado = false;
+            erroUltimoBackup = '';
             erroMetasPasso42 = '';
             erroLixeiraPasso42 = '';
             erroAuditoriaPasso42 = '';
@@ -3280,6 +3288,7 @@
         }
         var COLECOES_BACKUP = ['vendas', 'saidas', 'produtos', 'pedidos', 'contas', 'fechamentos', 'clientes', 'fornecedores', 'compras', 'catalogo', 'orcamentos', 'movimentacoesEstoque', 'metas', 'auditoria', 'lixeira'];
         var backupParaRestaurar = null;
+        var backupParaRestaurarAntigo = false;
         function obterDadosBackup() {
             return Promise.all(COLECOES_BACKUP.map(function (c) { return db.collection(c).get(); })).then(function (snaps) {
                 var dados = { app: 'Gráfica e Papelaria Elias & Tati', exportadoEm: new Date().toISOString() };
@@ -3289,6 +3298,123 @@
                 });
                 return dados;
             });
+        }
+        function contagensBackup(dados) {
+            var contagens = {};
+            COLECOES_BACKUP.forEach(function (colecao) {
+                contagens[colecao] = dados && Array.isArray(dados[colecao]) ? dados[colecao].length : 0;
+            });
+            return contagens;
+        }
+        function totalRegistrosBackup(dados) {
+            var contagens = contagensBackup(dados);
+            return COLECOES_BACKUP.reduce(function (total, colecao) { return total + contagens[colecao]; }, 0);
+        }
+        function valorCanonicoBackup(valor) {
+            if (Array.isArray(valor)) return valor.map(valorCanonicoBackup);
+            if (valor && typeof valor === 'object') {
+                var ordenado = {};
+                Object.keys(valor).sort().forEach(function (chave) {
+                    ordenado[chave] = valorCanonicoBackup(valor[chave]);
+                });
+                return ordenado;
+            }
+            return valor;
+        }
+        // O hash cobre exatamente: app, exportadoEm, versaoFormato e as 15
+        // coleções de dados como exportadas. A passagem por JSON faz a
+        // representação ser a mesma que vai para o arquivo; depois as chaves
+        // dos objetos são ordenadas recursivamente (arrays mantêm a ordem).
+        function conteudoProtegidoBackup(dados) {
+            var conteudo = {
+                app: dados && dados.app,
+                exportadoEm: dados && dados.exportadoEm,
+                versaoFormato: dados && dados.versaoFormato
+            };
+            COLECOES_BACKUP.forEach(function (colecao) {
+                conteudo[colecao] = dados ? dados[colecao] : undefined;
+            });
+            return valorCanonicoBackup(JSON.parse(JSON.stringify(conteudo)));
+        }
+        function webCryptoDisponivel() {
+            return typeof crypto !== 'undefined' && !!crypto.subtle &&
+                typeof crypto.subtle.digest === 'function' && typeof TextEncoder !== 'undefined';
+        }
+        function calcularHashBackup(dados) {
+            if (!webCryptoDisponivel()) {
+                return Promise.reject(new Error('Web Crypto não está disponível neste aparelho.'));
+            }
+            var texto = JSON.stringify(conteudoProtegidoBackup(dados));
+            return crypto.subtle.digest('SHA-256', new TextEncoder().encode(texto)).then(function (buffer) {
+                return Array.prototype.map.call(new Uint8Array(buffer), function (byte) {
+                    return byte.toString(16).padStart(2, '0');
+                }).join('');
+            });
+        }
+        function prepararBackupParaDownload(dados) {
+            dados.versaoFormato = 2;
+            delete dados.integridade;
+            if (!webCryptoDisponivel()) {
+                var confirmarSemIntegridade = confirm('Este aparelho não consegue calcular a conferência de integridade (SHA-256) do backup.\n\nBaixar mesmo assim, SEM essa proteção? O arquivo será um backup antigo, sem conferência de integridade.');
+                if (!confirmarSemIntegridade) {
+                    var cancelado = new Error('Download cancelado porque não foi possível proteger o backup neste aparelho.');
+                    cancelado.backupCanceladoSemIntegridade = true;
+                    return Promise.reject(cancelado);
+                }
+                delete dados.versaoFormato;
+                return Promise.resolve({ dados: dados, comIntegridade: false });
+            }
+            return calcularHashBackup(dados).then(function (hash) {
+                dados.integridade = {
+                    algoritmo: 'SHA-256',
+                    hash: hash,
+                    contagens: contagensBackup(dados)
+                };
+                return { dados: dados, comIntegridade: true };
+            });
+        }
+        function verificarIntegridadeBackup(bruto) {
+            if (!bruto || typeof bruto !== 'object' || Array.isArray(bruto)) {
+                return Promise.reject(new Error('O arquivo não contém um objeto JSON de backup.'));
+            }
+            if (!Object.prototype.hasOwnProperty.call(bruto, 'integridade')) {
+                if (Object.prototype.hasOwnProperty.call(bruto, 'versaoFormato')) {
+                    return Promise.reject(new Error('Arquivo recusado: ele declara um formato novo de backup, mas está sem a conferência de integridade. O arquivo pode ter sido alterado ou corrompido.'));
+                }
+                return Promise.resolve({ temIntegridade: false, antigo: true });
+            }
+            var integridade = bruto.integridade;
+            var recusar = function () {
+                return Promise.reject(new Error('Arquivo recusado: a conferência de integridade não bateu. O backup pode ter sido alterado ou corrompido.'));
+            };
+            if (bruto.versaoFormato !== 2 || !integridade || typeof integridade !== 'object' || Array.isArray(integridade) ||
+                integridade.algoritmo !== 'SHA-256' || typeof integridade.hash !== 'string' ||
+                !/^[0-9a-f]{64}$/i.test(integridade.hash) ||
+                !integridade.contagens || typeof integridade.contagens !== 'object' || Array.isArray(integridade.contagens)) {
+                return recusar();
+            }
+            var chavesContagens = Object.keys(integridade.contagens);
+            var contagensOk = chavesContagens.length === COLECOES_BACKUP.length && COLECOES_BACKUP.every(function (colecao) {
+                return Array.isArray(bruto[colecao]) &&
+                    Number.isInteger(integridade.contagens[colecao]) &&
+                    integridade.contagens[colecao] >= 0 &&
+                    integridade.contagens[colecao] === bruto[colecao].length;
+            });
+            if (!contagensOk) return recusar();
+            if (!webCryptoDisponivel()) {
+                return Promise.reject(new Error('Arquivo recusado: este aparelho não consegue verificar a integridade (SHA-256) deste backup. Tente em outro aparelho ou navegador atualizado.'));
+            }
+            return calcularHashBackup(bruto).then(function (hash) {
+                if (hash.toLowerCase() !== integridade.hash.toLowerCase()) {
+                    throw new Error('Arquivo recusado: a conferência de integridade não bateu. O backup pode ter sido alterado ou corrompido.');
+                }
+                return { temIntegridade: true, antigo: false };
+            });
+        }
+        function nomeArquivoBackup(prefixo, data) {
+            var d = data || new Date();
+            return prefixo + '-' + d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) +
+                '-' + pad(d.getHours()) + pad(d.getMinutes()) + pad(d.getSeconds()) + '.json';
         }
         function baixarDadosBackup(dados, nomeArquivo) {
             var blob = new Blob([JSON.stringify(dados, null, 2)], { type: 'application/json;charset=utf-8' });
@@ -3300,17 +3426,122 @@
             document.body.removeChild(a);
             setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
         }
+        function registrarUltimoBackup(dados, tipo) {
+            var registro = {
+                ultimoBackupEm: dados.exportadoEm || new Date().toISOString(),
+                autor: ((auth.currentUser && auth.currentUser.email) || '').slice(0, 200),
+                tipo: tipo === 'antes-restaurar' ? 'antes-restaurar' : 'manual',
+                totalRegistros: totalRegistrosBackup(dados)
+            };
+            return db.collection('configuracoes').doc('backup').set(registro).then(function () {
+                return { registroOk: true, registro: registro };
+            }).catch(function (err) {
+                console.warn('Não foi possível atualizar o lembrete do backup:', err);
+                return { registroOk: false, registro: registro, erroRegistro: err };
+            });
+        }
+        function gerarBackupArquivo(tipo, prefixo) {
+            return obterDadosBackup().then(function (dados) {
+                return prepararBackupParaDownload(dados).then(function (preparado) {
+                    baixarDadosBackup(preparado.dados, nomeArquivoBackup(prefixo, new Date(preparado.dados.exportadoEm)));
+                    return registrarUltimoBackup(preparado.dados, tipo).then(function (registro) {
+                        return {
+                            dados: preparado.dados,
+                            comIntegridade: preparado.comIntegridade,
+                            registroOk: registro.registroOk,
+                            erroRegistro: registro.erroRegistro || null
+                        };
+                    });
+                });
+            });
+        }
+        function idadeBackupMs(info, agoraMs) {
+            if (!info || !info.ultimoBackupEm) return null;
+            var quando = new Date(info.ultimoBackupEm).getTime();
+            if (!isFinite(quando)) return null;
+            return (typeof agoraMs === 'number' ? agoraMs : Date.now()) - quando;
+        }
+        function precisaLembreteBackup(info, agoraMs) {
+            var idade = idadeBackupMs(info, agoraMs);
+            return idade === null || idade >= 7 * 24 * 60 * 60 * 1000;
+        }
+        function nomeTipoBackup(tipo) {
+            return tipo === 'antes-restaurar' ? 'backup de segurança antes de restaurar' : 'backup manual';
+        }
+        function renderUltimoBackup() {
+            var infoEl = document.getElementById('ultimoBackupInfo');
+            var alerta = document.getElementById('alertaBackup');
+            if (infoEl) {
+                if (erroUltimoBackup) {
+                    infoEl.textContent = 'Não foi possível conferir o último backup gerado pelo app. ' + erroUltimoBackup;
+                } else if (!ultimoBackupCarregado) {
+                    infoEl.textContent = 'Conferindo o último backup gerado pelo app...';
+                } else if (!ultimoBackupInfo) {
+                    infoEl.textContent = 'Nenhum backup registrado ainda. Baixe um backup completo e guarde o arquivo num lugar seguro.';
+                } else {
+                    infoEl.textContent = 'Último backup gerado pelo app: ' + formatarDataHora(ultimoBackupInfo.ultimoBackupEm) +
+                        (ultimoBackupInfo.autor ? ' · ' + ultimoBackupInfo.autor : '') +
+                        ' · ' + nomeTipoBackup(ultimoBackupInfo.tipo) +
+                        ' · ' + (Number(ultimoBackupInfo.totalRegistros) || 0) + ' registro(s). ' +
+                        'Isso mostra quando o arquivo foi gerado; não garante que ele continua guardado.';
+                }
+            }
+            if (alerta) {
+                var mostrar = ultimoBackupCarregado && !erroUltimoBackup && precisaLembreteBackup(ultimoBackupInfo);
+                alerta.classList.toggle('hidden-app', !mostrar);
+                if (mostrar) {
+                    var idade = idadeBackupMs(ultimoBackupInfo);
+                    var detalhe = !ultimoBackupInfo || idade === null
+                        ? 'Nenhum backup foi registrado ainda.'
+                        : 'O último backup gerado pelo app foi há ' + Math.floor(idade / (24 * 60 * 60 * 1000)) + ' dia(s).';
+                    alerta.innerHTML = '<div class="flex flex-wrap items-center justify-between gap-2 min-w-0">' +
+                        '<div class="min-w-0"><div class="text-sm font-black">💾 Hora de fazer backup</div>' +
+                        '<div class="text-xs text-subtle mt-1 break-words">' + escapeHtml(detalhe) + ' Guarde o arquivo num lugar seguro.</div></div>' +
+                        '<button type="button" onclick="trocarAba(\'ajustes\')" class="accent-bg text-white text-xs font-bold px-3 py-2 rounded-xl">Fazer backup</button></div>';
+                } else {
+                    alerta.innerHTML = '';
+                }
+            }
+        }
+        function escutarConfiguracaoBackup() {
+            cancelar('configuracaoBackup');
+            try {
+                unsubs.configuracaoBackup = db.collection('configuracoes').doc('backup').onSnapshot(function (doc) {
+                    erroUltimoBackup = '';
+                    ultimoBackupCarregado = true;
+                    ultimoBackupInfo = doc.exists ? doc.data() : null;
+                    renderUltimoBackup();
+                }, function (error) {
+                    console.warn('Não foi possível ler o lembrete do backup:', error);
+                    ultimoBackupCarregado = true;
+                    ultimoBackupInfo = null;
+                    erroUltimoBackup = error && error.code === 'permission-denied'
+                        ? 'Publique as regras novas do Firestore para ativar o lembrete compartilhado.'
+                        : 'Tente novamente quando a conexão voltar.';
+                    renderUltimoBackup();
+                });
+            } catch (err) {
+                console.warn('Não foi possível iniciar o lembrete do backup:', err);
+                ultimoBackupCarregado = true;
+                ultimoBackupInfo = null;
+                erroUltimoBackup = 'Tente novamente quando a conexão voltar.';
+                renderUltimoBackup();
+            }
+        }
         function resumoBackup(dados) {
             return dados.vendas.length + ' venda(s), ' + dados.saidas.length + ' saída(s), ' + dados.produtos.length + ' produto(s), ' + dados.pedidos.length + ' pedido(s), ' + (dados.contas ? dados.contas.length : 0) + ' conta(s), ' + (dados.fechamentos ? dados.fechamentos.length : 0) + ' fechamento(s), ' + dados.clientes.length + ' cliente(s), ' + (dados.fornecedores ? dados.fornecedores.length : 0) + ' fornecedor(es), ' + (dados.compras ? dados.compras.length : 0) + ' compra(s), ' + dados.catalogo.length + ' item(ns) do catálogo, ' + dados.orcamentos.length + ' orçamento(s), ' + (dados.movimentacoesEstoque ? dados.movimentacoesEstoque.length : 0) + ' movimentação(ões) de estoque, ' + (dados.metas ? dados.metas.length : 0) + ' meta(s), ' + (dados.auditoria ? dados.auditoria.length : 0) + ' evento(s) de auditoria, ' + (dados.lixeira ? dados.lixeira.length : 0) + ' item(ns) na lixeira';
         }
         function baixarBackupCompleto(btn) {
             if (btn) { btn.disabled = true; btn.textContent = 'A preparar backup...'; }
-            obterDadosBackup().then(function (dados) {
-                var hoje = new Date();
-                baixarDadosBackup(dados, 'backup-grafica-' + hoje.getFullYear() + '-' + pad(hoje.getMonth() + 1) + '-' + pad(hoje.getDate()) + '.json');
-                alert('Backup completo baixado: ' + resumoBackup(dados) + '. Guarde o arquivo num lugar seguro.');
+            gerarBackupArquivo('manual', 'backup-grafica').then(function (resultado) {
+                var mensagem = 'Backup completo baixado: ' + resumoBackup(resultado.dados) + '. Guarde o arquivo num lugar seguro.';
+                if (resultado.comIntegridade) mensagem += '\n\nO arquivo saiu com conferência de integridade (SHA-256).';
+                else mensagem += '\n\nAtenção: este arquivo saiu SEM conferência de integridade, porque o aparelho não conseguiu calculá-la.';
+                if (!resultado.registroOk) mensagem += '\n\nO arquivo baixou, mas o lembrete do último backup não foi atualizado.';
+                alert(mensagem);
             }).catch(function (err) {
-                alert('Erro ao baixar o backup: ' + err.message);
+                if (!err.backupCanceladoSemIntegridade) alert('Erro ao baixar o backup: ' + err.message);
+                else alert(err.message);
             }).finally(function () {
                 if (btn) { btn.disabled = false; btn.innerHTML = '<i class="fa-solid fa-cloud-arrow-down"></i> Baixar backup completo (JSON)'; }
             });
@@ -3582,29 +3813,40 @@
             var previa = document.getElementById('previaBackup');
             var botao = document.getElementById('btnRestaurarBackup');
             backupParaRestaurar = null;
+            backupParaRestaurarAntigo = false;
             botao.disabled = true;
             if (!arquivo) { previa.classList.add('hidden-app'); previa.innerHTML = ''; return; }
             arquivo.text().then(function (texto) {
                 var bruto;
                 try { bruto = JSON.parse(texto); } catch (e) { throw new Error('O arquivo não é um JSON válido.'); }
-                var validacao = validarERegularizarBackup(bruto);
-                previa.classList.remove('hidden-app');
-                if (validacao.erros.length) {
-                    previa.innerHTML = '<div class="font-black" style="color:#dc2626">Arquivo recusado</div>' +
-                        validacao.erros.slice(0, 8).map(function (erro) { return '<div>• ' + escapeHtml(erro) + '</div>'; }).join('') +
-                        (validacao.erros.length > 8 ? '<div>• E mais ' + (validacao.erros.length - 8) + ' problema(s).</div>' : '');
-                    return;
-                }
-                backupParaRestaurar = validacao.dados;
-                var contagens = {};
-                COLECOES_BACKUP.forEach(function (c) { contagens[c] = backupParaRestaurar[c].length; });
-                previa.innerHTML = '<div class="font-black">Prévia do backup</div>' +
-                    '<div>Arquivo: ' + escapeHtml(arquivo.name) + '</div>' +
-                    (backupParaRestaurar.exportadoEm ? '<div>Exportado em: ' + escapeHtml(dataCSV(backupParaRestaurar.exportadoEm)) + '</div>' : '') +
-                    '<div>' + escapeHtml(resumoBackup(contagens)) + '.</div>' +
-                    '<div class="font-bold">Ao confirmar, esses dados substituem os atuais. Um backup de segurança dos dados atuais será baixado antes.</div>';
-                botao.disabled = false;
+                // Integridade primeiro, sobre o JSON bruto, antes de normalizar.
+                return verificarIntegridadeBackup(bruto).then(function (integridade) {
+                    var validacao = validarERegularizarBackup(bruto);
+                    previa.classList.remove('hidden-app');
+                    if (validacao.erros.length) {
+                        previa.innerHTML = '<div class="font-black" style="color:#dc2626">Arquivo recusado</div>' +
+                            validacao.erros.slice(0, 8).map(function (erro) { return '<div>• ' + escapeHtml(erro) + '</div>'; }).join('') +
+                            (validacao.erros.length > 8 ? '<div>• E mais ' + (validacao.erros.length - 8) + ' problema(s).</div>' : '');
+                        return;
+                    }
+                    backupParaRestaurar = validacao.dados;
+                    backupParaRestaurarAntigo = !!integridade.antigo;
+                    var contagens = {};
+                    COLECOES_BACKUP.forEach(function (c) { contagens[c] = backupParaRestaurar[c].length; });
+                    previa.innerHTML = '<div class="font-black">Prévia do backup</div>' +
+                        '<div>Arquivo: ' + escapeHtml(arquivo.name) + '</div>' +
+                        (backupParaRestaurar.exportadoEm ? '<div>Exportado em: ' + escapeHtml(dataCSV(backupParaRestaurar.exportadoEm)) + '</div>' : '') +
+                        (integridade.temIntegridade
+                            ? '<div class="font-bold">✅ Integridade conferida (SHA-256): o arquivo não foi alterado desde que foi gerado.</div>'
+                            : '<div class="font-bold" style="color:#b45309">⚠️ Backup antigo, sem conferência de integridade. Confira a data e as quantidades antes de restaurar.</div>') +
+                        '<div>' + escapeHtml(resumoBackup(contagens)) + '.</div>' +
+                        '<div class="font-bold">Ao confirmar, esses dados substituem os atuais. Um backup de segurança dos dados atuais será baixado antes.</div>';
+                    botao.disabled = false;
+                });
             }).catch(function (err) {
+                backupParaRestaurar = null;
+                backupParaRestaurarAntigo = false;
+                botao.disabled = true;
                 previa.classList.remove('hidden-app');
                 previa.innerHTML = '<div class="font-black" style="color:#dc2626">Arquivo recusado</div><div>' + escapeHtml(err.message) + '</div>';
             });
@@ -3626,39 +3868,61 @@
             }
             return fila;
         }
+        // Ordem segura da restauração: primeiro grava/atualiza tudo que está no
+        // backup; só depois apaga os registros atuais que não existem nele.
+        // Se falhar no meio, o banco não fica vazio (pode ficar uma mistura
+        // parcial, recuperável pelo backup de segurança baixado antes).
+        function operacoesRestauracaoBackup(atuais, backup) {
+            var gravacoes = [];
+            var exclusoes = [];
+            COLECOES_BACKUP.forEach(function (colecao) {
+                var idsBackup = {};
+                (backup[colecao] || []).forEach(function (doc) {
+                    idsBackup[doc.id] = true;
+                    gravacoes.push({ tipo: 'set', colecao: colecao, id: doc.id, dados: doc.dados });
+                });
+                (atuais[colecao] || []).forEach(function (doc) {
+                    if (!idsBackup[doc.id]) exclusoes.push({ tipo: 'delete', colecao: colecao, id: doc.id });
+                });
+            });
+            return { gravacoes: gravacoes, exclusoes: exclusoes };
+        }
         function restaurarBackup(btn) {
             if (!backupParaRestaurar) { alert('Escolha um backup válido primeiro.'); return; }
             var contagens = {};
             COLECOES_BACKUP.forEach(function (c) { contagens[c] = backupParaRestaurar[c].length; });
-            if (!confirm('Restaurar este backup e substituir TODOS os dados atuais?\n\n' + resumoBackup(contagens) + '.\n\nAntes, o app baixará um backup de segurança dos dados atuais.')) return;
+            var avisoAntigo = backupParaRestaurarAntigo ? '\n\n⚠️ Este é um backup antigo, sem conferência de integridade.' : '';
+            if (!confirm('Restaurar este backup e substituir TODOS os dados atuais?\n\n' + resumoBackup(contagens) + '.' + avisoAntigo + '\n\nAntes, o app baixará um backup de segurança dos dados atuais.')) return;
             if (btn) { btn.disabled = true; btn.textContent = 'Restaurando...'; }
-            obterDadosBackup().then(function (atuais) {
-                var agora = new Date();
-                baixarDadosBackup(atuais, 'backup-antes-restaurar-' + agora.getFullYear() + '-' + pad(agora.getMonth() + 1) + '-' + pad(agora.getDate()) + '-' + pad(agora.getHours()) + pad(agora.getMinutes()) + '.json');
-                var exclusoes = [];
-                COLECOES_BACKUP.forEach(function (colecao) {
-                    atuais[colecao].forEach(function (doc) { exclusoes.push({ tipo: 'delete', colecao: colecao, id: doc.id }); });
+            var backupSegurancaBaixado = false;
+            var avisoRegistroSeguranca = '';
+            var avisoIntegridadeSeguranca = '';
+            gerarBackupArquivo('antes-restaurar', 'backup-antes-restaurar').then(function (seguranca) {
+                backupSegurancaBaixado = true;
+                if (!seguranca.comIntegridade) avisoIntegridadeSeguranca = '\n\nAtenção: o backup de segurança saiu sem conferência de integridade, porque o aparelho não conseguiu calculá-la.';
+                if (!seguranca.registroOk) avisoRegistroSeguranca = '\n\nO backup de segurança baixou, mas o lembrete do último backup não foi atualizado.';
+                return seguranca.dados;
+            }).then(function (atuais) {
+                var operacoes = operacoesRestauracaoBackup(atuais, backupParaRestaurar);
+                return executarOperacoesBackup(operacoes.gravacoes).then(function () {
+                    return executarOperacoesBackup(operacoes.exclusoes);
                 });
-                return executarOperacoesBackup(exclusoes);
-            }).then(function () {
-                var gravacoes = [];
-                COLECOES_BACKUP.forEach(function (colecao) {
-                    backupParaRestaurar[colecao].forEach(function (doc) {
-                        gravacoes.push({ tipo: 'set', colecao: colecao, id: doc.id, dados: doc.dados });
-                    });
-                });
-                return executarOperacoesBackup(gravacoes);
             }).then(function () {
                 return registrarAuditoria('restauracao-backup', 'backup', '', 'Backup restaurado: ' + resumoBackup(contagens))
                     .catch(function (err) { console.warn('Auditoria da restauração não registrada:', err); });
             }).then(function () {
-                alert('Backup restaurado com sucesso: ' + resumoBackup(contagens) + '.');
+                alert('Backup restaurado com sucesso: ' + resumoBackup(contagens) + '.' + avisoIntegridadeSeguranca + avisoRegistroSeguranca);
                 backupParaRestaurar = null;
+                backupParaRestaurarAntigo = false;
                 document.getElementById('arquivoBackup').value = '';
                 document.getElementById('previaBackup').classList.add('hidden-app');
                 document.getElementById('previaBackup').innerHTML = '';
             }).catch(function (err) {
-                alert('Erro ao restaurar o backup: ' + err.message + '\n\nO backup de segurança dos dados anteriores foi baixado antes da tentativa.');
+                if (!backupSegurancaBaixado) {
+                    alert('Restauração cancelada antes de alterar os dados: ' + err.message);
+                } else {
+                    alert('Erro ao restaurar o backup: ' + err.message + '\n\nA restauração pode ter ficado parcial, com uma mistura dos dados atuais e do backup escolhido. O backup de segurança dos dados anteriores foi baixado antes da tentativa; guarde esse arquivo.' + avisoIntegridadeSeguranca + avisoRegistroSeguranca);
+                }
             }).finally(function () {
                 if (btn) { btn.disabled = !backupParaRestaurar; btn.innerHTML = '<i class="fa-solid fa-cloud-arrow-up"></i> Restaurar backup escolhido'; }
             });

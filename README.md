@@ -96,7 +96,8 @@ e sincronizam com a nuvem quando a conexão volta.
   e fechamento de caixa, com autor e data.
 - **Ajustes:** temas azul/roxo/preto, opção para ativar ou desativar as
   animações, taxa de atualização atual do aparelho, instalação do app,
-  versão visível (Passo 45), lixeira/auditoria e backup completo em JSON.
+  versão visível (Passo 46), lixeira/auditoria e backup completo em JSON
+  com conferência de integridade e lembrete do último backup gerado.
 
 ## Visual e animações
 
@@ -162,13 +163,15 @@ desligadas.
 ## Segurança
 
 - Só as contas autorizadas da gráfica entram no app. As regras do
-  Firestore liberam as 15 coleções `vendas`, `saidas`, `produtos`, `pedidos`,
-  `contas`, `fechamentos`, `clientes`, `fornecedores`, `compras`, `catalogo`,
-  `orcamentos`, `movimentacoesEstoque`, `metas`, `auditoria` e `lixeira`
-  apenas para essas contas, validam os campos principais e bloqueiam qualquer
-  outra coleção. Ao publicar uma versão que cria coleção nova (como o Passo 45,
-  com `movimentacoesEstoque`), publique primeiro as regras novas no Firebase
-  e só depois o app, para o histórico de estoque não ser barrado.
+  Firestore liberam as 15 coleções de dados `vendas`, `saidas`, `produtos`,
+  `pedidos`, `contas`, `fechamentos`, `clientes`, `fornecedores`, `compras`,
+  `catalogo`, `orcamentos`, `movimentacoesEstoque`, `metas`, `auditoria` e
+  `lixeira` apenas para essas contas, validam os campos principais e bloqueiam
+  qualquer outra coleção. A única exceção operacional é o documento
+  `configuracoes/backup`, do lembrete do último backup gerado, também só para
+  essas contas e sem permissão de apagar. Ao publicar uma versão que cria
+  coleção ou documento novo (como o Passo 46, com `configuracoes/backup`),
+  publique primeiro as regras novas no Firebase e só depois o app.
 - As regras ficam no Firebase Console (Firestore Database > Regras),
   não neste repositório. Depois de mudar as regras, clique em Publicar.
 - Nunca coloque senhas, chaves ou UIDs neste repositório — ele é público.
@@ -177,13 +180,35 @@ desligadas.
 
 - **GitHub:** Code > Download ZIP, de tempos em tempos.
 - **Dados:** use o backup completo em JSON nos Ajustes e guarde o arquivo.
-  Ele inclui as 15 coleções: vendas, saídas, produtos, pedidos, contas,
-  fechamentos, clientes, fornecedores, compras, catálogo, orçamentos,
-  movimentações de estoque, metas, auditoria e lixeira.
-  Backups antigos sem movimentações de estoque/metas/auditoria/lixeira
-  continuam aceitos; ao restaurar um deles, essas coleções atuais são
-  substituídas por listas vazias (e um evento da restauração é registrado
-  na auditoria).
+  Ele inclui as 15 coleções de dados: vendas, saídas, produtos, pedidos,
+  contas, fechamentos, clientes, fornecedores, compras, catálogo, orçamentos,
+  movimentações de estoque, metas, auditoria e lixeira. O nome do arquivo
+  leva data e hora, para não sobrescrever outro backup do mesmo dia.
+- **Integridade (Passo 46):** backups novos saem com `versaoFormato: 2` e
+  `integridade` SHA-256. O hash cobre `app`, `exportadoEm`, `versaoFormato`
+  e as 15 coleções exatamente como exportadas, com chaves de objetos
+  ordenadas recursivamente (arrays mantêm a ordem), junto das contagens por
+  coleção. Antes da prévia, o app verifica hash e contagens no JSON bruto;
+  se algo divergir, recusa o arquivo como alterado/corrompido. Backups
+  antigos sem integridade continuam aceitos após a validação normal, mas a
+  prévia mostra aviso visível. Se o aparelho não tiver Web Crypto, o app
+  avisa: só exporta sem integridade após confirmação explícita e recusa
+  importar arquivo protegido que não consegue verificar.
+- **Lembrete compartilhado:** ao gerar um backup manual ou o backup de
+  segurança antes de restaurar, o app registra data/hora, autor, tipo e total
+  de registros em `configuracoes/backup`. Ajustes mostra o último backup
+  **gerado pelo app** e o Início avisa quando nunca houve registro ou quando
+  ele tem 7 dias ou mais. Isso não garante que o arquivo continua guardado.
+  `configuracoes` é estado operacional do lembrete: não entra no JSON de
+  backup e não é substituída na restauração.
+- **Restauração mais segura:** depois de validar, mostrar a prévia, confirmar
+  e baixar o backup de segurança dos dados atuais, o app primeiro
+  grava/atualiza todos os registros do arquivo escolhido e só depois apaga
+  os registros atuais que não existem nele. Assim, uma falha no meio não
+  deixa o banco vazio; pode ficar uma mistura parcial, recuperável pelo
+  backup de segurança. Backups antigos sem coleções novas continuam aceitos;
+  ao restaurar um deles, essas coleções ficam vazias (e um evento da
+  restauração é registrado na auditoria).
 
 ## Atualizações recentes
 
@@ -320,6 +345,22 @@ desligadas.
   aceitos. **Antes de publicar o app do Passo 45, publique as regras novas
   do Firestore** (coleção `movimentacoesEstoque` e validação reforçada do
   catálogo), senão as movimentações serão barradas.
+
+- **Passo 46:** backup protegido. Backups novos (manual e de segurança
+  antes de restaurar) saem com `versaoFormato: 2`, nome com data/hora e
+  integridade SHA-256 sobre `app`, `exportadoEm`, `versaoFormato` e as 15
+  coleções de dados, com contagens por coleção; a prévia verifica o arquivo
+  bruto antes de normalizar e recusa divergência. Backups antigos sem
+  integridade continuam aceitos com aviso visível. O lembrete compartilhado
+  em `configuracoes/backup` mostra em Ajustes o último backup gerado pelo app
+  e avisa no Início quando ele nunca existiu ou tem 7 dias ou mais;
+  `configuracoes` fica fora do JSON e da restauração. A restauração grava
+  primeiro os registros do arquivo e só depois apaga os atuais que não estão
+  nele, sem esvaziar o banco numa falha. **Antes de publicar o app do Passo
+  46, publique as regras novas do Firestore** (documento
+  `configuracoes/backup`), senão o lembrete compartilhado será barrado; o
+  restante do app e o download do backup continuam funcionando e o app avisa
+  se só o lembrete não atualizar.
 
 ## Revisão final do Passo 42
 

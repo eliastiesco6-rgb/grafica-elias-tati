@@ -886,6 +886,7 @@
 
                     <section id="alertaContas" class="hidden-app card-bg p-5 rounded-2xl shadow-sm border space-y-2"></section>
                     <section id="alertaAgenda" class="hidden-app card-bg p-5 rounded-2xl shadow-sm border space-y-2"></section>
+                    <section id="alertaBackup" class="hidden-app card-bg p-5 rounded-2xl shadow-sm border space-y-2"></section>
 
                     <section class="no-print grid grid-cols-1 sm:grid-cols-3 gap-3">
                         <button type="button" onclick="trocarAba('vendas')" class="accent-bg text-white rounded-2xl py-4 text-sm font-bold flex items-center justify-center gap-2 shadow">
@@ -1910,7 +1911,7 @@
                     <div class="hidden md:block">
                         <h2 class="text-2xl font-black tracking-tight">Ajustes</h2>
                         <p class="text-xs text-subtle">Aparência, instalação, conta, lixeira e auditoria</p>
-                        <p class="text-xs font-black accent-text">Versão do app: Passo 45</p>
+                        <p class="text-xs font-black accent-text">Versão do app: Passo 46</p>
                     </div>
 
                     <section class="card-bg p-5 rounded-2xl shadow-sm border space-y-4">
@@ -1959,13 +1960,14 @@
 
                     <section class="card-bg p-5 rounded-2xl shadow-sm border space-y-3">
                         <h3 class="text-sm font-bold">Backup</h3>
-                        <p class="text-xs text-subtle">Baixa tudo de uma vez (15 coleções): vendas, saídas, produtos, pedidos, contas, fechamentos, clientes, fornecedores, compras, catálogo, orçamentos, movimentações de estoque, metas, auditoria e lixeira. Guarde o arquivo num lugar seguro (Drive, computador ou pen drive). Backups antigos sem movimentações de estoque/metas/auditoria/lixeira continuam aceitos; ao restaurar um deles, essas coleções ficam vazias, como já acontecia com coleções novas.</p>
+                        <p class="text-xs text-subtle">Baixa tudo de uma vez (15 coleções): vendas, saídas, produtos, pedidos, contas, fechamentos, clientes, fornecedores, compras, catálogo, orçamentos, movimentações de estoque, metas, auditoria e lixeira. O arquivo novo sai com data e hora no nome e com conferência de integridade (SHA-256), para o app recusar backup alterado ou corrompido. Guarde o arquivo num lugar seguro (Drive, computador ou pen drive). Backups antigos continuam aceitos, mas a prévia avisa que eles não têm essa conferência.</p>
+                        <p id="ultimoBackupInfo" class="text-xs font-bold" aria-live="polite">Conferindo o último backup gerado pelo app...</p>
                         <button type="button" onclick="baixarBackupCompleto(this)" class="accent-bg text-white px-4 py-2.5 rounded-xl text-sm font-bold flex items-center gap-2">
                             <i class="fa-solid fa-cloud-arrow-down"></i> Baixar backup completo (JSON)
                         </button>
                         <div class="border-t border-subtle pt-3 space-y-3">
                             <h4 class="text-xs font-black uppercase tracking-wider">Restaurar backup</h4>
-                            <p class="text-xs text-subtle">Escolha um arquivo JSON baixado pelo app. Você verá uma prévia antes de confirmar. Ao restaurar, os dados atuais são substituídos e um backup de segurança dos dados atuais é baixado antes.</p>
+                            <p class="text-xs text-subtle">Escolha um arquivo JSON baixado pelo app. Antes da prévia, o app confere a integridade dos backups novos. Ao restaurar, um backup de segurança dos dados atuais é baixado antes e os registros do arquivo são gravados antes de apagar os que não estão nele.</p>
                             <input type="file" id="arquivoBackup" accept="application/json,.json" onchange="previsualizarBackup(this)" class="w-full input-bg border rounded-xl px-3 py-2 text-sm">
                             <div id="previaBackup" class="hidden-app input-bg border rounded-2xl p-3 text-xs space-y-1"></div>
                             <button type="button" id="btnRestaurarBackup" onclick="restaurarBackup(this)" disabled class="accent-bg text-white px-4 py-2.5 rounded-xl text-sm font-bold flex items-center gap-2 disabled:opacity-40">
@@ -2074,6 +2076,6 @@
         </div>
     </div>
 
-    <script src="./app.js?v=50"></script>
+    <script src="./app.js?v=51"></script>
 </body>
 </html>
