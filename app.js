@@ -89,6 +89,7 @@
         let pedidos = [];
         let clientes = [];
         let contas = [];
+        let fechamentos = [];
         var editandoContaId = null;
         var editandoClienteId = null;
         var buscaClientesTxt = '';
@@ -469,6 +470,7 @@
             escutarFiados();
             escutarPedidos();
             escutarContas();
+            escutarFechamentos();
             escutarClientes();
             escutarCatalogo();
             escutarOrcamentos();
@@ -484,6 +486,7 @@
             vendasFiadoTodas = [];
             pedidos = [];
             contas = [];
+            fechamentos = [];
             clientes = [];
             catalogo = [];
             orcamentos = [];
@@ -2393,7 +2396,7 @@
             if (isNaN(d)) return '';
             return pad(d.getDate()) + '/' + pad(d.getMonth() + 1) + '/' + d.getFullYear();
         }
-        var COLECOES_BACKUP = ['vendas', 'saidas', 'produtos', 'pedidos', 'contas', 'clientes', 'catalogo', 'orcamentos'];
+        var COLECOES_BACKUP = ['vendas', 'saidas', 'produtos', 'pedidos', 'contas', 'fechamentos', 'clientes', 'catalogo', 'orcamentos'];
         var backupParaRestaurar = null;
         function obterDadosBackup() {
             return Promise.all(COLECOES_BACKUP.map(function (c) { return db.collection(c).get(); })).then(function (snaps) {
@@ -2416,7 +2419,7 @@
             setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
         }
         function resumoBackup(dados) {
-            return dados.vendas.length + ' venda(s), ' + dados.saidas.length + ' saída(s), ' + dados.produtos.length + ' produto(s), ' + dados.pedidos.length + ' pedido(s), ' + (dados.contas ? dados.contas.length : 0) + ' conta(s), ' + dados.clientes.length + ' cliente(s), ' + dados.catalogo.length + ' item(ns) do catálogo, ' + dados.orcamentos.length + ' orçamento(s)';
+            return dados.vendas.length + ' venda(s), ' + dados.saidas.length + ' saída(s), ' + dados.produtos.length + ' produto(s), ' + dados.pedidos.length + ' pedido(s), ' + (dados.contas ? dados.contas.length : 0) + ' conta(s), ' + (dados.fechamentos ? dados.fechamentos.length : 0) + ' fechamento(s), ' + dados.clientes.length + ' cliente(s), ' + dados.catalogo.length + ' item(ns) do catálogo, ' + dados.orcamentos.length + ' orçamento(s)';
         }
         function baixarBackupCompleto(btn) {
             if (btn) { btn.disabled = true; btn.textContent = 'A preparar backup...'; }
@@ -2539,6 +2542,18 @@
                         d.criado = dataBackup(d.criado, agora);
                         d.autor = typeof d.autor === 'string' ? d.autor : autorAtual;
                         if (!numeroValidoBackup(d.valor)) erros.push('contas[' + indice + '] está incompleta ou inválida.');
+                    } else if (colecao === 'fechamentos') {
+                        d.data = typeof d.data === 'string' && d.data ? d.data.slice(0,10) : chaveData(new Date());
+                        ['entradasPix','entradasDinheiro','entradasCartao','fiadoRecebido','entradasOutro','totalRecebido','saidasDinheiro','saidasOutro','totalSaidas','fundo','esperado','contado'].forEach(function (campo) {
+                            d[campo] = Math.max(0, numeroBackup(d[campo]) || 0);
+                        });
+                        d.resultado = numeroBackup(d.resultado) || 0;
+                        d.diferenca = numeroBackup(d.diferenca) || 0;
+                        d.qtdVendas = Math.max(0, parseInt(d.qtdVendas, 10) || 0);
+                        d.qtdSaidas = Math.max(0, parseInt(d.qtdSaidas, 10) || 0);
+                        d.obs = textoBackup(d.obs, 300, '');
+                        d.fechadoEm = dataBackup(d.fechadoEm, agora);
+                        d.autor = typeof d.autor === 'string' ? d.autor : autorAtual;
                     } else if (colecao === 'clientes') {
                         d.nome = textoBackup(d.nome, 100, 'Cliente restaurado');
                         d.telefone = textoBackup(d.telefone, 13, '');
@@ -2950,7 +2965,13 @@
             html += '<div class="mt-4">' + linhaCaixa('Resultado do dia (recebido − saídas)', formatarReais(resultado), { forte: true, cor: resultado < 0 ? '#dc2626' : '#16a34a' }) + '</div>';
 
             document.getElementById('caixaResumo').innerHTML = html;
-            caixaCalc = { dinheiroEnt: porPag.dinheiro, saiDin: saiDin };
+            caixaCalc = {
+                pix: porPag.pix, dinheiroEnt: porPag.dinheiro, cartao: porPag.cartao,
+                fiadoRecebido: porPag.fiado, outro: porPag.outro, totalRecebido: totalEnt,
+                saiDin: saiDin, saiOutro: saiOutro, totalSaidas: totalSai, resultado: resultado,
+                qtdVendas: v.length, qtdSaidas: s.length
+            };
+            atualizarStatusFechamento();
             atualizarGaveta();
         }
 
@@ -2985,6 +3006,95 @@
                 }
             }
             alvo.innerHTML = html;
+        }
+
+
+        // ---------- FECHAMENTOS SALVOS ----------
+        function escutarFechamentos() {
+            cancelar('fechamentos');
+            unsubs.fechamentos = db.collection('fechamentos').onSnapshot(function (snap) {
+                errosMostrados.delete('fechamentos');
+                fechamentos = snap.docs.map(function (d) { return Object.assign({ id: d.id }, d.data()); });
+                renderFechamentos();
+                atualizarStatusFechamento();
+            }, tratarErro('fechamentos'));
+        }
+        function fechamentoDoDia(dia) {
+            return fechamentos.find(function (f) { return f.id === dia || f.data === dia; });
+        }
+        function atualizarStatusFechamento() {
+            var el = document.getElementById('statusFechamento');
+            if (!el) return;
+            var f = fechamentoDoDia(diaCaixa);
+            el.textContent = f ? '✓ Fechamento deste dia já salvo em ' + formatarDataHora(f.fechadoEm) + '. Salvar de novo atualiza.' : 'Este dia ainda não foi fechado.';
+        }
+        function salvarFechamentoCaixa() {
+            if (!caixaCalc) { alert('Aguarde o caixa carregar.'); return; }
+            var txtContado = document.getElementById('caixaContado').value.trim();
+            var nc = parseValor(txtContado);
+            if (txtContado === '' || isNaN(nc) || nc < 0) { alert('Informe o dinheiro contado na gaveta antes de salvar o fechamento.'); return; }
+            var nf = parseValor(document.getElementById('caixaFundo').value);
+            var fundo = isNaN(nf) || nf < 0 ? 0 : Math.round(nf * 100);
+            var contado = Math.round(nc * 100);
+            var esperado = fundo + caixaCalc.dinheiroEnt - caixaCalc.saiDin;
+            var existente = fechamentoDoDia(diaCaixa);
+            if (existente && !confirm('Já existe fechamento salvo para este dia. Atualizar com os valores atuais?')) return;
+            function reais(cent) { return cent / 100; }
+            var dados = {
+                data: diaCaixa,
+                entradasPix: reais(caixaCalc.pix), entradasDinheiro: reais(caixaCalc.dinheiroEnt),
+                entradasCartao: reais(caixaCalc.cartao), fiadoRecebido: reais(caixaCalc.fiadoRecebido),
+                entradasOutro: reais(caixaCalc.outro), totalRecebido: reais(caixaCalc.totalRecebido),
+                saidasDinheiro: reais(caixaCalc.saiDin), saidasOutro: reais(caixaCalc.saiOutro),
+                totalSaidas: reais(caixaCalc.totalSaidas), resultado: reais(caixaCalc.resultado),
+                fundo: reais(fundo), esperado: reais(esperado), contado: reais(contado),
+                diferenca: reais(contado - esperado),
+                qtdVendas: caixaCalc.qtdVendas, qtdSaidas: caixaCalc.qtdSaidas,
+                obs: document.getElementById('caixaObs').value.trim(),
+                fechadoEm: new Date().toISOString(),
+                autor: (auth.currentUser && auth.currentUser.email) || ''
+            };
+            db.collection('fechamentos').doc(diaCaixa).set(dados).then(function () {
+                mostrarToast('Fechamento salvo no histórico.');
+            }).catch(function (err) { alert('Erro ao salvar o fechamento: ' + err.message); });
+        }
+        function abrirFechamento(dia) {
+            document.getElementById('caixaData').value = dia;
+            trocarDiaCaixa();
+            var f = fechamentoDoDia(dia);
+            if (f) {
+                document.getElementById('caixaFundo').value = Number(f.fundo || 0).toFixed(2).replace('.', ',');
+                document.getElementById('caixaContado').value = Number(f.contado || 0).toFixed(2).replace('.', ',');
+                document.getElementById('caixaObs').value = f.obs || '';
+                atualizarGaveta();
+            }
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+        function excluirFechamento(id) {
+            var f = fechamentos.find(function (x) { return x.id === id; });
+            if (!f) return;
+            if (!confirm('Excluir o fechamento de ' + String(f.data).split('-').reverse().join('/') + '? As vendas e saídas não serão apagadas.')) return;
+            db.collection('fechamentos').doc(id).delete().catch(function (err) { alert('Erro ao excluir o fechamento: ' + err.message); });
+        }
+        function renderFechamentos() {
+            var listaEl = document.getElementById('listaFechamentos');
+            if (!listaEl) return;
+            var lista = fechamentos.slice().sort(function (a,b) { return String(b.data).localeCompare(String(a.data)); });
+            document.getElementById('resumoFechamentos').textContent = lista.length + ' fechamento(s)';
+            listaEl.innerHTML = lista.length === 0
+                ? '<div class="py-8 text-center text-subtle text-xs italic">Nenhum fechamento salvo ainda.</div>'
+                : lista.map(function (f) {
+                    var dif = toCentavos(f.diferenca);
+                    var difTxt = dif === 0 ? '✓ Caixa conferiu' : (dif > 0 ? 'Sobra de ' + formatarReais(dif) : 'Falta de ' + formatarReais(-dif));
+                    return '<article class="input-bg border rounded-2xl p-3 mb-2"><div class="flex flex-wrap justify-between gap-2">' +
+                        '<div class="min-w-0"><div class="font-black text-sm">' + escapeHtml(String(f.data).split('-').reverse().join('/')) + '</div>' +
+                        '<div class="text-[11px] text-subtle font-bold mt-0.5">Recebido ' + formatarReais(toCentavos(f.totalRecebido)) + ' · Saídas ' + formatarReais(toCentavos(f.totalSaidas)) + ' · Resultado ' + formatarReais(toCentavos(f.resultado)) + '</div>' +
+                        '<div class="text-[11px] text-subtle font-bold">Gaveta: esperado ' + formatarReais(toCentavos(f.esperado)) + ' · contado ' + formatarReais(toCentavos(f.contado)) + ' · ' + escapeHtml(difTxt) + '</div>' +
+                        (f.obs ? '<div class="text-xs text-subtle mt-1 break-words">' + escapeHtml(f.obs) + '</div>' : '') + '</div>' +
+                        '<div class="flex gap-2 items-start"><button type="button" data-id="' + escapeHtml(f.id) + '" class="btn-fechamento-abrir input-bg border text-xs font-bold px-3 py-2 rounded-xl">Abrir</button>' +
+                        '<button type="button" data-id="' + escapeHtml(f.id) + '" class="btn-fechamento-excluir input-bg border text-xs font-bold px-3 py-2 rounded-xl" style="color:#dc2626"><i class="fa-solid fa-trash-can"></i></button></div>' +
+                        '</div></article>';
+                }).join('');
         }
 
         // ---------- CLIQUES (botões criados dinamicamente) ----------
@@ -3029,6 +3139,10 @@
             if (b) { ajustarEstoqueCatalogo(b.dataset.id, 1); return; }
             b = e.target.closest('.btn-estoque-saida');
             if (b) { ajustarEstoqueCatalogo(b.dataset.id, -1); return; }
+            b = e.target.closest('.btn-fechamento-abrir');
+            if (b) { abrirFechamento(b.dataset.id); return; }
+            b = e.target.closest('.btn-fechamento-excluir');
+            if (b) { excluirFechamento(b.dataset.id); return; }
             b = e.target.closest('.btn-conta-baixa');
             if (b) { alternarPagamentoConta(b.dataset.id); return; }
             b = e.target.closest('.btn-conta-editar');

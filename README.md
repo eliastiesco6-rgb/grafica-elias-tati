@@ -180,3 +180,7 @@ desligadas.
 - **Passo 36:** aba Contas para contas a pagar/receber com vencimento,
   filtros, alerta no Início para vencidas/hoje e baixa automática lançando em
   Saídas ou Vendas; contas entram no backup JSON.
+
+- **Passo 37:** fechamento de caixa salvo por dia, com esperado/contado/
+  diferença, observação e histórico na aba Caixa do dia; fechamentos entram
+  no backup JSON.
