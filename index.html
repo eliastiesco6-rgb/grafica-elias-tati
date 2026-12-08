@@ -736,7 +736,8 @@
                 <button type="button" data-aba="clientes" onclick="trocarAba('clientes')" class="nav-item"><i class="fa-solid fa-users"></i> Clientes</button>
                 <button type="button" data-aba="orcamentos" onclick="trocarAba('orcamentos')" class="nav-item"><i class="fa-solid fa-file-invoice-dollar"></i> Orçamentos</button>
                 <button type="button" data-aba="catalogo" onclick="trocarAba('catalogo')" class="nav-item"><i class="fa-solid fa-boxes-stacked"></i> Catálogo</button>
-                <button type="button" data-aba="caixa"   onclick="trocarAba('caixa')"   class="nav-item"><i class="fa-solid fa-calculator"></i> Caixa do dia</button>
+                <button type="button" data-aba="calculadoras" onclick="trocarAba('calculadoras')" class="nav-item"><i class="fa-solid fa-calculator"></i> Calculadoras</button>
+                <button type="button" data-aba="caixa"   onclick="trocarAba('caixa')"   class="nav-item"><i class="fa-solid fa-vault"></i> Caixa do dia</button>
                 <button type="button" data-aba="ajustes" onclick="trocarAba('ajustes')" class="nav-item"><i class="fa-solid fa-gear"></i> Ajustes</button>
             </nav>
 
@@ -1443,6 +1444,157 @@
 
                 </div>
 
+                <!-- ============ PÁGINA: CALCULADORAS ============ -->
+                <div id="aba-calculadoras" class="hidden-app space-y-5">
+                    <div class="hidden md:block">
+                        <h2 class="text-2xl font-black tracking-tight">Calculadoras</h2>
+                        <p class="text-xs text-subtle font-medium">Custo real, margem e preço sugerido para serviços da gráfica</p>
+                    </div>
+
+                    <section class="card-bg p-5 rounded-2xl shadow-sm border space-y-4">
+                        <div>
+                            <h3 class="text-sm font-bold">1. Serviço e quantidade</h3>
+                            <p class="text-xs text-subtle mt-1">Escolha o tipo só para ajustar os nomes e unidades. Nenhum preço da loja vem preenchido: informe os seus custos.</p>
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div>
+                                <label class="block text-xs font-bold text-subtle mb-1" for="calcTipo">Tipo de serviço</label>
+                                <select id="calcTipo" onchange="aplicarTipoCalculadora()" class="calc-campo w-full input-bg border rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 accent-ring">
+                                    <option value="impressao">Impressão por página</option>
+                                    <option value="foto">Foto por tamanho</option>
+                                    <option value="banner">Banner por m²</option>
+                                    <option value="adesivo">Adesivo</option>
+                                    <option value="caneca">Caneca</option>
+                                    <option value="camiseta">Camiseta</option>
+                                    <option value="folha">Aproveitamento de folha</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-subtle mb-1" for="calcQuantidade" id="calcQuantidadeLabel">Quantidade de páginas</label>
+                                <input type="text" inputmode="numeric" id="calcQuantidade" value="1" oninput="atualizarCalculadora()" class="calc-campo w-full input-bg border rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 accent-ring">
+                            </div>
+                        </div>
+
+                        <div>
+                            <div class="text-xs font-bold text-subtle mb-1" id="calcDimensoesLabel">Tamanho de cada página (opcional)</div>
+                            <div class="grid grid-cols-3 gap-2">
+                                <div>
+                                    <label class="block text-[11px] font-bold text-subtle mb-1" for="calcLargura">Largura</label>
+                                    <input type="text" inputmode="decimal" id="calcLargura" placeholder="0" oninput="atualizarCalculadora()" class="calc-campo w-full input-bg border rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 accent-ring">
+                                </div>
+                                <div>
+                                    <label class="block text-[11px] font-bold text-subtle mb-1" for="calcAltura">Altura</label>
+                                    <input type="text" inputmode="decimal" id="calcAltura" placeholder="0" oninput="atualizarCalculadora()" class="calc-campo w-full input-bg border rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 accent-ring">
+                                </div>
+                                <div>
+                                    <label class="block text-[11px] font-bold text-subtle mb-1" for="calcUnidadeMedida">Unidade</label>
+                                    <select id="calcUnidadeMedida" onchange="atualizarCalculadora()" class="calc-campo w-full input-bg border rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 accent-ring">
+                                        <option value="cm">cm</option>
+                                        <option value="m">m</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <p id="calcAreaInfo" class="text-xs text-subtle mt-2"></p>
+                        </div>
+                    </section>
+
+                    <section class="card-bg p-5 rounded-2xl shadow-sm border space-y-4">
+                        <h3 class="text-sm font-bold">2. Custos</h3>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div>
+                                <label class="block text-xs font-bold text-subtle mb-1" for="calcModoMaterial">Como calcular o material</label>
+                                <select id="calcModoMaterial" onchange="atualizarCalculadora()" class="calc-campo w-full input-bg border rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 accent-ring">
+                                    <option value="unidade">Custo por unidade</option>
+                                    <option value="m2">Custo por m²</option>
+                                    <option value="folha">Custo por folha</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-subtle mb-1" for="calcCustoMaterial" id="calcCustoMaterialLabel">Custo do material por página (R$)</label>
+                                <input type="text" inputmode="decimal" id="calcCustoMaterial" placeholder="0,00" oninput="atualizarCalculadora()" class="calc-campo w-full input-bg border rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 accent-ring">
+                                <p id="calcAjudaMaterial" class="text-[11px] text-subtle mt-1"></p>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-subtle mb-1" for="calcTempoMin">Tempo de produção total (minutos)</label>
+                                <input type="text" inputmode="decimal" id="calcTempoMin" placeholder="0" oninput="atualizarCalculadora()" class="calc-campo w-full input-bg border rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 accent-ring">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-subtle mb-1" for="calcValorHora">Valor da sua hora (R$/hora)</label>
+                                <input type="text" inputmode="decimal" id="calcValorHora" placeholder="0,00" oninput="atualizarCalculadora()" class="calc-campo w-full input-bg border rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 accent-ring">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-subtle mb-1" for="calcOutrosCustos">Outros custos do serviço (R$ total)</label>
+                                <input type="text" inputmode="decimal" id="calcOutrosCustos" placeholder="0,00" oninput="atualizarCalculadora()" class="calc-campo w-full input-bg border rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 accent-ring">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-subtle mb-1" for="calcEntrega">Custo de entrega (R$ total)</label>
+                                <input type="text" inputmode="decimal" id="calcEntrega" placeholder="0,00" oninput="atualizarCalculadora()" class="calc-campo w-full input-bg border rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 accent-ring">
+                            </div>
+                        </div>
+
+                        <details id="calcFolhaDetalhes" class="input-bg border rounded-2xl px-4 py-3">
+                            <summary class="text-sm font-bold cursor-pointer">Aproveitamento de folha</summary>
+                            <p class="text-xs text-subtle mt-2">Usa a largura e a altura informadas acima como tamanho de cada peça. O espaçamento é a distância mínima entre peças e bordas, em cm.</p>
+                            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-3">
+                                <div>
+                                    <label class="block text-[11px] font-bold text-subtle mb-1" for="calcFolhaLargura">Folha: largura (cm)</label>
+                                    <input type="text" inputmode="decimal" id="calcFolhaLargura" placeholder="0" oninput="atualizarCalculadora()" class="calc-campo w-full input-bg border rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 accent-ring">
+                                </div>
+                                <div>
+                                    <label class="block text-[11px] font-bold text-subtle mb-1" for="calcFolhaAltura">Folha: altura (cm)</label>
+                                    <input type="text" inputmode="decimal" id="calcFolhaAltura" placeholder="0" oninput="atualizarCalculadora()" class="calc-campo w-full input-bg border rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 accent-ring">
+                                </div>
+                                <div>
+                                    <label class="block text-[11px] font-bold text-subtle mb-1" for="calcEspacamento">Espaçamento (cm)</label>
+                                    <input type="text" inputmode="decimal" id="calcEspacamento" placeholder="0" oninput="atualizarCalculadora()" class="calc-campo w-full input-bg border rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 accent-ring">
+                                </div>
+                                <label class="flex items-center gap-2 text-xs font-bold pt-5 cursor-pointer">
+                                    <input type="checkbox" id="calcPermitirRotacao" checked onchange="atualizarCalculadora()" class="calc-campo w-4 h-4">
+                                    Permitir girar a peça
+                                </label>
+                            </div>
+                            <div id="calcFolhaResultado" class="text-xs mt-3 space-y-1"></div>
+                        </details>
+                    </section>
+
+                    <section class="card-bg p-5 rounded-2xl shadow-sm border space-y-4">
+                        <h3 class="text-sm font-bold">3. Margem, desconto e preço</h3>
+                        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+                            <div>
+                                <label class="block text-xs font-bold text-subtle mb-1" for="calcMargem">Margem desejada (%)</label>
+                                <input type="text" inputmode="decimal" id="calcMargem" value="50" oninput="atualizarCalculadora()" class="calc-campo w-full input-bg border rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 accent-ring">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-subtle mb-1" for="calcDesconto">Desconto (%)</label>
+                                <input type="text" inputmode="decimal" id="calcDesconto" placeholder="0" oninput="atualizarCalculadora()" class="calc-campo w-full input-bg border rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 accent-ring">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-subtle mb-1" for="calcTaxaCartao">Taxa do cartão (%)</label>
+                                <input type="text" inputmode="decimal" id="calcTaxaCartao" placeholder="0" oninput="atualizarCalculadora()" class="calc-campo w-full input-bg border rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 accent-ring">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-subtle mb-1" for="calcPrecoFinal">Preço de venda total (R$, opcional)</label>
+                                <input type="text" inputmode="decimal" id="calcPrecoFinal" placeholder="0,00" oninput="atualizarCalculadora()" class="calc-campo w-full input-bg border rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 accent-ring">
+                            </div>
+                        </div>
+                        <p class="text-[11px] text-subtle">O preço de venda é o total antes do desconto e da taxa do cartão. A margem real é calculada sobre o valor líquido que sobra depois dos dois.</p>
+                        <p id="calcAviso" class="hidden-app text-xs font-bold" style="color:#dc2626"></p>
+                        <div id="calcResultado" class="space-y-3" aria-live="polite"></div>
+                        <div class="flex flex-wrap gap-2 no-print">
+                            <button type="button" onclick="usarPrecoSugeridoCalculadora()" class="accent-bg text-white text-xs font-bold px-3 py-2 rounded-xl flex items-center gap-2">
+                                <i class="fa-solid fa-arrow-down"></i> Usar preço sugerido
+                            </button>
+                            <button type="button" onclick="copiarResumoCalculadora(this)" class="input-bg border text-xs font-bold px-3 py-2 rounded-xl flex items-center gap-2">
+                                <i class="fa-solid fa-copy"></i> Copiar resumo
+                            </button>
+                            <button type="button" onclick="limparCalculadora()" class="input-bg border text-xs font-bold px-3 py-2 rounded-xl flex items-center gap-2">
+                                <i class="fa-solid fa-eraser"></i> Limpar
+                            </button>
+                        </div>
+                        <p class="text-[11px] text-subtle">Os valores ficam salvos só neste aparelho e não alteram vendas, pedidos ou orçamentos.</p>
+                    </section>
+                </div>
+
                 <!-- ============ PÁGINA: AJUSTES ============ -->
                 <div id="aba-ajustes" class="hidden-app space-y-5">
                     <div class="hidden md:block">
@@ -1599,6 +1751,6 @@
         </div>
     </div>
 
-    <script src="./app.js?v=41"></script>
+    <script src="./app.js?v=42"></script>
 </body>
 </html>

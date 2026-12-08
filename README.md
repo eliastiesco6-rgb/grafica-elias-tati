@@ -1,7 +1,8 @@
 # Gráfica e Papelaria Elias & Tati
 
 Aplicativo web (PWA) para controlar vendas, saídas, fiados, pedidos, clientes,
-orçamentos, catálogo e o caixa da Gráfica e Papelaria Elias & Tati.
+orçamentos, catálogo, calculadoras de custo/margem e o caixa da Gráfica e
+Papelaria Elias & Tati.
 
 **Abrir o app:** https://eliastiesco6-rgb.github.io/grafica-elias-tati/
 
@@ -38,6 +39,13 @@ e sincronizam com a nuvem quando a conexão volta.
 - **Catálogo:** aba separada para cadastrar produtos e serviços com preço,
   descrição, código de barras interno gerado pelo app, impressão de
   etiquetas e descontos especiais por quantidade.
+- **Calculadoras:** custo e margem real para impressão por página, foto por
+  tamanho, banner por m², adesivo, caneca, camiseta e aproveitamento de
+  folha (com rotação opcional). Considera material por unidade, m² ou folha,
+  tempo de produção, outros custos, entrega, desconto e taxa do cartão, e
+  mostra custo total, preço sugerido pela margem desejada e lucro/margem real
+  a partir de um preço de venda opcional. Os valores ficam só no aparelho e
+  nenhum preço da loja vem preenchido.
 - **Caixa do dia:** entradas recebidas por forma de pagamento, saídas,
   resultado do dia e conferência do dinheiro da gaveta.
 - **Planilha do mês:** botão "Ver planilha do mês" na página inicial.
@@ -87,8 +95,8 @@ desligadas.
 ## Como usar
 
 1. Abra o app e entre com o e-mail e a senha da gráfica.
-2. Use o menu: Início, Vendas, Saídas, Fiados, Pedidos, Clientes, Orçamentos,
-   Catálogo, Caixa do dia e Ajustes. No celular, o menu abre pelos
+2. Use o menu: Início, Vendas, Saídas, Fiados, Pedidos, Contas, Clientes,
+   Orçamentos, Catálogo, Calculadoras, Caixa do dia e Ajustes. No celular, o menu abre pelos
    três tracinhos no topo.
 3. Para instalar no celular como aplicativo, abra Ajustes e toque em
    Instalar app (ou use a opção "Adicionar à tela inicial" do navegador).
@@ -187,3 +195,8 @@ desligadas.
 
 - **Passo 38:** recibo de venda e de pedido para imprimir, com botão de
   WhatsApp (direto para cliente cadastrado com telefone ou compartilhamento).
+
+- **Passo 39:** aba Calculadoras com custo/margem real para impressão, foto,
+  banner por m², adesivo, caneca, camiseta e aproveitamento de folha,
+  incluindo material, tempo, entrega, desconto, taxa do cartão e preço
+  sugerido; valores salvos apenas no aparelho.

@@ -75,6 +75,7 @@
             clientes: 'Clientes',
             orcamentos: 'Orçamentos',
             catalogo: 'Catálogo',
+            calculadoras: 'Calculadoras',
             caixa:   'Caixa do dia',
             ajustes: 'Ajustes'
         };
@@ -321,6 +322,7 @@
             adicionarLinhaDesconto('', '');
             definirValidadeOrcamento();
             renderItensOrcamento();
+            inicializarCalculadora();
 
             let abaSalva = 'inicio';
             try { abaSalva = localStorage.getItem('grafica_aba') || 'inicio'; } catch (e) {}
@@ -3375,4 +3377,280 @@
                 medicaoTaxaAtualizacaoId = requestAnimationFrame(quadro);
             }
             medicaoTaxaAtualizacaoId = requestAnimationFrame(quadro);
+        }
+
+        // ---------- CALCULADORAS: CUSTO E MARGEM REAL (Passo 39) ----------
+        // Ferramenta local: não grava no Firestore nem altera vendas/pedidos.
+        // Os tipos só ajustam rótulos/unidades; nenhum preço vem preenchido.
+        const CALC_TIPOS = {
+            impressao: { nome: 'Impressão', unidade: 'página', quantidade: 'Quantidade de páginas', dimensoes: 'Tamanho de cada página (opcional)', modo: 'unidade', medida: 'cm', folhaAberta: false },
+            foto:      { nome: 'Foto', unidade: 'foto', quantidade: 'Quantidade de fotos', dimensoes: 'Tamanho de cada foto', modo: 'unidade', medida: 'cm', folhaAberta: false },
+            banner:    { nome: 'Banner', unidade: 'banner', quantidade: 'Quantidade de banners', dimensoes: 'Tamanho de cada banner', modo: 'm2', medida: 'm', folhaAberta: false },
+            adesivo:   { nome: 'Adesivo', unidade: 'adesivo', quantidade: 'Quantidade de adesivos', dimensoes: 'Tamanho de cada adesivo', modo: 'folha', medida: 'cm', folhaAberta: true },
+            caneca:    { nome: 'Caneca', unidade: 'caneca', quantidade: 'Quantidade de canecas', dimensoes: 'Tamanho da arte (opcional)', modo: 'unidade', medida: 'cm', folhaAberta: false },
+            camiseta:  { nome: 'Camiseta', unidade: 'camiseta', quantidade: 'Quantidade de camisetas', dimensoes: 'Tamanho da arte (opcional)', modo: 'unidade', medida: 'cm', folhaAberta: false },
+            folha:     { nome: 'Aproveitamento de folha', unidade: 'peça', quantidade: 'Quantidade de peças', dimensoes: 'Tamanho de cada peça', modo: 'folha', medida: 'cm', folhaAberta: true }
+        };
+        const CALC_CAMPOS = ['calcTipo', 'calcQuantidade', 'calcLargura', 'calcAltura', 'calcUnidadeMedida',
+            'calcModoMaterial', 'calcCustoMaterial', 'calcTempoMin', 'calcValorHora', 'calcOutrosCustos',
+            'calcEntrega', 'calcFolhaLargura', 'calcFolhaAltura', 'calcEspacamento', 'calcMargem',
+            'calcDesconto', 'calcTaxaCartao', 'calcPrecoFinal'];
+        var calculadoraAtual = null;
+
+        function calcNumero(id) {
+            var el = document.getElementById(id);
+            var n = el ? parseValor(el.value) : NaN;
+            return isFinite(n) ? Math.max(0, n) : 0;
+        }
+        function calcReais(valor) { return formatarReais(Math.round((Number(valor) || 0) * 100)); }
+        function calcPercentual(valor) {
+            return (Number(valor) || 0).toLocaleString('pt-BR', { minimumFractionDigits: 0, maximumFractionDigits: 2 }) + '%';
+        }
+        function calcAreaTexto(areaM2) {
+            if (!(areaM2 > 0)) return '';
+            if (areaM2 < 0.01) return Math.round(areaM2 * 10000).toLocaleString('pt-BR') + ' cm²';
+            return areaM2.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 4 }) + ' m²';
+        }
+        function tipoCalculadoraAtual() {
+            var el = document.getElementById('calcTipo');
+            return CALC_TIPOS[el && el.value] ? el.value : 'impressao';
+        }
+
+        function atualizarRotulosCalculadora() {
+            var tipo = CALC_TIPOS[tipoCalculadoraAtual()];
+            var modo = document.getElementById('calcModoMaterial').value;
+            document.getElementById('calcQuantidadeLabel').textContent = tipo.quantidade;
+            document.getElementById('calcDimensoesLabel').textContent = tipo.dimensoes;
+            var rotuloCusto = 'Custo do material por ' + tipo.unidade + ' (R$)';
+            var ajuda = 'Multiplicado pela quantidade.';
+            if (modo === 'm2') { rotuloCusto = 'Custo do material por m² (R$)'; ajuda = 'Usa a área de cada ' + tipo.unidade + ' × quantidade.'; }
+            if (modo === 'folha') { rotuloCusto = 'Custo de cada folha (R$)'; ajuda = 'Usa as folhas necessárias do aproveitamento abaixo.'; }
+            document.getElementById('calcCustoMaterialLabel').textContent = rotuloCusto;
+            document.getElementById('calcAjudaMaterial').textContent = ajuda;
+        }
+
+        function aplicarTipoCalculadora() {
+            var tipo = CALC_TIPOS[tipoCalculadoraAtual()];
+            document.getElementById('calcModoMaterial').value = tipo.modo;
+            document.getElementById('calcUnidadeMedida').value = tipo.medida;
+            document.getElementById('calcFolhaDetalhes').open = !!tipo.folhaAberta;
+            atualizarCalculadora();
+        }
+
+        function salvarCalculadora() {
+            try {
+                var dados = {};
+                CALC_CAMPOS.forEach(function (id) { dados[id] = document.getElementById(id).value; });
+                dados.calcPermitirRotacao = document.getElementById('calcPermitirRotacao').checked;
+                localStorage.setItem('grafica_calculadora', JSON.stringify(dados));
+            } catch (e) {}
+        }
+
+        function inicializarCalculadora() {
+            if (!document.getElementById('calcTipo')) return;
+            try {
+                var dados = JSON.parse(localStorage.getItem('grafica_calculadora') || 'null');
+                if (dados) {
+                    CALC_CAMPOS.forEach(function (id) {
+                        if (dados[id] != null) document.getElementById(id).value = dados[id];
+                    });
+                    if (typeof dados.calcPermitirRotacao === 'boolean') {
+                        document.getElementById('calcPermitirRotacao').checked = dados.calcPermitirRotacao;
+                    }
+                    document.getElementById('calcFolhaDetalhes').open = !!CALC_TIPOS[tipoCalculadoraAtual()].folhaAberta;
+                }
+            } catch (e) {}
+            atualizarCalculadora();
+        }
+
+        function calcularAproveitamentoFolha(quantidade, pecaLarguraCm, pecaAlturaCm) {
+            var folhaLargura = calcNumero('calcFolhaLargura');
+            var folhaAltura = calcNumero('calcFolhaAltura');
+            var espacamento = calcNumero('calcEspacamento');
+            if (!(folhaLargura > 0 && folhaAltura > 0 && pecaLarguraCm > 0 && pecaAlturaCm > 0)) return null;
+            function grade(larguraPeca, alturaPeca) {
+                var colunas = Math.floor((folhaLargura + espacamento) / (larguraPeca + espacamento));
+                var linhas = Math.floor((folhaAltura + espacamento) / (alturaPeca + espacamento));
+                return { colunas: Math.max(0, colunas), linhas: Math.max(0, linhas), total: Math.max(0, colunas) * Math.max(0, linhas) };
+            }
+            var normal = grade(pecaLarguraCm, pecaAlturaCm);
+            var melhor = normal;
+            var girada = false;
+            if (document.getElementById('calcPermitirRotacao').checked && pecaLarguraCm !== pecaAlturaCm) {
+                var rotacionada = grade(pecaAlturaCm, pecaLarguraCm);
+                if (rotacionada.total > normal.total) { melhor = rotacionada; girada = true; }
+            }
+            var aproveitamento = melhor.total > 0
+                ? (melhor.total * pecaLarguraCm * pecaAlturaCm) / (folhaLargura * folhaAltura) * 100
+                : 0;
+            return {
+                colunas: melhor.colunas, linhas: melhor.linhas, porFolha: melhor.total, girada: girada,
+                aproveitamento: aproveitamento,
+                folhasNecessarias: melhor.total > 0 ? Math.ceil(quantidade / melhor.total) : 0
+            };
+        }
+
+        function linhaResultadoCalculadora(rotulo, valor, forte) {
+            return '<div class="flex justify-between gap-3 py-1 ' + (forte ? 'font-black' : '') + '">' +
+                '<span class="text-subtle">' + escapeHtml(rotulo) + '</span>' +
+                '<span class="font-mono text-right">' + escapeHtml(valor) + '</span></div>';
+        }
+
+        function atualizarCalculadora() {
+            if (!document.getElementById('calcTipo')) return;
+            atualizarRotulosCalculadora();
+            var tipo = CALC_TIPOS[tipoCalculadoraAtual()];
+            var quantidade = calcNumero('calcQuantidade');
+            var avisos = [];
+            if (!(quantidade > 0)) { avisos.push('Informe uma quantidade maior que zero.'); quantidade = 0; }
+
+            var medida = document.getElementById('calcUnidadeMedida').value;
+            var largura = calcNumero('calcLargura');
+            var altura = calcNumero('calcAltura');
+            var larguraM = medida === 'm' ? largura : largura / 100;
+            var alturaM = medida === 'm' ? altura : altura / 100;
+            var areaCadaM2 = larguraM * alturaM;
+            document.getElementById('calcAreaInfo').textContent = areaCadaM2 > 0
+                ? 'Área de cada ' + tipo.unidade + ': ' + calcAreaTexto(areaCadaM2) +
+                  (quantidade > 0 ? ' · área total: ' + calcAreaTexto(areaCadaM2 * quantidade) : '')
+                : '';
+
+            var folha = calcularAproveitamentoFolha(quantidade, larguraM * 100, alturaM * 100);
+            var folhaEl = document.getElementById('calcFolhaResultado');
+            if (folha && folha.porFolha > 0) {
+                folhaEl.innerHTML =
+                    '<div><strong>' + folha.porFolha + ' peça(s) por folha</strong> (' + folha.colunas + ' × ' + folha.linhas +
+                    (folha.girada ? ', peça girada' : ', peça sem girar') + ')</div>' +
+                    '<div>Aproveitamento: <strong>' + calcPercentual(folha.aproveitamento) + '</strong> · desperdício: ' +
+                    calcPercentual(Math.max(0, 100 - folha.aproveitamento)) + '</div>' +
+                    '<div>Folhas necessárias para ' + quantidade.toLocaleString('pt-BR') + ' peça(s): <strong>' + folha.folhasNecessarias + '</strong></div>';
+            } else if (folha) {
+                folhaEl.innerHTML = '<div style="color:#dc2626"><strong>A peça não cabe nesta folha</strong> com o espaçamento informado.</div>';
+            } else {
+                folhaEl.innerHTML = '<div class="text-subtle">Informe o tamanho da peça (acima) e da folha para calcular quantas peças cabem.</div>';
+            }
+
+            var modo = document.getElementById('calcModoMaterial').value;
+            var custoMaterialUnitario = calcNumero('calcCustoMaterial');
+            var custoMaterial = 0;
+            if (modo === 'm2') {
+                custoMaterial = areaCadaM2 * quantidade * custoMaterialUnitario;
+                if (!(areaCadaM2 > 0) && custoMaterialUnitario > 0) avisos.push('Informe largura e altura para calcular o material por m².');
+            } else if (modo === 'folha') {
+                custoMaterial = folha ? folha.folhasNecessarias * custoMaterialUnitario : 0;
+                if ((!folha || folha.porFolha === 0) && custoMaterialUnitario > 0) avisos.push('Confira o aproveitamento de folha para calcular o material por folha.');
+            } else {
+                custoMaterial = quantidade * custoMaterialUnitario;
+            }
+            var custoTempo = (calcNumero('calcTempoMin') / 60) * calcNumero('calcValorHora');
+            var outrosCustos = calcNumero('calcOutrosCustos');
+            var entrega = calcNumero('calcEntrega');
+            var custoTotal = custoMaterial + custoTempo + outrosCustos + entrega;
+            if (!(custoTotal > 0)) avisos.push('Informe pelo menos um custo para ver o preço sugerido.');
+
+            var margem = calcNumero('calcMargem');
+            var desconto = calcNumero('calcDesconto');
+            var taxa = calcNumero('calcTaxaCartao');
+            var percentuaisValidos = margem < 100 && desconto < 100 && taxa < 100;
+            if (!percentuaisValidos) avisos.push('Margem, desconto e taxa precisam ser menores que 100%.');
+
+            var precoSugerido = 0, liquidoSugerido = 0, lucroSugerido = 0;
+            if (custoTotal > 0 && percentuaisValidos) {
+                liquidoSugerido = custoTotal / (1 - margem / 100);
+                precoSugerido = liquidoSugerido / ((1 - desconto / 100) * (1 - taxa / 100));
+                lucroSugerido = liquidoSugerido - custoTotal;
+            }
+
+            var precoFinal = calcNumero('calcPrecoFinal');
+            var liquidoFinal = 0, lucroFinal = 0, margemReal = null;
+            if (precoFinal > 0 && percentuaisValidos) {
+                liquidoFinal = precoFinal * (1 - desconto / 100) * (1 - taxa / 100);
+                lucroFinal = liquidoFinal - custoTotal;
+                margemReal = liquidoFinal > 0 ? (lucroFinal / liquidoFinal) * 100 : null;
+            }
+
+            var avisoEl = document.getElementById('calcAviso');
+            avisoEl.textContent = avisos.join(' ');
+            avisoEl.classList.toggle('hidden-app', avisos.length === 0);
+
+            var html = '<div class="grid grid-cols-1 sm:grid-cols-3 gap-3">' +
+                '<div class="input-bg border rounded-2xl p-4"><div class="text-[11px] font-bold uppercase text-subtle">Custo total</div>' +
+                '<div class="text-xl font-black font-mono mt-1">' + calcReais(custoTotal) + '</div>' +
+                '<div class="text-[11px] text-subtle mt-1">' + (quantidade > 0 ? calcReais(custoTotal / quantidade) + ' por ' + escapeHtml(tipo.unidade) : '') + '</div></div>' +
+                '<div class="input-bg border rounded-2xl p-4"><div class="text-[11px] font-bold uppercase text-subtle">Preço sugerido total</div>' +
+                '<div class="text-xl font-black font-mono accent-text mt-1">' + calcReais(precoSugerido) + '</div>' +
+                '<div class="text-[11px] text-subtle mt-1">' + (quantidade > 0 && precoSugerido > 0 ? calcReais(precoSugerido / quantidade) + ' por ' + escapeHtml(tipo.unidade) : 'antes do desconto e da taxa') + '</div></div>' +
+                '<div class="input-bg border rounded-2xl p-4"><div class="text-[11px] font-bold uppercase text-subtle">Lucro no preço sugerido</div>' +
+                '<div class="text-xl font-black font-mono mt-1">' + calcReais(lucroSugerido) + '</div>' +
+                '<div class="text-[11px] text-subtle mt-1">margem de ' + calcPercentual(margem) + ' sobre o líquido</div></div></div>';
+
+            html += '<div class="text-sm border-t border-subtle pt-2">' +
+                linhaResultadoCalculadora('Material', calcReais(custoMaterial)) +
+                linhaResultadoCalculadora('Tempo de produção', calcReais(custoTempo)) +
+                linhaResultadoCalculadora('Outros custos', calcReais(outrosCustos)) +
+                linhaResultadoCalculadora('Entrega', calcReais(entrega)) +
+                linhaResultadoCalculadora('Custo total', calcReais(custoTotal), true);
+            if (precoSugerido > 0) {
+                html += linhaResultadoCalculadora('Preço sugerido (antes do desconto/taxa)', calcReais(precoSugerido), true) +
+                    linhaResultadoCalculadora('Líquido após desconto e taxa', calcReais(liquidoSugerido));
+            }
+            html += '</div>';
+
+            if (precoFinal > 0 && percentuaisValidos) {
+                var corLucro = lucroFinal < 0 ? ' style="color:#dc2626"' : '';
+                html += '<div class="input-bg border rounded-2xl p-4 text-sm">' +
+                    '<div class="font-black mb-1">Com o preço de venda informado</div>' +
+                    linhaResultadoCalculadora('Preço de venda total', calcReais(precoFinal)) +
+                    linhaResultadoCalculadora('Desconto (' + calcPercentual(desconto) + ')', '- ' + calcReais(precoFinal * desconto / 100)) +
+                    linhaResultadoCalculadora('Taxa do cartão (' + calcPercentual(taxa) + ' após o desconto)', '- ' + calcReais(precoFinal * (1 - desconto / 100) * taxa / 100)) +
+                    linhaResultadoCalculadora('Valor líquido recebido', calcReais(liquidoFinal), true) +
+                    '<div class="flex justify-between gap-3 py-1 font-black"><span class="text-subtle">Lucro real</span><span class="font-mono text-right"' + corLucro + '>' + calcReais(lucroFinal) + '</span></div>' +
+                    '<div class="flex justify-between gap-3 py-1 font-black"><span class="text-subtle">Margem real</span><span class="font-mono text-right"' + corLucro + '>' + (margemReal === null ? '—' : calcPercentual(margemReal)) + '</span></div>' +
+                    (quantidade > 0 ? linhaResultadoCalculadora('Preço de venda por ' + tipo.unidade, calcReais(precoFinal / quantidade)) : '') +
+                    '</div>';
+            }
+            document.getElementById('calcResultado').innerHTML = html;
+
+            var resumo = [tipo.nome + ' — ' + quantidade.toLocaleString('pt-BR') + ' ' + tipo.unidade + '(s)',
+                'Custo total: ' + calcReais(custoTotal) + ' (material ' + calcReais(custoMaterial) +
+                ', tempo ' + calcReais(custoTempo) + ', outros ' + calcReais(outrosCustos) +
+                ', entrega ' + calcReais(entrega) + ')'];
+            if (folha && folha.porFolha > 0) resumo.push('Folha: ' + folha.porFolha + ' peça(s)/folha, ' + folha.folhasNecessarias + ' folha(s), aproveitamento de ' + calcPercentual(folha.aproveitamento) + '.');
+            if (precoSugerido > 0) resumo.push('Preço sugerido: ' + calcReais(precoSugerido) + ' (margem desejada de ' + calcPercentual(margem) + '; líquido após desconto/taxa: ' + calcReais(liquidoSugerido) + ').');
+            if (precoFinal > 0 && percentuaisValidos) resumo.push('Preço de venda: ' + calcReais(precoFinal) + '; líquido: ' + calcReais(liquidoFinal) + '; lucro real: ' + calcReais(lucroFinal) + '; margem real: ' + (margemReal === null ? '—' : calcPercentual(margemReal)) + '.');
+            calculadoraAtual = { precoSugerido: precoSugerido, resumo: resumo.join('\n') };
+            salvarCalculadora();
+        }
+
+        function usarPrecoSugeridoCalculadora() {
+            if (!calculadoraAtual || !(calculadoraAtual.precoSugerido > 0)) return;
+            document.getElementById('calcPrecoFinal').value = calculadoraAtual.precoSugerido.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+            atualizarCalculadora();
+        }
+
+        function copiarResumoCalculadora(botao) {
+            if (!calculadoraAtual) atualizarCalculadora();
+            var texto = calculadoraAtual ? calculadoraAtual.resumo : '';
+            function confirmar() {
+                if (!botao) return;
+                var original = botao.innerHTML;
+                botao.innerHTML = '<i class="fa-solid fa-check"></i> Copiado';
+                setTimeout(function () { botao.innerHTML = original; }, 1600);
+            }
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(texto).then(confirmar).catch(function () { prompt('Copie o resumo:', texto); });
+            } else {
+                prompt('Copie o resumo:', texto);
+            }
+        }
+
+        function limparCalculadora() {
+            CALC_CAMPOS.forEach(function (id) {
+                if (id !== 'calcTipo') document.getElementById(id).value = '';
+            });
+            document.getElementById('calcQuantidade').value = '1';
+            document.getElementById('calcMargem').value = '50';
+            document.getElementById('calcPermitirRotacao').checked = true;
+            try { localStorage.removeItem('grafica_calculadora'); } catch (e) {}
+            aplicarTipoCalculadora();
         }
