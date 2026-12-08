@@ -744,8 +744,10 @@
                 <button type="button" data-aba="saidas"  onclick="trocarAba('saidas')"  class="nav-item"><i class="fa-solid fa-arrow-trend-down"></i> Saídas</button>
                 <button type="button" data-aba="fiados"  onclick="trocarAba('fiados')"  class="nav-item"><i class="fa-solid fa-handshake"></i> Fiados</button>
                 <button type="button" data-aba="pedidos" onclick="trocarAba('pedidos')" class="nav-item"><i class="fa-solid fa-clipboard-list"></i> Pedidos</button>
+                <button type="button" data-aba="agenda" onclick="trocarAba('agenda')" class="nav-item"><i class="fa-solid fa-calendar-days"></i> Agenda</button>
                 <button type="button" data-aba="contas" onclick="trocarAba('contas')" class="nav-item"><i class="fa-solid fa-calendar-check"></i> Contas</button>
                 <button type="button" data-aba="clientes" onclick="trocarAba('clientes')" class="nav-item"><i class="fa-solid fa-users"></i> Clientes</button>
+                <button type="button" data-aba="fornecedores" onclick="trocarAba('fornecedores')" class="nav-item"><i class="fa-solid fa-truck"></i> Fornecedores</button>
                 <button type="button" data-aba="orcamentos" onclick="trocarAba('orcamentos')" class="nav-item"><i class="fa-solid fa-file-invoice-dollar"></i> Orçamentos</button>
                 <button type="button" data-aba="catalogo" onclick="trocarAba('catalogo')" class="nav-item"><i class="fa-solid fa-boxes-stacked"></i> Catálogo</button>
                 <button type="button" data-aba="calculadoras" onclick="trocarAba('calculadoras')" class="nav-item"><i class="fa-solid fa-calculator"></i> Calculadoras</button>
@@ -845,6 +847,7 @@
                     </section>
 
                     <section id="alertaContas" class="hidden-app card-bg p-5 rounded-2xl shadow-sm border space-y-2"></section>
+                    <section id="alertaAgenda" class="hidden-app card-bg p-5 rounded-2xl shadow-sm border space-y-2"></section>
 
                     <section class="no-print grid grid-cols-1 sm:grid-cols-3 gap-3">
                         <button type="button" onclick="trocarAba('vendas')" class="accent-bg text-white rounded-2xl py-4 text-sm font-bold flex items-center justify-center gap-2 shadow">
@@ -1209,6 +1212,23 @@
 
 
                 <!-- ============ PÁGINA: CONTAS ============ -->
+
+                <!-- ============ PÁGINA: AGENDA DE ENTREGAS ============ -->
+                <div id="aba-agenda" class="hidden-app space-y-5">
+                    <div class="hidden md:block">
+                        <h2 class="text-2xl font-black tracking-tight">Agenda de entregas</h2>
+                        <p class="text-xs text-subtle font-medium">Pedidos abertos por prazo: atrasados, hoje, amanhã e próximos dias</p>
+                    </div>
+                    <section class="card-bg p-5 rounded-2xl shadow-sm border space-y-3 min-w-0">
+                        <div class="flex flex-wrap items-center justify-between gap-2 min-w-0">
+                            <h3 class="text-sm font-black">Entregas em aberto</h3>
+                            <span class="text-xs font-mono font-semibold text-subtle break-words" id="resumoAgenda"></span>
+                        </div>
+                        <p class="text-xs text-subtle">A agenda é montada automaticamente dos pedidos pendentes e prontos. Para alterar prazo, etapa ou sinal, abra Pedidos.</p>
+                        <div id="listaAgenda" class="min-w-0"></div>
+                    </section>
+                </div>
+
                 <div id="aba-contas" class="hidden-app space-y-5">
                     <div class="hidden md:block">
                         <h2 class="text-2xl font-black tracking-tight">Contas</h2>
@@ -1302,6 +1322,93 @@
                 </div>
 
                 <!-- ============ PÁGINA: ORÇAMENTOS ============ -->
+
+                <!-- ============ PÁGINA: FORNECEDORES E COMPRAS ============ -->
+                <div id="aba-fornecedores" class="hidden-app space-y-5">
+                    <div class="hidden md:block">
+                        <h2 class="text-2xl font-black tracking-tight">Fornecedores e compras</h2>
+                        <p class="text-xs text-subtle font-medium">Contato, materiais, histórico de compras e último preço</p>
+                    </div>
+
+                    <section class="no-print card-bg p-5 rounded-2xl shadow-sm border space-y-4 min-w-0">
+                        <div>
+                            <h3 class="text-sm font-black">Cadastrar fornecedor</h3>
+                            <p class="text-xs text-subtle mt-1">O telefone é opcional. Se informar, o botão WhatsApp abre a conversa.</p>
+                        </div>
+                        <form id="formFornecedor" onsubmit="salvarFornecedor(event)" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <label class="block min-w-0"><span class="block text-xs font-bold text-subtle mb-1.5">Nome</span>
+                                <input type="text" id="fornecedorNome" required maxlength="100" placeholder="Ex: Papelaria Central" autocomplete="off" class="w-full min-w-0 input-bg border rounded-xl px-3 py-2 text-sm"></label>
+                            <label class="block min-w-0"><span class="block text-xs font-bold text-subtle mb-1.5">Telefone / WhatsApp</span>
+                                <input type="tel" id="fornecedorTelefone" maxlength="20" placeholder="Ex: (85) 99999-9999" autocomplete="off" class="w-full min-w-0 input-bg border rounded-xl px-3 py-2 text-sm"></label>
+                            <label class="block min-w-0"><span class="block text-xs font-bold text-subtle mb-1.5">Materiais que vende</span>
+                                <input type="text" id="fornecedorMateriais" maxlength="300" placeholder="Ex: papel fotográfico, tinta, canecas" autocomplete="off" class="w-full min-w-0 input-bg border rounded-xl px-3 py-2 text-sm"></label>
+                            <label class="block min-w-0"><span class="block text-xs font-bold text-subtle mb-1.5">Observações</span>
+                                <input type="text" id="fornecedorObs" maxlength="300" placeholder="Ex: entrega às terças" autocomplete="off" class="w-full min-w-0 input-bg border rounded-xl px-3 py-2 text-sm"></label>
+                            <div class="sm:col-span-2 flex flex-wrap gap-2">
+                                <button type="submit" id="btnSalvarFornecedor" class="accent-bg text-white text-sm font-bold px-4 py-2.5 rounded-xl"><i class="fa-solid fa-truck"></i> Salvar fornecedor</button>
+                                <button type="button" id="btnCancelarFornecedor" onclick="limparFormularioFornecedor()" class="hidden-app input-bg border text-sm font-bold px-4 py-2.5 rounded-xl">Cancelar edição</button>
+                            </div>
+                        </form>
+                    </section>
+
+                    <section class="card-bg p-5 rounded-2xl shadow-sm border space-y-3 min-w-0">
+                        <div class="flex flex-wrap items-center justify-between gap-2 min-w-0">
+                            <h3 class="text-sm font-black">Fornecedores cadastrados</h3>
+                            <span class="text-xs font-mono font-semibold text-subtle" id="qtdFornecedores"></span>
+                        </div>
+                        <input type="search" id="buscaFornecedores" class="no-print input-bg border rounded-xl px-3 py-2 text-sm w-full min-w-0" placeholder="Buscar por nome, telefone, material ou observação..." oninput="buscaFornecedoresTxt = this.value; renderFornecedores();">
+                        <div id="listaFornecedores" class="min-w-0"></div>
+                    </section>
+
+                    <section class="no-print card-bg p-5 rounded-2xl shadow-sm border space-y-4 min-w-0">
+                        <div>
+                            <h3 class="text-sm font-black">Registrar compra</h3>
+                            <p class="text-xs text-subtle mt-1">Você escolhe se a compra também entra em Saídas e se dá entrada no estoque. Editar ou excluir ajusta esses vínculos sem duplicar.</p>
+                        </div>
+                        <form id="formCompra" onsubmit="salvarCompra(event)" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <label class="block min-w-0"><span class="block text-xs font-bold text-subtle mb-1.5">Fornecedor</span>
+                                <input type="text" id="compraFornecedor" required maxlength="100" list="listaFornecedoresAutocomplete" placeholder="Nome do fornecedor" autocomplete="off" oninput="atualizarUltimoPrecoCompra()" class="w-full min-w-0 input-bg border rounded-xl px-3 py-2 text-sm"></label>
+                            <datalist id="listaFornecedoresAutocomplete"></datalist>
+                            <label class="block min-w-0"><span class="block text-xs font-bold text-subtle mb-1.5">Material / descrição</span>
+                                <input type="text" id="compraMaterial" required maxlength="200" placeholder="Ex: Papel fotográfico A4 180g" autocomplete="off" oninput="atualizarUltimoPrecoCompra()" class="w-full min-w-0 input-bg border rounded-xl px-3 py-2 text-sm"></label>
+                            <label class="block min-w-0"><span class="block text-xs font-bold text-subtle mb-1.5">Quantidade</span>
+                                <input type="text" id="compraQuantidade" required inputmode="decimal" placeholder="Ex: 10" autocomplete="off" class="w-full min-w-0 input-bg border rounded-xl px-3 py-2 text-sm font-mono"></label>
+                            <label class="block min-w-0"><span class="block text-xs font-bold text-subtle mb-1.5">Valor total (R$)</span>
+                                <input type="text" id="compraValor" required inputmode="decimal" placeholder="0,00" autocomplete="off" class="w-full min-w-0 input-bg border rounded-xl px-3 py-2 text-sm font-mono"></label>
+                            <label class="block min-w-0"><span class="block text-xs font-bold text-subtle mb-1.5">Data da compra</span>
+                                <input type="date" id="compraData" required class="w-full min-w-0 input-bg border rounded-xl px-3 py-2 text-sm"></label>
+                            <label class="block min-w-0"><span class="block text-xs font-bold text-subtle mb-1.5">Pagamento</span>
+                                <select id="compraPagamento" class="w-full min-w-0 input-bg border rounded-xl px-3 py-2 text-sm"><option value="pix">Pix</option><option value="dinheiro">Dinheiro</option><option value="cartao">Cartão</option></select></label>
+                            <label class="block min-w-0 sm:col-span-2"><span class="block text-xs font-bold text-subtle mb-1.5">Observações</span>
+                                <input type="text" id="compraObs" maxlength="300" placeholder="Opcional" autocomplete="off" class="w-full min-w-0 input-bg border rounded-xl px-3 py-2 text-sm"></label>
+                            <label class="flex items-start gap-2 min-w-0 text-sm font-bold">
+                                <input type="checkbox" id="compraLancarSaida" checked class="mt-1 shrink-0">
+                                <span class="min-w-0 break-words">Lançar também em Saídas <span class="block text-xs font-medium text-subtle">Categoria Material; dinheiro sai do caixa, Pix/cartão como outra forma.</span></span>
+                            </label>
+                            <label class="flex items-start gap-2 min-w-0 text-sm font-bold">
+                                <input type="checkbox" id="compraEntradaEstoque" onchange="atualizarCampoEstoqueCompra()" class="mt-1 shrink-0">
+                                <span class="min-w-0 break-words">Dar entrada no estoque <span class="block text-xs font-medium text-subtle">A quantidade precisa ser inteira e o item precisa controlar estoque.</span></span>
+                            </label>
+                            <label id="campoEstoqueCompra" class="hidden-app block min-w-0 sm:col-span-2"><span class="block text-xs font-bold text-subtle mb-1.5">Item do catálogo que recebe o estoque</span>
+                                <select id="compraItemCatalogo" class="w-full min-w-0 input-bg border rounded-xl px-3 py-2 text-sm"></select></label>
+                            <div id="ultimoPrecoCompra" class="sm:col-span-2 text-xs text-subtle break-words"></div>
+                            <div class="sm:col-span-2 flex flex-wrap gap-2">
+                                <button type="submit" id="btnSalvarCompra" class="accent-bg text-white text-sm font-bold px-4 py-2.5 rounded-xl"><i class="fa-solid fa-cart-shopping"></i> Salvar compra</button>
+                                <button type="button" id="btnCancelarCompra" onclick="limparFormularioCompra()" class="hidden-app input-bg border text-sm font-bold px-4 py-2.5 rounded-xl">Cancelar edição</button>
+                            </div>
+                        </form>
+                    </section>
+
+                    <section class="card-bg p-5 rounded-2xl shadow-sm border space-y-3 min-w-0">
+                        <div class="flex flex-wrap items-center justify-between gap-2 min-w-0">
+                            <h3 class="text-sm font-black">Histórico de compras</h3>
+                            <span class="text-xs font-mono font-semibold text-subtle break-words" id="resumoCompras"></span>
+                        </div>
+                        <input type="search" id="buscaCompras" class="no-print input-bg border rounded-xl px-3 py-2 text-sm w-full min-w-0" placeholder="Buscar por fornecedor, material ou observação..." oninput="buscaComprasTxt = this.value; renderCompras();">
+                        <div id="listaCompras" class="min-w-0"></div>
+                    </section>
+                </div>
+
                 <div id="aba-orcamentos" class="hidden-app space-y-5">
                     <div class="hidden md:block">
                         <h2 class="text-2xl font-black tracking-tight">Orçamentos</h2>
@@ -1660,7 +1767,7 @@
 
                     <section class="card-bg p-5 rounded-2xl shadow-sm border space-y-3">
                         <h3 class="text-sm font-bold">Backup</h3>
-                        <p class="text-xs text-subtle">Baixa tudo de uma vez: vendas, saídas, produtos, pedidos, contas, fechamentos, clientes, catálogo e orçamentos. Guarde o arquivo num lugar seguro (Drive, computador ou pen drive).</p>
+                        <p class="text-xs text-subtle">Baixa tudo de uma vez: vendas, saídas, produtos, pedidos, contas, fechamentos, clientes, fornecedores, compras, catálogo e orçamentos. Guarde o arquivo num lugar seguro (Drive, computador ou pen drive).</p>
                         <button type="button" onclick="baixarBackupCompleto(this)" class="accent-bg text-white px-4 py-2.5 rounded-xl text-sm font-bold flex items-center gap-2">
                             <i class="fa-solid fa-cloud-arrow-down"></i> Baixar backup completo (JSON)
                         </button>
@@ -1763,6 +1870,6 @@
         </div>
     </div>
 
-    <script src="./app.js?v=43"></script>
+    <script src="./app.js?v=44"></script>
 </body>
 </html>

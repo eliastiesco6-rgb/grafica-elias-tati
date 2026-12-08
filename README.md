@@ -1,7 +1,8 @@
 # Gráfica e Papelaria Elias & Tati
 
-Aplicativo web (PWA) para controlar vendas, saídas, fiados, pedidos, clientes,
-orçamentos, catálogo, calculadoras de custo/margem e o caixa da Gráfica e
+Aplicativo web (PWA) para controlar vendas, saídas, fiados, pedidos, agenda de
+entregas, clientes, fornecedores, compras, orçamentos, catálogo, calculadoras
+de custo/margem e o caixa da Gráfica e
 Papelaria Elias & Tati.
 
 **Abrir o app:** https://eliastiesco6-rgb.github.io/grafica-elias-tati/
@@ -29,9 +30,19 @@ e sincronizam com a nuvem quando a conexão volta.
   Status: Pendente → Pronto → Entregue. Quando fica pronto, dá para
   avisar o cliente pelo WhatsApp se ele estiver cadastrado com telefone. Ao marcar Entregue, o pedido vira
   venda automaticamente (se for Fiado, entra na lista de Fiados).
+- **Agenda de entregas:** pedidos abertos agrupados em atrasados, hoje,
+  amanhã, próximos 7 dias, depois de 7 dias e sem data, ordenados por
+  data/hora/prioridade, com etapa, restante, atalho para Pedidos e WhatsApp
+  do cliente cadastrado; o Início avisa atrasadas/hoje/amanhã.
 - **Clientes:** cadastro com nome, telefone/WhatsApp e observações, busca,
   histórico resumido de pedidos/orçamentos/fiados e preenchimento automático
   do nome em fiado, pedido e orçamento.
+- **Fornecedores e compras:** cadastro de fornecedor com telefone/WhatsApp,
+  materiais e observações; compras com quantidade, valor total, preço por
+  unidade, data, pagamento e histórico/último preço por fornecedor. Ao
+  registrar, dá para lançar a saída vinculada e dar entrada no estoque de um
+  item controlado do catálogo; editar/excluir ajusta ou desfaz esses vínculos
+  sem duplicar.
 - **Orçamentos:** aba separada para montar e salvar orçamentos por cliente,
   com busca por nome, descrição ou código de barras, scanner pela câmera,
   validade, observações, status, impressão, envio por WhatsApp e conversão de orçamento
@@ -95,8 +106,9 @@ desligadas.
 ## Como usar
 
 1. Abra o app e entre com o e-mail e a senha da gráfica.
-2. Use o menu: Início, Vendas, Saídas, Fiados, Pedidos, Contas, Clientes,
-   Orçamentos, Catálogo, Calculadoras, Caixa do dia e Ajustes. No celular, o menu abre pelos
+2. Use o menu: Início, Vendas, Saídas, Fiados, Pedidos, Agenda, Contas,
+   Clientes, Fornecedores, Orçamentos, Catálogo, Calculadoras, Caixa do dia e
+   Ajustes. No celular, o menu abre pelos
    três tracinhos no topo.
 3. Para instalar no celular como aplicativo, abra Ajustes e toque em
    Instalar app (ou use a opção "Adicionar à tela inicial" do navegador).
@@ -120,8 +132,9 @@ desligadas.
 ## Segurança
 
 - Só as contas autorizadas da gráfica entram no app. As regras do
-  Firestore liberam as coleções `vendas`, `saidas`, `produtos`, `pedidos`, `clientes`,
-  `catalogo` e `orcamentos` apenas para essas contas, validam os campos
+  Firestore liberam as coleções `vendas`, `saidas`, `produtos`, `pedidos`,
+  `contas`, `fechamentos`, `clientes`, `fornecedores`, `compras`, `catalogo`
+  e `orcamentos` apenas para essas contas, validam os campos
   principais e bloqueiam qualquer outra coleção.
 - As regras ficam no Firebase Console (Firestore Database > Regras),
   não neste repositório. Depois de mudar as regras, clique em Publicar.
@@ -131,7 +144,8 @@ desligadas.
 
 - **GitHub:** Code > Download ZIP, de tempos em tempos.
 - **Dados:** use o backup completo em JSON nos Ajustes e guarde o arquivo.
-  Ele inclui vendas, saídas, produtos, pedidos, clientes, catálogo e orçamentos.
+  Ele inclui vendas, saídas, produtos, pedidos, contas, fechamentos, clientes,
+  fornecedores, compras, catálogo e orçamentos.
 
 ## Atualizações recentes
 
@@ -204,3 +218,8 @@ desligadas.
   quebram dentro do cartão no celular, sem estourar a tela; quando os
   clientes carregam ou são atualizados, pedidos, vendas, orçamentos e fiados
   são redesenhados para o recibo/WhatsApp reconhecer o telefone cadastrado.
+- **Passo 40:** agenda de entregas derivada dos pedidos abertos, com alerta no
+  Início; aba Fornecedores e compras com WhatsApp, histórico e último preço,
+  saída vinculada opcional e entrada opcional no estoque controlado, com
+  ajuste dos vínculos ao editar/excluir; fornecedores e compras entram no
+  backup JSON.

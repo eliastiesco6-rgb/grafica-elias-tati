@@ -71,8 +71,10 @@
             saidas:  'Saídas',
             fiados:  'Fiados',
             pedidos: 'Pedidos',
+            agenda: 'Agenda de entregas',
             contas: 'Contas',
             clientes: 'Clientes',
+            fornecedores: 'Fornecedores e compras',
             orcamentos: 'Orçamentos',
             catalogo: 'Catálogo',
             calculadoras: 'Calculadoras',
@@ -89,11 +91,17 @@
         let vendasFiadoTodas = [];
         let pedidos = [];
         let clientes = [];
+        let fornecedores = [];
+        let compras = [];
         let contas = [];
         let fechamentos = [];
         var editandoContaId = null;
         var editandoClienteId = null;
         var buscaClientesTxt = '';
+        var editandoFornecedorId = null;
+        var editandoCompraId = null;
+        var buscaFornecedoresTxt = '';
+        var buscaComprasTxt = '';
         let catalogo = [];
         let orcamentos = [];
         let itensOrcamento = [];
@@ -312,6 +320,7 @@
             document.getElementById('saidaCategoria').innerHTML = opcoesCategorias;
             document.getElementById('contaCategoria').innerHTML = opcoesCategorias;
             document.getElementById('contaVencimento').value = chaveData(hoje);
+            document.getElementById('compraData').value = chaveData(hoje);
 
             atualizarAvisoOffline();
             montarBotoesPagamento();
@@ -474,6 +483,8 @@
             escutarContas();
             escutarFechamentos();
             escutarClientes();
+            escutarFornecedores();
+            escutarCompras();
             escutarCatalogo();
             escutarOrcamentos();
         }
@@ -490,6 +501,8 @@
             contas = [];
             fechamentos = [];
             clientes = [];
+            fornecedores = [];
+            compras = [];
             catalogo = [];
             orcamentos = [];
             itensOrcamento = [];
@@ -501,6 +514,7 @@
                 errosMostrados.delete('pedidos');
                 pedidos = snap.docs.map(function (d) { return Object.assign({ id: d.id }, d.data()); });
                 renderPedidos();
+                renderAgenda();
                 renderClientes();
             }, tratarErro('pedidos'));
         }
@@ -514,6 +528,7 @@
                 renderCatalogo();
                 renderProdutos();
                 renderItensOrcamento();
+                atualizarOpcoesEstoqueCompra();
             }, tratarErro('catalogo'));
         }
         function escutarOrcamentos() {
@@ -751,6 +766,7 @@
             // de a coleção de clientes chegar. Sem redesenhar, o botão de
             // recibo/WhatsApp ficava com o link genérico de compartilhamento.
             if (document.getElementById('listaPedidos') && typeof renderPedidos === 'function') renderPedidos();
+            if (document.getElementById('listaAgenda') && typeof renderAgenda === 'function') renderAgenda();
             if (document.getElementById('listaVendas') && typeof renderEntradas === 'function') renderEntradas();
             if (document.getElementById('listaOrcamentos') && typeof renderOrcamentos === 'function') renderOrcamentos();
             if (document.getElementById('listaFiados') && typeof renderFiados === 'function') renderFiados();
@@ -867,6 +883,447 @@
                 mostrarToast('Cliente excluído.');
             }).catch(function (err) { alert('Erro ao excluir cliente: ' + err.message); });
         }
+
+        // ---------- AGENDA DE ENTREGAS / FORNECEDORES / COMPRAS (Passo 40) ----------
+        function diasParaEntrega(pedido) {
+            var partes = String(pedido && pedido.entrega || '').split('-').map(Number);
+            if (partes.length !== 3 || !partes[0] || !partes[1] || !partes[2]) return null;
+            var destino = new Date(partes[0], partes[1] - 1, partes[2]);
+            if (destino.getFullYear() !== partes[0] || destino.getMonth() !== partes[1] - 1 || destino.getDate() !== partes[2]) return null;
+            var hoje = new Date(); hoje.setHours(0, 0, 0, 0);
+            return Math.round((destino - hoje) / 86400000);
+        }
+        function textoPrazoAgenda(dias) {
+            if (dias === null) return 'Sem data de entrega';
+            if (dias < 0) return '⚠️ Atrasado há ' + Math.abs(dias) + ' dia(s)';
+            if (dias === 0) return '⚠️ Entrega hoje';
+            if (dias === 1) return 'Entrega amanhã';
+            return 'Entrega em ' + dias + ' dia(s)';
+        }
+        function ordenarAgenda(a, b) {
+            var da = diasParaEntrega(a), db = diasParaEntrega(b);
+            var va = da === null ? 99999 : da, vb = db === null ? 99999 : db;
+            if (va !== vb) return va - vb;
+            var horaA = a.horaEntrega || '99:99', horaB = b.horaEntrega || '99:99';
+            if (horaA !== horaB) return horaA < horaB ? -1 : 1;
+            var prioridades = { urgente: 0, alta: 1, normal: 2 };
+            var pa = prioridades[a.prioridade] == null ? 2 : prioridades[a.prioridade];
+            var pb = prioridades[b.prioridade] == null ? 2 : prioridades[b.prioridade];
+            if (pa !== pb) return pa - pb;
+            return String(a.cliente || '').localeCompare(String(b.cliente || ''), 'pt-BR');
+        }
+        function cardAgenda(p) {
+            var dias = diasParaEntrega(p);
+            var restante = restantePedidoCent(p);
+            var whatsapp = linkWhatsAppCliente(p.cliente, '', 'WhatsApp');
+            return '<article class="input-bg border rounded-2xl p-3 mb-2 min-w-0">' +
+                '<div class="flex flex-wrap justify-between gap-2 min-w-0">' +
+                    '<div class="flex-1 min-w-0"><div class="font-black text-sm break-words">' + escapeHtml(p.cliente || 'Sem cliente') + ' — ' + escapeHtml(p.obs || '') + '</div>' +
+                    '<div class="text-[11px] text-subtle font-bold mt-0.5 break-words">' + escapeHtml(textoPrazoAgenda(dias)) + ' · ' + escapeHtml(formatarEntrega(p.entrega)) + (p.horaEntrega ? ' às ' + escapeHtml(p.horaEntrega) : '') + ' · ' + escapeHtml(nomeStatusPedido(p.status)) + ' · ' + escapeHtml(nomeEtapaPedido(p.etapa)) + ' · Prioridade: ' + escapeHtml(nomePrioridadePedido(p.prioridade)) + '</div></div>' +
+                    '<div class="font-mono font-black break-words">' + (restante > 0 ? 'Falta ' + formatarReais(restante) : 'Pago') + '</div>' +
+                '</div>' +
+                '<div class="flex flex-wrap gap-2 mt-3 min-w-0">' +
+                    '<button type="button" onclick="trocarAba(\'pedidos\')" class="input-bg border text-xs font-bold px-3 py-2 rounded-xl">Abrir em Pedidos</button>' + whatsapp +
+                '</div></article>';
+        }
+        function renderAgenda() {
+            var alvo = document.getElementById('listaAgenda');
+            var abertos = pedidos.filter(function (p) { return p.status === 'pendente' || p.status === 'pronto'; }).slice().sort(ordenarAgenda);
+            var grupos = [
+                { titulo: 'Atrasados', itens: abertos.filter(function (p) { var d = diasParaEntrega(p); return d !== null && d < 0; }) },
+                { titulo: 'Hoje', itens: abertos.filter(function (p) { return diasParaEntrega(p) === 0; }) },
+                { titulo: 'Amanhã', itens: abertos.filter(function (p) { return diasParaEntrega(p) === 1; }) },
+                { titulo: 'Próximos 7 dias', itens: abertos.filter(function (p) { var d = diasParaEntrega(p); return d !== null && d >= 2 && d <= 7; }) },
+                { titulo: 'Depois de 7 dias', itens: abertos.filter(function (p) { var d = diasParaEntrega(p); return d !== null && d > 7; }) },
+                { titulo: 'Sem data', itens: abertos.filter(function (p) { return diasParaEntrega(p) === null; }) }
+            ];
+            var atrasados = grupos[0].itens.length, hoje = grupos[1].itens.length, amanha = grupos[2].itens.length;
+            var resumo = document.getElementById('resumoAgenda');
+            if (resumo) resumo.textContent = abertos.length + ' aberto(s) · ' + atrasados + ' atrasado(s) · ' + hoje + ' hoje · ' + amanha + ' amanhã';
+            var alerta = document.getElementById('alertaAgenda');
+            if (alerta) {
+                var mostrar = atrasados || hoje || amanha;
+                alerta.classList.toggle('hidden-app', !mostrar);
+                alerta.innerHTML = mostrar ? '<div class="flex flex-wrap items-center justify-between gap-2 min-w-0"><div class="min-w-0"><div class="text-sm font-black break-words">📦 Entregas precisando de atenção</div><div class="text-xs text-subtle mt-1 break-words">' + atrasados + ' atrasada(s) · ' + hoje + ' hoje · ' + amanha + ' amanhã</div></div><button type="button" onclick="trocarAba(\'agenda\')" class="accent-bg text-white text-xs font-bold px-3 py-2 rounded-xl">Ver agenda</button></div>' : '';
+            }
+            if (!alvo) return;
+            if (!abertos.length) {
+                alvo.innerHTML = '<div class="py-8 text-center text-subtle text-xs italic">Nenhum pedido aberto para entregar.</div>';
+                return;
+            }
+            alvo.innerHTML = grupos.filter(function (g) { return g.itens.length; }).map(function (g) {
+                return '<h4 class="text-xs font-black uppercase tracking-wider text-subtle mt-4 mb-2">' + escapeHtml(g.titulo) + ' (' + g.itens.length + ')</h4>' + g.itens.map(cardAgenda).join('');
+            }).join('');
+        }
+
+        function escutarFornecedores() {
+            cancelar('fornecedores');
+            unsubs.fornecedores = db.collection('fornecedores').onSnapshot(function (snap) {
+                errosMostrados.delete('fornecedores');
+                fornecedores = snap.docs.map(function (d) { return Object.assign({ id: d.id }, d.data()); })
+                    .sort(function (a, b) { return String(a.nome || '').localeCompare(String(b.nome || ''), 'pt-BR'); });
+                renderFornecedores();
+                atualizarAutocompleteFornecedores();
+                atualizarUltimoPrecoCompra();
+            }, tratarErro('fornecedores'));
+        }
+        function escutarCompras() {
+            cancelar('compras');
+            unsubs.compras = db.collection('compras').onSnapshot(function (snap) {
+                errosMostrados.delete('compras');
+                compras = snap.docs.map(function (d) { return Object.assign({ id: d.id }, d.data()); });
+                renderCompras();
+                renderFornecedores();
+                atualizarUltimoPrecoCompra();
+            }, tratarErro('compras'));
+        }
+        function normalizarNomeFornecedor(nome) {
+            return normalizarBusca(nome || '').replace(/\s+/g, ' ').trim();
+        }
+        function fornecedorPorNome(nome) {
+            var alvo = normalizarNomeFornecedor(nome);
+            if (!alvo) return null;
+            var encontrados = fornecedores.filter(function (f) { return normalizarNomeFornecedor(f.nome) === alvo; });
+            return encontrados.length === 1 ? encontrados[0] : null;
+        }
+        function atualizarAutocompleteFornecedores() {
+            var lista = document.getElementById('listaFornecedoresAutocomplete');
+            if (!lista) return;
+            lista.innerHTML = fornecedores.map(function (f) {
+                var detalhe = f.materiais || (f.telefone ? formatarTelefone(f.telefone) : '');
+                return '<option value="' + escapeHtml(f.nome || '') + '"' + (detalhe ? ' label="' + escapeHtml(detalhe) + '"' : '') + '></option>';
+            }).join('');
+        }
+        function comprasDoFornecedor(fornecedor) {
+            var alvo = normalizarNomeFornecedor(fornecedor && fornecedor.nome);
+            return compras.filter(function (c) {
+                return (fornecedor && c.fornecedorId && c.fornecedorId === fornecedor.id) || normalizarNomeFornecedor(c.fornecedor) === alvo;
+            }).slice().sort(function (a, b) {
+                return String(b.dataCompra || '').localeCompare(String(a.dataCompra || '')) || String(b.criado || '').localeCompare(String(a.criado || ''));
+            });
+        }
+        function precoUnitarioCompraCent(c) {
+            var qtd = Number(c && c.quantidade) || 0;
+            return qtd > 0 ? Math.round(toCentavos(c.valorTotal) / qtd) : 0;
+        }
+        function formatarQuantidadeCompra(qtd) {
+            var n = Number(qtd) || 0;
+            return n.toLocaleString('pt-BR', { maximumFractionDigits: 3 });
+        }
+        function renderFornecedores() {
+            var alvo = document.getElementById('listaFornecedores');
+            if (!alvo) return;
+            var termo = normalizarBusca(buscaFornecedoresTxt || '');
+            var lista = fornecedores.filter(function (f) {
+                return !termo || normalizarBusca((f.nome || '') + ' ' + (f.telefone || '') + ' ' + (f.materiais || '') + ' ' + (f.obs || '')).indexOf(termo) >= 0;
+            });
+            var qtd = document.getElementById('qtdFornecedores');
+            if (qtd) qtd.textContent = fornecedores.length + ' fornecedor(es)';
+            if (!lista.length) {
+                alvo.innerHTML = '<p class="text-sm text-subtle py-4 text-center">' + (fornecedores.length ? 'Nenhum fornecedor encontrado.' : 'Nenhum fornecedor cadastrado ainda.') + '</p>';
+                return;
+            }
+            alvo.innerHTML = lista.map(function (f) {
+                var historico = comprasDoFornecedor(f);
+                var total = historico.reduce(function (acc, c) { return acc + toCentavos(c.valorTotal); }, 0);
+                var ultima = historico[0];
+                var resumo = historico.length + ' compra(s) · total ' + formatarReais(total);
+                if (ultima) resumo += ' · última: ' + ultima.material + ' em ' + formatarEntrega(ultima.dataCompra) + ' · ' + formatarReais(toCentavos(ultima.valorTotal)) + ' (' + formatarReais(precoUnitarioCompraCent(ultima)) + '/un.)';
+                var whatsapp = telefoneWhatsApp(f.telefone);
+                return '<div class="flex flex-wrap items-center gap-3 py-3 border-b border-subtle last:border-b-0 min-w-0">' +
+                    '<div class="flex-1 min-w-0"><div class="text-sm font-black break-words">' + escapeHtml(f.nome || '') + '</div>' +
+                    '<div class="text-xs text-subtle mt-0.5 break-words">' + escapeHtml(f.telefone ? formatarTelefone(f.telefone) : 'Sem telefone') + (f.materiais ? ' · ' + escapeHtml(f.materiais) : '') + (f.obs ? ' · ' + escapeHtml(f.obs) : '') + '</div>' +
+                    '<div class="text-[11px] text-subtle mt-1 break-words">' + escapeHtml(resumo) + '</div></div>' +
+                    '<div class="flex flex-wrap gap-2 min-w-0">' +
+                        (whatsapp ? '<a href="https://wa.me/' + whatsapp + '" target="_blank" rel="noopener" class="bg-emerald-600 text-white text-xs font-bold px-3 py-2 rounded-xl"><i class="fa-brands fa-whatsapp"></i> WhatsApp</a>' : '') +
+                        '<button type="button" data-id="' + escapeHtml(f.id) + '" class="btn-fornecedor-comprar input-bg border text-xs font-bold px-3 py-2 rounded-xl">Nova compra</button>' +
+                        '<button type="button" data-id="' + escapeHtml(f.id) + '" class="btn-fornecedor-editar input-bg border text-xs font-bold px-3 py-2 rounded-xl">Editar</button>' +
+                        '<button type="button" data-id="' + escapeHtml(f.id) + '" class="btn-fornecedor-excluir input-bg border text-xs font-bold px-3 py-2 rounded-xl text-red-500">Excluir</button>' +
+                    '</div></div>';
+            }).join('');
+        }
+        function limparFormularioFornecedor() {
+            editandoFornecedorId = null;
+            ['fornecedorNome', 'fornecedorTelefone', 'fornecedorMateriais', 'fornecedorObs'].forEach(function (id) {
+                var el = document.getElementById(id); if (el) el.value = '';
+            });
+            var btn = document.getElementById('btnSalvarFornecedor');
+            if (btn) btn.innerHTML = '<i class="fa-solid fa-truck"></i> Salvar fornecedor';
+            var cancelarBtn = document.getElementById('btnCancelarFornecedor');
+            if (cancelarBtn) cancelarBtn.classList.add('hidden-app');
+        }
+        function salvarFornecedor(event) {
+            event.preventDefault();
+            var nome = document.getElementById('fornecedorNome').value.trim();
+            var telefone = somenteDigitos(document.getElementById('fornecedorTelefone').value);
+            var materiais = document.getElementById('fornecedorMateriais').value.trim();
+            var obs = document.getElementById('fornecedorObs').value.trim();
+            if (!nome) { alert('Informe o nome do fornecedor.'); return; }
+            if (telefone && [10, 11, 12, 13].indexOf(telefone.length) === -1) { alert('Confira o telefone: informe DDD + número.'); return; }
+            var duplicado = fornecedores.find(function (f) {
+                return f.id !== editandoFornecedorId && normalizarNomeFornecedor(f.nome) === normalizarNomeFornecedor(nome);
+            });
+            if (duplicado) { alert('Já existe um fornecedor com esse nome. Edite o cadastro existente.'); return; }
+            var existente = editandoFornecedorId ? fornecedores.find(function (f) { return f.id === editandoFornecedorId; }) : null;
+            var dados = {
+                nome: nome, telefone: telefone, materiais: materiais, obs: obs,
+                criado: existente && existente.criado ? existente.criado : new Date().toISOString(),
+                autor: (auth.currentUser && auth.currentUser.email) || ''
+            };
+            var editando = !!editandoFornecedorId;
+            var operacao = editandoFornecedorId
+                ? db.collection('fornecedores').doc(editandoFornecedorId).update(dados)
+                : db.collection('fornecedores').add(dados);
+            operacao.then(function () {
+                limparFormularioFornecedor();
+                mostrarToast(editando ? 'Fornecedor atualizado.' : 'Fornecedor salvo.');
+            }).catch(function (err) { alert('Erro ao salvar fornecedor: ' + err.message); });
+        }
+        function editarFornecedor(id) {
+            var f = fornecedores.find(function (item) { return item.id === id; });
+            if (!f) return;
+            editandoFornecedorId = id;
+            document.getElementById('fornecedorNome').value = f.nome || '';
+            document.getElementById('fornecedorTelefone').value = f.telefone ? formatarTelefone(f.telefone) : '';
+            document.getElementById('fornecedorMateriais').value = f.materiais || '';
+            document.getElementById('fornecedorObs').value = f.obs || '';
+            document.getElementById('btnSalvarFornecedor').innerHTML = '<i class="fa-solid fa-floppy-disk"></i> Salvar alterações';
+            document.getElementById('btnCancelarFornecedor').classList.remove('hidden-app');
+            document.getElementById('formFornecedor').scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+        function excluirFornecedor(id) {
+            var f = fornecedores.find(function (item) { return item.id === id; });
+            if (!f) return;
+            if (!confirm('Excluir o cadastro de ' + f.nome + '? As compras antigas não serão apagadas.')) return;
+            db.collection('fornecedores').doc(id).delete().then(function () {
+                if (editandoFornecedorId === id) limparFormularioFornecedor();
+                mostrarToast('Fornecedor excluído.');
+            }).catch(function (err) { alert('Erro ao excluir fornecedor: ' + err.message); });
+        }
+        function novaCompraFornecedor(id) {
+            var f = fornecedores.find(function (item) { return item.id === id; });
+            if (!f) return;
+            limparFormularioCompra();
+            document.getElementById('compraFornecedor').value = f.nome || '';
+            atualizarUltimoPrecoCompra();
+            document.getElementById('formCompra').scrollIntoView({ behavior: 'smooth', block: 'start' });
+            document.getElementById('compraMaterial').focus();
+        }
+
+        function atualizarOpcoesEstoqueCompra() {
+            var select = document.getElementById('compraItemCatalogo');
+            if (!select) return;
+            var atual = select.value;
+            var itens = catalogo.filter(function (item) { return item.controlarEstoque; });
+            select.innerHTML = '<option value="">Selecione o item com estoque controlado</option>' + itens.map(function (item) {
+                return '<option value="' + escapeHtml(item.id) + '">' + escapeHtml(item.nome || '') + ' · estoque ' + estoqueAtualItem(item) + '</option>';
+            }).join('');
+            if (itens.some(function (item) { return item.id === atual; })) select.value = atual;
+        }
+        function atualizarCampoEstoqueCompra() {
+            var campo = document.getElementById('campoEstoqueCompra');
+            var marcado = document.getElementById('compraEntradaEstoque').checked;
+            if (campo) campo.classList.toggle('hidden-app', !marcado);
+            if (marcado) atualizarOpcoesEstoqueCompra();
+        }
+        function ultimaCompraParecida(fornecedorNome, material, ignorarId) {
+            var alvoFornecedor = normalizarNomeFornecedor(fornecedorNome);
+            var alvoMaterial = normalizarBusca(material || '').replace(/\s+/g, ' ').trim();
+            if (!alvoFornecedor || !alvoMaterial) return null;
+            var fornecedor = fornecedorPorNome(fornecedorNome);
+            return compras.filter(function (c) {
+                return c.id !== ignorarId && ((fornecedor && c.fornecedorId === fornecedor.id) || normalizarNomeFornecedor(c.fornecedor) === alvoFornecedor) &&
+                    normalizarBusca(c.material || '').replace(/\s+/g, ' ').trim() === alvoMaterial;
+            }).sort(function (a, b) {
+                return String(b.dataCompra || '').localeCompare(String(a.dataCompra || '')) || String(b.criado || '').localeCompare(String(a.criado || ''));
+            })[0] || null;
+        }
+        function atualizarUltimoPrecoCompra() {
+            var alvo = document.getElementById('ultimoPrecoCompra');
+            if (!alvo) return;
+            var fornecedorEl = document.getElementById('compraFornecedor');
+            var materialEl = document.getElementById('compraMaterial');
+            if (!fornecedorEl || !materialEl) { alvo.textContent = ''; return; }
+            var ultima = ultimaCompraParecida(fornecedorEl.value, materialEl.value, editandoCompraId);
+            alvo.textContent = ultima
+                ? 'Último preço deste material neste fornecedor: ' + formatarReais(toCentavos(ultima.valorTotal)) + ' por ' + formatarQuantidadeCompra(ultima.quantidade) + ' (' + formatarReais(precoUnitarioCompraCent(ultima)) + '/un.) em ' + formatarEntrega(ultima.dataCompra) + '.'
+                : '';
+        }
+        function limparFormularioCompra() {
+            editandoCompraId = null;
+            ['compraFornecedor', 'compraMaterial', 'compraQuantidade', 'compraValor', 'compraObs'].forEach(function (id) {
+                var el = document.getElementById(id); if (el) el.value = '';
+            });
+            document.getElementById('compraData').value = chaveData(new Date());
+            document.getElementById('compraPagamento').value = 'pix';
+            document.getElementById('compraLancarSaida').checked = true;
+            document.getElementById('compraEntradaEstoque').checked = false;
+            document.getElementById('compraItemCatalogo').value = '';
+            atualizarCampoEstoqueCompra();
+            atualizarUltimoPrecoCompra();
+            document.getElementById('btnSalvarCompra').innerHTML = '<i class="fa-solid fa-cart-shopping"></i> Salvar compra';
+            document.getElementById('btnCancelarCompra').classList.add('hidden-app');
+        }
+        function dadosSaidaCompra(compra) {
+            var partes = String(compra.dataCompra || '').split('-').map(Number);
+            var data = partes.length === 3 ? new Date(partes[0], partes[1] - 1, partes[2], 12, 0, 0).toISOString() : new Date().toISOString();
+            return {
+                valor: compra.valorTotal,
+                obs: ('Compra: ' + compra.material + ' — ' + compra.fornecedor).slice(0, 200),
+                categoria: 'material',
+                forma: compra.pagamento === 'dinheiro' ? 'dinheiro' : 'outro',
+                data: data,
+                autor: (auth.currentUser && auth.currentUser.email) || ''
+            };
+        }
+        function aplicarDeltasEstoqueCompra(batch, deltas) {
+            Object.keys(deltas).forEach(function (itemId) {
+                var delta = deltas[itemId];
+                if (!delta) return;
+                var item = itemCatalogoPorId(itemId);
+                if (!item || !item.controlarEstoque) return;
+                batch.update(db.collection('catalogo').doc(itemId), {
+                    estoqueAtual: Math.max(0, estoqueAtualItem(item) + delta)
+                });
+            });
+        }
+        function salvarCompra(event) {
+            event.preventDefault();
+            var fornecedorNome = document.getElementById('compraFornecedor').value.trim();
+            var material = document.getElementById('compraMaterial').value.trim();
+            var quantidade = parseValor(document.getElementById('compraQuantidade').value);
+            var valorTotal = parseValor(document.getElementById('compraValor').value);
+            var dataCompra = document.getElementById('compraData').value;
+            var pagamento = document.getElementById('compraPagamento').value;
+            var obs = document.getElementById('compraObs').value.trim();
+            var lancarSaida = document.getElementById('compraLancarSaida').checked;
+            var entradaEstoque = document.getElementById('compraEntradaEstoque').checked;
+            var itemCatalogoId = entradaEstoque ? document.getElementById('compraItemCatalogo').value : '';
+            if (!fornecedorNome || !material || !isFinite(quantidade) || quantidade <= 0 || !isFinite(valorTotal) || valorTotal <= 0 || !dataCompra) {
+                alert('Informe fornecedor, material, quantidade, valor total e data da compra.'); return;
+            }
+            if (['pix', 'dinheiro', 'cartao'].indexOf(pagamento) === -1) pagamento = 'pix';
+            var itemEstoque = itemCatalogoId ? itemCatalogoPorId(itemCatalogoId) : null;
+            if (entradaEstoque && (!itemEstoque || !itemEstoque.controlarEstoque)) {
+                alert('Selecione um item do catálogo com estoque controlado, ou desmarque a entrada no estoque.'); return;
+            }
+            if (entradaEstoque && Math.floor(quantidade) !== quantidade) {
+                alert('Para dar entrada no estoque, a quantidade precisa ser um número inteiro.'); return;
+            }
+            var fornecedor = fornecedorPorNome(fornecedorNome);
+            var existente = editandoCompraId ? compras.find(function (c) { return c.id === editandoCompraId; }) : null;
+            var compraRef = editandoCompraId ? db.collection('compras').doc(editandoCompraId) : db.collection('compras').doc();
+            var saidaId = existente && existente.saidaId ? existente.saidaId : '';
+            if (lancarSaida && !saidaId) saidaId = db.collection('saidas').doc().id;
+            if (!lancarSaida) saidaId = '';
+            var dados = {
+                fornecedor: fornecedorNome,
+                fornecedorId: fornecedor ? fornecedor.id : '',
+                material: material,
+                quantidade: Math.round(quantidade * 1000) / 1000,
+                valorTotal: Math.round(valorTotal * 100) / 100,
+                dataCompra: dataCompra,
+                pagamento: pagamento,
+                obs: obs,
+                lancarSaida: lancarSaida,
+                saidaId: saidaId,
+                itemCatalogoId: entradaEstoque ? itemCatalogoId : '',
+                estoqueAplicado: entradaEstoque,
+                estoqueQuantidade: entradaEstoque ? Math.floor(quantidade) : 0,
+                criado: existente && existente.criado ? existente.criado : new Date().toISOString(),
+                autor: (auth.currentUser && auth.currentUser.email) || ''
+            };
+            var batch = db.batch();
+            batch.set(compraRef, dados);
+            if (lancarSaida) batch.set(db.collection('saidas').doc(saidaId), dadosSaidaCompra(dados));
+            else if (existente && existente.saidaId) batch.delete(db.collection('saidas').doc(existente.saidaId));
+            var deltas = {};
+            if (existente && existente.estoqueAplicado && existente.itemCatalogoId) {
+                deltas[existente.itemCatalogoId] = (deltas[existente.itemCatalogoId] || 0) - Math.max(0, Math.floor(Number(existente.estoqueQuantidade) || 0));
+            }
+            if (dados.estoqueAplicado && dados.itemCatalogoId) {
+                deltas[dados.itemCatalogoId] = (deltas[dados.itemCatalogoId] || 0) + dados.estoqueQuantidade;
+            }
+            aplicarDeltasEstoqueCompra(batch, deltas);
+            var editando = !!editandoCompraId;
+            batch.commit().then(function () {
+                limparFormularioCompra();
+                mostrarToast(editando ? 'Compra atualizada.' : 'Compra salva.');
+            }).catch(function (err) { alert('Erro ao salvar a compra: ' + err.message); });
+        }
+        function editarCompra(id) {
+            var c = compras.find(function (item) { return item.id === id; });
+            if (!c) return;
+            editandoCompraId = id;
+            document.getElementById('compraFornecedor').value = c.fornecedor || '';
+            document.getElementById('compraMaterial').value = c.material || '';
+            document.getElementById('compraQuantidade').value = String(c.quantidade == null ? '' : c.quantidade).replace('.', ',');
+            document.getElementById('compraValor').value = Number(c.valorTotal || 0).toFixed(2).replace('.', ',');
+            document.getElementById('compraData').value = c.dataCompra || chaveData(new Date());
+            document.getElementById('compraPagamento').value = c.pagamento || 'pix';
+            document.getElementById('compraObs').value = c.obs || '';
+            document.getElementById('compraLancarSaida').checked = !!c.lancarSaida;
+            document.getElementById('compraEntradaEstoque').checked = !!c.estoqueAplicado;
+            atualizarOpcoesEstoqueCompra();
+            document.getElementById('compraItemCatalogo').value = c.itemCatalogoId || '';
+            atualizarCampoEstoqueCompra();
+            atualizarUltimoPrecoCompra();
+            document.getElementById('btnSalvarCompra').innerHTML = '<i class="fa-solid fa-check"></i> Salvar alterações';
+            document.getElementById('btnCancelarCompra').classList.remove('hidden-app');
+            document.getElementById('formCompra').scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+        function excluirCompra(id) {
+            var c = compras.find(function (item) { return item.id === id; });
+            if (!c) return;
+            var aviso = 'Excluir a compra de "' + c.material + '"?';
+            if (c.saidaId) aviso += ' A saída vinculada também será removida.';
+            if (c.estoqueAplicado) aviso += ' A entrada de estoque será desfeita.';
+            if (!confirm(aviso)) return;
+            var batch = db.batch();
+            batch.delete(db.collection('compras').doc(id));
+            if (c.saidaId) batch.delete(db.collection('saidas').doc(c.saidaId));
+            var deltas = {};
+            if (c.estoqueAplicado && c.itemCatalogoId) deltas[c.itemCatalogoId] = -Math.max(0, Math.floor(Number(c.estoqueQuantidade) || 0));
+            aplicarDeltasEstoqueCompra(batch, deltas);
+            batch.commit().then(function () {
+                if (editandoCompraId === id) limparFormularioCompra();
+                mostrarToast('Compra excluída.');
+            }).catch(function (err) { alert('Erro ao excluir a compra: ' + err.message); });
+        }
+        function renderCompras() {
+            var alvo = document.getElementById('listaCompras');
+            if (!alvo) return;
+            var termo = normalizarBusca(buscaComprasTxt || '');
+            var lista = compras.filter(function (c) {
+                return !termo || normalizarBusca((c.fornecedor || '') + ' ' + (c.material || '') + ' ' + (c.obs || '')).indexOf(termo) >= 0;
+            }).slice().sort(function (a, b) {
+                return String(b.dataCompra || '').localeCompare(String(a.dataCompra || '')) || String(b.criado || '').localeCompare(String(a.criado || ''));
+            });
+            var resumo = document.getElementById('resumoCompras');
+            if (resumo) resumo.textContent = lista.length + ' compra(s) · ' + formatarReais(lista.reduce(function (acc, c) { return acc + toCentavos(c.valorTotal); }, 0));
+            if (!lista.length) {
+                alvo.innerHTML = '<p class="text-sm text-subtle py-4 text-center">' + (compras.length ? 'Nenhuma compra encontrada.' : 'Nenhuma compra registrada ainda.') + '</p>';
+                return;
+            }
+            alvo.innerHTML = lista.map(function (c) {
+                var item = c.itemCatalogoId ? itemCatalogoPorId(c.itemCatalogoId) : null;
+                var vinculos = [];
+                if (c.saidaId) vinculos.push('saída vinculada');
+                if (c.estoqueAplicado) vinculos.push('estoque +' + Math.floor(Number(c.estoqueQuantidade) || 0) + (item ? ' em ' + item.nome : ''));
+                return '<article class="input-bg border rounded-2xl p-3 mb-2 min-w-0">' +
+                    '<div class="flex flex-wrap justify-between gap-2 min-w-0">' +
+                        '<div class="flex-1 min-w-0"><div class="font-black text-sm break-words">' + escapeHtml(c.material || '') + '</div>' +
+                        '<div class="text-[11px] text-subtle font-bold mt-0.5 break-words">' + escapeHtml(c.fornecedor || '') + ' · ' + escapeHtml(formatarEntrega(c.dataCompra)) + ' · ' + escapeHtml(nomePagamento(c.pagamento)) + ' · qtd. ' + escapeHtml(formatarQuantidadeCompra(c.quantidade)) + ' · ' + formatarReais(precoUnitarioCompraCent(c)) + '/un.' + (vinculos.length ? ' · ' + escapeHtml(vinculos.join(' · ')) : '') + '</div>' +
+                        (c.obs ? '<div class="text-xs text-subtle mt-1 break-words">' + escapeHtml(c.obs) + '</div>' : '') + '</div>' +
+                        '<div class="font-mono font-black break-words">' + formatarReais(toCentavos(c.valorTotal)) + '</div>' +
+                    '</div>' +
+                    '<div class="flex flex-wrap gap-2 mt-3 min-w-0">' +
+                        '<button type="button" data-id="' + escapeHtml(c.id) + '" class="btn-compra-editar input-bg border text-xs font-bold px-3 py-2 rounded-xl"><i class="fa-solid fa-pen"></i> Editar</button>' +
+                        '<button type="button" data-id="' + escapeHtml(c.id) + '" class="btn-compra-excluir input-bg border text-xs font-bold px-3 py-2 rounded-xl" style="color:#dc2626"><i class="fa-solid fa-trash-can"></i> Excluir</button>' +
+                    '</div></article>';
+            }).join('');
+        }
+
         function nomeStatusPedido(status) {
             return { pendente: 'Pendente', pronto: 'Pronto', entregue: 'Entregue', cancelado: 'Cancelado' }[status] || status || 'Pendente';
         }
@@ -2499,7 +2956,7 @@
             if (isNaN(d)) return '';
             return pad(d.getDate()) + '/' + pad(d.getMonth() + 1) + '/' + d.getFullYear();
         }
-        var COLECOES_BACKUP = ['vendas', 'saidas', 'produtos', 'pedidos', 'contas', 'fechamentos', 'clientes', 'catalogo', 'orcamentos'];
+        var COLECOES_BACKUP = ['vendas', 'saidas', 'produtos', 'pedidos', 'contas', 'fechamentos', 'clientes', 'fornecedores', 'compras', 'catalogo', 'orcamentos'];
         var backupParaRestaurar = null;
         function obterDadosBackup() {
             return Promise.all(COLECOES_BACKUP.map(function (c) { return db.collection(c).get(); })).then(function (snaps) {
@@ -2522,7 +2979,7 @@
             setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
         }
         function resumoBackup(dados) {
-            return dados.vendas.length + ' venda(s), ' + dados.saidas.length + ' saída(s), ' + dados.produtos.length + ' produto(s), ' + dados.pedidos.length + ' pedido(s), ' + (dados.contas ? dados.contas.length : 0) + ' conta(s), ' + (dados.fechamentos ? dados.fechamentos.length : 0) + ' fechamento(s), ' + dados.clientes.length + ' cliente(s), ' + dados.catalogo.length + ' item(ns) do catálogo, ' + dados.orcamentos.length + ' orçamento(s)';
+            return dados.vendas.length + ' venda(s), ' + dados.saidas.length + ' saída(s), ' + dados.produtos.length + ' produto(s), ' + dados.pedidos.length + ' pedido(s), ' + (dados.contas ? dados.contas.length : 0) + ' conta(s), ' + (dados.fechamentos ? dados.fechamentos.length : 0) + ' fechamento(s), ' + dados.clientes.length + ' cliente(s), ' + (dados.fornecedores ? dados.fornecedores.length : 0) + ' fornecedor(es), ' + (dados.compras ? dados.compras.length : 0) + ' compra(s), ' + dados.catalogo.length + ' item(ns) do catálogo, ' + dados.orcamentos.length + ' orçamento(s)';
         }
         function baixarBackupCompleto(btn) {
             if (btn) { btn.disabled = true; btn.textContent = 'A preparar backup...'; }
@@ -2664,6 +3121,43 @@
                         d.criado = dataBackup(d.criado, agora);
                         d.autor = typeof d.autor === 'string' ? d.autor : autorAtual;
                         if (!textoValidoBackup(d.nome, 100, true) || d.telefone.length > 13 || d.obs.length > 300) erros.push('clientes[' + indice + '] está incompleto ou inválido.');
+                    } else if (colecao === 'fornecedores') {
+                        d = {
+                            nome: textoBackup(d.nome, 100, 'Fornecedor restaurado'),
+                            telefone: somenteDigitos(d.telefone).slice(0, 13),
+                            materiais: textoBackup(d.materiais, 300, ''),
+                            obs: textoBackup(d.obs, 300, ''),
+                            criado: dataBackup(d.criado, agora),
+                            autor: typeof d.autor === 'string' ? d.autor.slice(0, 200) : autorAtual
+                        };
+                        if (!textoValidoBackup(d.nome, 100, true) || d.telefone.length > 13) erros.push('fornecedores[' + indice + '] está incompleto ou inválido.');
+                    } else if (colecao === 'compras') {
+                        var dataCompraBackup = typeof d.dataCompra === 'string' && d.dataCompra ? d.dataCompra.slice(0, 10) : dataBackup(d.data || d.criado, agora).slice(0, 10);
+                        var pagamentoCompra = pagamentoBackup(d.pagamento || d.formaPagamento);
+                        if (pagamentoCompra === 'fiado') pagamentoCompra = 'pix';
+                        var estoqueQuantidadeBackup = Math.max(0, Math.floor(numeroBackup(d.estoqueQuantidade) || 0));
+                        var itemCatalogoBackup = textoBackup(d.itemCatalogoId, 128, '');
+                        var estoqueAplicadoBackup = d.estoqueAplicado === true && !!itemCatalogoBackup && estoqueQuantidadeBackup > 0;
+                        var saidaIdBackup = textoBackup(d.saidaId, 128, '');
+                        d = {
+                            fornecedor: textoBackup(d.fornecedor, 100, 'Fornecedor restaurado'),
+                            fornecedorId: textoBackup(d.fornecedorId, 128, ''),
+                            material: textoBackup(d.material || d.descricao, 200, 'Compra restaurada'),
+                            quantidade: numeroBackup(d.quantidade),
+                            valorTotal: numeroBackup(d.valorTotal != null ? d.valorTotal : d.valor),
+                            dataCompra: dataCompraBackup,
+                            pagamento: pagamentoCompra,
+                            obs: textoBackup(d.obs, 300, ''),
+                            lancarSaida: d.lancarSaida === true || !!saidaIdBackup,
+                            saidaId: saidaIdBackup,
+                            itemCatalogoId: estoqueAplicadoBackup ? itemCatalogoBackup : '',
+                            estoqueAplicado: estoqueAplicadoBackup,
+                            estoqueQuantidade: estoqueAplicadoBackup ? estoqueQuantidadeBackup : 0,
+                            criado: dataBackup(d.criado, agora),
+                            autor: typeof d.autor === 'string' ? d.autor.slice(0, 200) : autorAtual
+                        };
+                        if (d.lancarSaida && !d.saidaId) d.lancarSaida = false;
+                        if (!textoValidoBackup(d.fornecedor, 100, true) || !textoValidoBackup(d.material, 200, true) || !numeroValidoBackup(d.quantidade) || !numeroValidoBackup(d.valorTotal) || d.dataCompra.length !== 10) erros.push('compras[' + indice + '] está incompleta ou inválida.');
                     } else if (colecao === 'catalogo') {
                         d.nome = textoBackup(d.nome, 100, 'Item restaurado');
                         d.descricao = textoBackup(d.descricao, 500, '');
@@ -3258,6 +3752,16 @@
             if (b) { editarConta(b.dataset.id); return; }
             b = e.target.closest('.btn-conta-excluir');
             if (b) { excluirConta(b.dataset.id); return; }
+            b = e.target.closest('.btn-fornecedor-comprar');
+            if (b) { novaCompraFornecedor(b.dataset.id); return; }
+            b = e.target.closest('.btn-fornecedor-editar');
+            if (b) { editarFornecedor(b.dataset.id); return; }
+            b = e.target.closest('.btn-fornecedor-excluir');
+            if (b) { excluirFornecedor(b.dataset.id); return; }
+            b = e.target.closest('.btn-compra-editar');
+            if (b) { editarCompra(b.dataset.id); return; }
+            b = e.target.closest('.btn-compra-excluir');
+            if (b) { excluirCompra(b.dataset.id); return; }
             b = e.target.closest('.btn-catalogo-rapido');
             if (b) {
                 var itemRapido = itemCatalogoPorId(b.dataset.id);
