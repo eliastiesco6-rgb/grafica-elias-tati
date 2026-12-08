@@ -2201,6 +2201,35 @@
         function numeroValidoBackup(valor, permitirZero) {
             return typeof valor === 'number' && isFinite(valor) && (permitirZero ? valor >= 0 : valor > 0);
         }
+
+        function numeroBackup(valor) {
+            if (typeof valor === 'number') return valor;
+            if (typeof valor === 'string') return Number(valor.replace(/\./g, '').replace(',', '.'));
+            return NaN;
+        }
+        function textoBackup(valor, maximo, padrao) {
+            var texto = typeof valor === 'string' ? valor.trim() : '';
+            if (!texto) texto = padrao || '';
+            return texto.slice(0, maximo);
+        }
+        function dataBackup(valor, padrao) {
+            if (typeof valor === 'string' && valor) return valor;
+            if (valor && typeof valor === 'object') {
+                var segundos = Number(valor.seconds != null ? valor.seconds : valor._seconds);
+                if (isFinite(segundos)) return new Date(segundos * 1000).toISOString();
+            }
+            return padrao;
+        }
+        function chaveBackup(valor) {
+            return String(valor || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase();
+        }
+        function pagamentoBackup(valor) {
+            var chave = chaveBackup(valor);
+            if (chave.indexOf('fiado') !== -1) return 'fiado';
+            if (chave.indexOf('dinheiro') !== -1) return 'dinheiro';
+            if (chave.indexOf('cart') !== -1) return 'cartao';
+            return 'pix';
+        }
         function validarERegularizarBackup(dados) {
             var erros = [];
             if (!dados || typeof dados !== 'object' || Array.isArray(dados)) return { erros: ['O arquivo não contém um objeto JSON de backup.'] };
@@ -2226,34 +2255,67 @@
                     ids[id] = true;
                     delete d.id;
                     if (colecao === 'vendas') {
+                        d.valor = numeroBackup(d.valor);
+                        d.obs = textoBackup(d.obs || d.descricao || d.cliente, 200, 'Venda restaurada');
+                        d.pagamento = pagamentoBackup(d.pagamento || d.formaPagamento);
+                        d.data = dataBackup(d.data || d.criado, agora);
                         d.autor = typeof d.autor === 'string' ? d.autor : autorAtual;
                         if (!numeroValidoBackup(d.valor) || !textoValidoBackup(d.obs, 200, true) || ['pix','dinheiro','cartao','fiado'].indexOf(d.pagamento) === -1 || typeof d.data !== 'string') erros.push('vendas[' + indice + '] está incompleta ou inválida.');
                     } else if (colecao === 'saidas') {
+                        d.valor = numeroBackup(d.valor);
+                        d.obs = textoBackup(d.obs || d.descricao, 200, 'Saída restaurada');
+                        var categoriaChave = chaveBackup(d.categoria);
+                        d.categoria = ['material','contas','pessoal','manutencao','outros'].indexOf(categoriaChave) !== -1 ? categoriaChave : 'outros';
+                        d.forma = chaveBackup(d.forma).indexOf('dinheiro') !== -1 ? 'dinheiro' : 'outro';
+                        d.data = dataBackup(d.data || d.criado, agora);
                         d.autor = typeof d.autor === 'string' ? d.autor : autorAtual;
                         if (!numeroValidoBackup(d.valor) || !textoValidoBackup(d.obs, 200, true) || ['material','contas','pessoal','manutencao','outros'].indexOf(d.categoria) === -1 || ['dinheiro','outro'].indexOf(d.forma) === -1 || typeof d.data !== 'string') erros.push('saidas[' + indice + '] está incompleta ou inválida.');
                     } else if (colecao === 'produtos') {
-                        d.criado = typeof d.criado === 'string' ? d.criado : agora;
+                        d.nome = textoBackup(d.nome, 100, 'Produto restaurado');
+                        d.preco = numeroBackup(d.preco != null ? d.preco : d.valor);
+                        d.criado = dataBackup(d.criado, agora);
                         if (!textoValidoBackup(d.nome, 100, true) || !numeroValidoBackup(d.preco)) erros.push('produtos[' + indice + '] está incompleto ou inválido.');
                     } else if (colecao === 'pedidos') {
+                        d.cliente = textoBackup(d.cliente, 100, 'Cliente restaurado');
+                        d.obs = textoBackup(d.obs || d.descricao, 200, 'Pedido restaurado');
+                        d.valor = numeroBackup(d.valor != null ? d.valor : d.total);
+                        d.data = dataBackup(d.data || d.criado, agora);
+                        var statusChave = chaveBackup(d.status);
+                        d.status = statusChave === 'concluido' || statusChave === 'entregue' ? 'entregue' : (['pendente','pronto','cancelado'].indexOf(statusChave) !== -1 ? statusChave : 'pendente');
+                        d.pagamento = pagamentoBackup(d.pagamento);
                         d.entrega = typeof d.entrega === 'string' ? d.entrega : '';
                         d.vendaId = typeof d.vendaId === 'string' ? d.vendaId : '';
                         d.autor = typeof d.autor === 'string' ? d.autor : autorAtual;
                         if (!textoValidoBackup(d.cliente, 100, true) || !textoValidoBackup(d.obs, 200, true) || !numeroValidoBackup(d.valor) || typeof d.data !== 'string' || ['pendente','pronto','entregue','cancelado'].indexOf(d.status) === -1 || ['pix','dinheiro','cartao','fiado'].indexOf(d.pagamento) === -1) erros.push('pedidos[' + indice + '] está incompleto ou inválido.');
                     } else if (colecao === 'clientes') {
-                        d.telefone = typeof d.telefone === 'string' ? d.telefone : '';
-                        d.obs = typeof d.obs === 'string' ? d.obs : '';
-                        d.criado = typeof d.criado === 'string' ? d.criado : agora;
+                        d.nome = textoBackup(d.nome, 100, 'Cliente restaurado');
+                        d.telefone = textoBackup(d.telefone, 13, '');
+                        d.obs = textoBackup(d.obs, 300, '');
+                        d.criado = dataBackup(d.criado, agora);
                         d.autor = typeof d.autor === 'string' ? d.autor : autorAtual;
                         if (!textoValidoBackup(d.nome, 100, true) || d.telefone.length > 13 || d.obs.length > 300) erros.push('clientes[' + indice + '] está incompleto ou inválido.');
                     } else if (colecao === 'catalogo') {
-                        d.descricao = typeof d.descricao === 'string' ? d.descricao : '';
-                        d.descontosQuantidade = Array.isArray(d.descontosQuantidade) ? d.descontosQuantidade : [];
-                        d.criado = typeof d.criado === 'string' ? d.criado : agora;
+                        d.nome = textoBackup(d.nome, 100, 'Item restaurado');
+                        d.descricao = textoBackup(d.descricao, 500, '');
+                        d.tipo = chaveBackup(d.tipo).indexOf('serv') !== -1 ? 'servico' : 'produto';
+                        d.preco = numeroBackup(d.preco != null ? d.preco : d.valor);
+                        if (typeof d.codigoBarras !== 'string' || d.codigoBarras.length !== 13) d.codigoBarras = gerarCodigoBarras();
+                        d.descontosQuantidade = Array.isArray(d.descontosQuantidade) ? d.descontosQuantidade.slice(0, 10) : [];
+                        d.criado = dataBackup(d.criado, agora);
                         d.autor = typeof d.autor === 'string' ? d.autor : autorAtual;
                         if (!textoValidoBackup(d.nome, 100, true) || d.descricao.length > 500 || ['produto','servico'].indexOf(d.tipo) === -1 || !numeroValidoBackup(d.preco) || typeof d.codigoBarras !== 'string' || d.codigoBarras.length !== 13 || d.descontosQuantidade.length > 10) erros.push('catalogo[' + indice + '] está incompleto ou inválido.');
                     } else if (colecao === 'orcamentos') {
+                        d.cliente = textoBackup(d.cliente, 100, 'Cliente restaurado');
+                        d.total = numeroBackup(d.total != null ? d.total : d.valor);
+                        d.subtotal = numeroBackup(d.subtotal);
+                        if (!isFinite(d.subtotal)) d.subtotal = d.total;
+                        d.descontoTotal = numeroBackup(d.descontoTotal);
+                        if (!isFinite(d.descontoTotal)) d.descontoTotal = Math.max(0, d.subtotal - d.total);
+                        if (!Array.isArray(d.itens) || !d.itens.length) d.itens = [{ nome: 'Item do orçamento', quantidade: 1, preco: d.total }];
+                        d.itens = d.itens.slice(0, 100);
+                        d.data = dataBackup(d.data || d.criado, agora);
                         d.validade = typeof d.validade === 'string' ? d.validade : '';
-                        d.obs = typeof d.obs === 'string' ? d.obs : '';
+                        d.obs = textoBackup(d.obs, 500, '');
                         d.status = ['aberto','aprovado','recusado'].indexOf(d.status) !== -1 ? d.status : 'aberto';
                         d.autor = typeof d.autor === 'string' ? d.autor : autorAtual;
                         if (!textoValidoBackup(d.cliente, 100, true) || !Array.isArray(d.itens) || !d.itens.length || d.itens.length > 100 || !numeroValidoBackup(d.subtotal, true) || !numeroValidoBackup(d.descontoTotal, true) || !numeroValidoBackup(d.total, true) || d.obs.length > 500 || typeof d.data !== 'string') erros.push('orcamentos[' + indice + '] está incompleto ou inválido.');
