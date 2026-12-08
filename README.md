@@ -96,7 +96,7 @@ e sincronizam com a nuvem quando a conexão volta.
   e fechamento de caixa, com autor e data.
 - **Ajustes:** temas azul/roxo/preto, opção para ativar ou desativar as
   animações, taxa de atualização atual do aparelho, instalação do app,
-  versão visível (Passo 48), lixeira/auditoria e backup completo em JSON
+  versão visível (Passo 49), lixeira/auditoria e backup completo em JSON
   com conferência de integridade e lembrete do último backup gerado.
 
 ## Visual e animações
@@ -166,9 +166,12 @@ desligadas.
      lixeira.
 - `sw.js` — service worker: deixa o app abrir offline e mais rápido,
   guardando no cache todos os scripts acima.
+- `testes.js` — testes automáticos do Passo 49. Não é carregado pelo
+  `index.html` nem entra no cache do PWA; serve só para conferir o código
+  no computador, com `node testes.js`.
 - `manifest.json`, `icon-192.png`, `icon-512.png` — instalação como app.
 
-## Desempenho e crescimento (Passo 48)
+## Desempenho, crescimento e testes (Passos 47–49)
 
 - **Paginação visual:** vendas e saídas do mês, pedidos, orçamentos
   salvos, contas, clientes, fornecedores, compras, fechamentos salvos,
@@ -200,6 +203,25 @@ desligadas.
   coleções ficarem grandes demais para carregar inteiras, o passo futuro
   é busca/consulta no servidor por período/status, sem esconder registro
   aberto ou antigo importante.
+- **Testes automáticos (Passo 49):** na raiz do repositório, rode
+  `node testes.js`. Não precisa instalar nada; a saída mostra cada teste
+  em português, a contagem de aprovados/falhados e retorna erro se algo
+  falhar. Os testes carregam os oito scripts reais na ordem do
+  `index.html`, com Firebase e tela falsos, sem rede e sem dados reais.
+  Cobrem leitura/formatação de dinheiro, fiado por recebimento (inclusive
+  legado quitado), lucro/reposição de 50% com centavo ímpar, estoque
+  compartilhado preto e branco/colorido com falta no controle, desconto
+  por quantidade, código de barras EAN-13, integridade do backup (aceita
+  íntegro, recusa valor/contagem/data alterados e aceita antigo com
+  aviso), paginação de 50 com busca de item antigo, escutas sob demanda
+  com logout e o cálculo do relatório de gestão.
+- **Limitações restantes:** as coleções operacionais citadas acima ainda
+  são carregadas inteiras porque alimentam alertas, saldos, estoque,
+  autocomplete e balcão; a paginação limita o desenho da tela, não essa
+  leitura. O arquivo JSON de backup continua sendo baixado só no
+  aparelho (o Firebase guarda apenas o lembrete de quando ele foi
+  gerado), e ainda não há busca no servidor para históricos muito
+  grandes.
 
 ## Tecnologia
 
@@ -435,6 +457,16 @@ desligadas.
   Orçamentos, Fornecedores e Caixa do dia e confirmar que carregam, e
   numa lista com mais de 50 itens usar **Mostrar mais** e uma busca por
   item antigo.
+
+- **Passo 49:** testes automáticos e revisão final do trabalho de
+  crescimento/código grande, sem mudar o comportamento do app. O novo
+  `testes.js` roda com `node testes.js`, sem instalar nada, e exercita o
+  código real dos oito scripts com Firebase/tela falsos: dinheiro, fiado
+  por recebimento, lucro/reposição de 50%, estoque compartilhado,
+  desconto por quantidade, EAN-13, integridade do backup, paginação,
+  escutas sob demanda e relatório de gestão. Para testar no app:
+  atualizar (Ajustes deve mostrar Passo 49) e conferir abertura e uso
+  normal; os testes em si rodam no computador, não no celular.
 
 ## Revisão final do Passo 42
 

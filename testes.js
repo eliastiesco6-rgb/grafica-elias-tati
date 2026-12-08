@@ -1,0 +1,601 @@
+// Testes automáticos da Gráfica e Papelaria Elias & Tati (Passo 49).
+//
+// Como rodar, na raiz do repositório:
+//   node testes.js
+//
+// Não precisa instalar nada. Este arquivo NÃO é carregado pelo app nem entra
+// no cache do PWA: ele só carrega os oito scripts reais, na ordem do
+// index.html, com Firebase/DOM falsos, sem rede e sem dados reais.
+
+'use strict';
+
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+const { webcrypto } = require('crypto');
+
+const RAIZ = __dirname;
+
+// ---------------------------------------------------------------------------
+// Ambiente falso (stubs mínimos)
+// ---------------------------------------------------------------------------
+
+const registrosEscuta = [];
+let sequenciaDocAutomatico = 0;
+
+function criarConsulta(colecao, caminho, operacoes) {
+    const consulta = {
+        collection: colecao,
+        path: caminho,
+        ops: operacoes || [],
+        where: function () { return criarConsulta(colecao, caminho, consulta.ops.concat(['where'])); },
+        orderBy: function () { return criarConsulta(colecao, caminho, consulta.ops.concat(['orderBy'])); },
+        limit: function (n) { return criarConsulta(colecao, caminho, consulta.ops.concat(['limit:' + n])); },
+        doc: function (id) {
+            const docId = id == null ? 'automatico-' + (++sequenciaDocAutomatico) : String(id);
+            return criarDocumento(colecao, caminho + '/' + docId, docId);
+        },
+        onSnapshot: function () {
+            const registro = { colecao: colecao, caminho: caminho, ops: consulta.ops.slice(), cancelada: false };
+            registrosEscuta.push(registro);
+            return function () { registro.cancelada = true; };
+        },
+        get: function () {
+            return Promise.resolve({
+                docs: [],
+                forEach: function () {}
+            });
+        },
+        add: function () { return Promise.resolve({ id: 'automatico-' + (++sequenciaDocAutomatico) }); }
+    };
+    return consulta;
+}
+
+function criarDocumento(colecao, caminho, id) {
+    return {
+        collection: colecao,
+        path: caminho,
+        id: id,
+        onSnapshot: function () {
+            const registro = { colecao: colecao, caminho: caminho, ops: ['documento'], cancelada: false };
+            registrosEscuta.push(registro);
+            return function () { registro.cancelada = true; };
+        },
+        get: function () { return Promise.resolve({ exists: false, id: id, data: function () { return {}; } }); },
+        set: function () { return Promise.resolve(); },
+        update: function () { return Promise.resolve(); },
+        delete: function () { return Promise.resolve(); }
+    };
+}
+
+const bancoFalso = {
+    enablePersistence: function () { return Promise.resolve(); },
+    collection: function (nome) { return criarConsulta(nome, nome, []); },
+    batch: function () {
+        return {
+            set: function () {},
+            update: function () {},
+            delete: function () {},
+            commit: function () { return Promise.resolve(); }
+        };
+    }
+};
+
+const authFalsa = {
+    currentUser: null,
+    onAuthStateChanged: function () { return function () {}; },
+    signInWithEmailAndPassword: function () { return Promise.resolve({ user: authFalsa.currentUser }); },
+    signOut: function () { authFalsa.currentUser = null; return Promise.resolve(); }
+};
+
+function criarElemento(id) {
+    const classes = new Set();
+    const elemento = {
+        id: id || '',
+        value: '',
+        textContent: '',
+        innerHTML: '',
+        checked: false,
+        disabled: false,
+        style: {},
+        dataset: {},
+        children: [],
+        classList: {
+            add: function () { for (const c of arguments) classes.add(c); },
+            remove: function () { for (const c of arguments) classes.delete(c); },
+            toggle: function (c, forcar) {
+                if (forcar === undefined) { classes.has(c) ? classes.delete(c) : classes.add(c); }
+                else if (forcar) classes.add(c); else classes.delete(c);
+            },
+            contains: function (c) { return classes.has(c); }
+        },
+        appendChild: function (filho) { elemento.children.push(filho); return filho; },
+        removeChild: function (filho) {
+            elemento.children = elemento.children.filter(function (c) { return c !== filho; });
+            return filho;
+        },
+        addEventListener: function () {},
+        removeEventListener: function () {},
+        setAttribute: function (nome, valor) { elemento[nome] = valor; },
+        getAttribute: function (nome) { return elemento[nome] == null ? null : elemento[nome]; },
+        querySelector: function () { return criarElemento(''); },
+        querySelectorAll: function () { return []; },
+        closest: function () { return null; },
+        focus: function () {},
+        click: function () {}
+    };
+    return elemento;
+}
+
+const elementosPorId = new Map();
+const documentoFalso = {
+    body: criarElemento('body'),
+    documentElement: criarElemento('html'),
+    activeElement: null,
+    hidden: false,
+    getElementById: function (id) {
+        if (!elementosPorId.has(id)) elementosPorId.set(id, criarElemento(id));
+        return elementosPorId.get(id);
+    },
+    createElement: function () { return criarElemento(''); },
+    querySelector: function (seletor) {
+        if (seletor === '.filtro-mes') {
+            const filtro = documentoFalso.getElementById('filtroMesTeste');
+            if (!filtro.value) filtro.value = '2026-12';
+            return filtro;
+        }
+        return null;
+    },
+    querySelectorAll: function () { return []; },
+    addEventListener: function () {},
+    removeEventListener: function () {}
+};
+
+const armazenamentoLocal = new Map();
+const contexto = {
+    console: console,
+    setTimeout: setTimeout,
+    clearTimeout: clearTimeout,
+    setInterval: function () { return 0; },
+    clearInterval: function () {},
+    TextEncoder: TextEncoder,
+    TextDecoder: TextDecoder,
+    crypto: webcrypto,
+    navigator: { onLine: true, userAgent: 'testes-node' },
+    document: documentoFalso,
+    localStorage: {
+        getItem: function (chave) { return armazenamentoLocal.has(chave) ? armazenamentoLocal.get(chave) : null; },
+        setItem: function (chave, valor) { armazenamentoLocal.set(chave, String(valor)); },
+        removeItem: function (chave) { armazenamentoLocal.delete(chave); }
+    },
+    location: { origin: 'https://exemplo.invalid', href: 'https://exemplo.invalid/', pathname: '/' },
+    alert: function () {},
+    confirm: function () { return true; },
+    prompt: function () { return null; },
+    Blob: Blob,
+    URL: URL,
+    firebase: {
+        initializeApp: function () {},
+        firestore: Object.assign(function () { return bancoFalso; }, {
+            FieldValue: {
+                increment: function (delta) { return { __incrementoTeste: delta }; },
+                serverTimestamp: function () { return { __serverTimestampTeste: true }; }
+            }
+        }),
+        auth: function () { return authFalsa; }
+    }
+};
+contexto.window = contexto;
+contexto.self = contexto;
+contexto.globalThis = contexto;
+contexto.addEventListener = function () {};
+contexto.removeEventListener = function () {};
+vm.createContext(contexto);
+
+function executar(codigo) {
+    return vm.runInContext(codigo, contexto, { filename: 'testes-ponte.js' });
+}
+function definirEstado(nome, valor) {
+    contexto.__valorTeste = valor;
+    executar(nome + ' = __valorTeste');
+    delete contexto.__valorTeste;
+}
+function lerEstado(nome) {
+    return executar(nome);
+}
+
+// Carrega os scripts reais na ordem declarada no index.html.
+const html = fs.readFileSync(path.join(RAIZ, 'index.html'), 'utf8');
+const scriptsDoApp = Array.from(html.matchAll(/<script\s+src="\.\/([a-z0-9-]+\.js)(?:\?[^"]*)?"><\/script>/gi))
+    .map(function (m) { return m[1]; });
+for (const arquivo of scriptsDoApp) {
+    const codigo = fs.readFileSync(path.join(RAIZ, arquivo), 'utf8');
+    vm.runInContext(codigo, contexto, { filename: arquivo });
+}
+const app = contexto;
+
+// ---------------------------------------------------------------------------
+// Mini estrutura de testes
+// ---------------------------------------------------------------------------
+
+let aprovados = 0;
+let falhados = 0;
+const falhas = [];
+
+function afirmar(condicao, mensagem) {
+    if (!condicao) throw new Error(mensagem || 'afirmação falhou');
+}
+function igual(atual, esperado, rotulo) {
+    if (!Object.is(atual, esperado)) {
+        throw new Error((rotulo || 'valor') + ': esperado ' + JSON.stringify(esperado) +
+            ', recebido ' + JSON.stringify(atual));
+    }
+}
+function igualProfundo(atual, esperado, rotulo) {
+    const a = JSON.stringify(atual);
+    const e = JSON.stringify(esperado);
+    if (a !== e) throw new Error((rotulo || 'valor') + ': esperado ' + e + ', recebido ' + a);
+}
+async function deveRecusar(promessa, trecho, rotulo) {
+    try {
+        await promessa;
+    } catch (erro) {
+        afirmar(String(erro && erro.message).indexOf(trecho) !== -1,
+            (rotulo || 'recusa') + ': mensagem inesperada: ' + (erro && erro.message));
+        return;
+    }
+    throw new Error((rotulo || 'recusa') + ': deveria ter recusado, mas aceitou');
+}
+async function teste(nome, fn) {
+    try {
+        await fn();
+        aprovados++;
+        console.log('  ok - ' + nome);
+    } catch (erro) {
+        falhados++;
+        falhas.push(nome + ': ' + (erro && erro.message));
+        console.log('  FALHOU - ' + nome + ': ' + (erro && erro.message));
+    }
+}
+function clonar(valor) {
+    return JSON.parse(JSON.stringify(valor));
+}
+
+async function executarTestes() {
+    console.log('Testes da Gráfica e Papelaria Elias & Tati');
+    console.log('Scripts carregados do index.html: ' + scriptsDoApp.join(', '));
+
+    console.log('\nEstrutura');
+    await teste('index.html carrega os 8 scripts do app na ordem esperada', function () {
+        igualProfundo(scriptsDoApp, [
+            'base.js', 'dados.js', 'operacao.js', 'vendas-catalogo.js',
+            'recibos-saidas.js', 'render-backup.js', 'caixa-balcao.js', 'app.js'
+        ], 'ordem dos scripts');
+    });
+    await teste('testes.js não é carregado pelo app', function () {
+        afirmar(html.indexOf('testes.js') === -1, 'index.html não deve referenciar testes.js');
+    });
+
+    console.log('\nDinheiro');
+    await teste('lê valor brasileiro com vírgula', function () {
+        igual(app.parseValor('12,50'), 12.5, '12,50');
+    });
+    await teste('lê valor brasileiro com milhar', function () {
+        igual(app.parseValor('1.234,56'), 1234.56, '1.234,56');
+        igual(app.parseValor('R$ 1.234,56'), 1234.56, 'R$ 1.234,56');
+    });
+    await teste('lê valor com ponto decimal', function () {
+        igual(app.parseValor('3.50'), 3.5, '3.50');
+    });
+    await teste('formata centavos em reais', function () {
+        igual(app.formatarReais(123456), 'R$ 1.234,56', 'formatação');
+        igual(app.formatarReais(5), 'R$ 0,05', 'cinco centavos');
+    });
+
+    console.log('\nFiado por recebimento');
+    const vendaFiado = {
+        id: 'fiado-1', obs: 'Impressões', cliente: 'Cliente Teste', valor: 100,
+        pagamento: 'fiado', data: '2026-12-02T12:00:00', parcelasTotal: 3,
+        pagamentosFiado: [
+            { valor: 30, data: '2026-12-10T12:00:00', parcela: 1 },
+            { valor: 40, data: '2027-01-10T12:00:00', parcela: 2 }
+        ]
+    };
+    definirEstado('vendasFiadoTodas', [vendaFiado]);
+    definirEstado('vendasMes', [
+        vendaFiado,
+        { id: 'venda-pix', obs: 'Cópias', cliente: '', valor: 20, pagamento: 'pix', data: '2026-12-03T12:00:00' }
+    ]);
+    await teste('parcela de fiado conta só no mês em que foi recebida', function () {
+        igual(app.recebimentosFiadoMes('2026-12').reduce(function (s, r) { return s + r.valorCent; }, 0), 3000, 'recebido em dezembro');
+        igual(app.recebimentosFiadoMes('2027-01').reduce(function (s, r) { return s + r.valorCent; }, 0), 4000, 'recebido em janeiro');
+        igual(app.totalRecebidoMesCent('2026-12'), 5000, 'dezembro: Pix R$ 20 + parcela R$ 30, sem contar a venda fiada inteira');
+    });
+    await teste('saldo do fiado é o que ainda falta receber', function () {
+        igual(app.valorRecebidoFiadoCent(vendaFiado), 7000, 'recebido');
+        igual(app.saldoFiadoCent(vendaFiado), 3000, 'saldo');
+        igual(app.parcelasPagasFiado(vendaFiado), 2, 'parcelas pagas');
+    });
+    await teste('fiado legado quitado sem lista conta na data da venda', function () {
+        const legado = {
+            id: 'fiado-legado', obs: 'Foto', cliente: 'Cliente Antigo', valor: 50,
+            pagamento: 'fiado', data: '2026-11-15T12:00:00', parcelasTotal: 2, quitado: true
+        };
+        definirEstado('vendasFiadoTodas', [legado]);
+        igual(app.valorRecebidoFiadoCent(legado), 5000, 'recebido legado');
+        igual(app.saldoFiadoCent(legado), 0, 'saldo legado');
+        igual(app.parcelasPagasFiado(legado), 2, 'parcelas legado');
+        igual(app.recebimentosFiadoMes('2026-11')[0].valorCent, 5000, 'mês do legado');
+    });
+
+    console.log('\nLucro e reposição (50%)');
+    await teste('venda recebida divide metade lucro e metade reposição', function () {
+        igual(app.metadeCentavos(3000), 1500, 'lucro de R$ 30');
+        igual(3000 - app.metadeCentavos(3000), 1500, 'reposição de R$ 30');
+    });
+    await teste('centavo ímpar arredonda o lucro para cima e a reposição fica com o resto', function () {
+        igual(app.metadeCentavos(10001), 5001, 'lucro de R$ 100,01');
+        igual(10001 - app.metadeCentavos(10001), 5000, 'reposição de R$ 100,01');
+    });
+
+    console.log('\nEstoque compartilhado');
+    const papelPrincipal = {
+        id: 'papel', nome: 'Papel fotográfico preto e branco', preco: 2,
+        controlarEstoque: true, estoqueAtual: 5, estoqueMinimo: 1, estoqueCompartilhadoId: ''
+    };
+    const papelColorido = {
+        id: 'papel-colorido', nome: 'Papel fotográfico colorido', preco: 3,
+        controlarEstoque: false, estoqueAtual: 0, estoqueMinimo: 0, estoqueCompartilhadoId: 'papel'
+    };
+    definirEstado('catalogo', [papelPrincipal, papelColorido]);
+    await teste('preto e branco + colorido somam numa baixa só no principal', function () {
+        const baixas = app.agregarBaixasEstoque([
+            { item: papelPrincipal, quantidade: 2 },
+            { item: papelColorido, quantidade: 4 }
+        ]);
+        igual(baixas.length, 1, 'quantidade de baixas');
+        igual(baixas[0].catalogoId, 'papel', 'item principal');
+        igual(baixas[0].quantidade, 6, 'quantidade somada');
+        afirmar(app.faltasEstoqueAgregadas([
+            { item: papelPrincipal, quantidade: 2 },
+            { item: papelColorido, quantidade: 4 }
+        ])[0].indexOf('precisa 6') !== -1, 'aviso deve mostrar a necessidade somada');
+    });
+    await teste('vender além do saldo gera falta no controle e a entrada cobre a falta', function () {
+        authFalsa.currentUser = { email: 'teste@exemplo.invalid' };
+        const operacoes = [];
+        const loteFalso = {
+            update: function (ref, dados) { operacoes.push({ tipo: 'update', ref: ref, dados: dados }); },
+            set: function (ref, dados) { operacoes.push({ tipo: 'set', ref: ref, dados: dados }); }
+        };
+        afirmar(app.adicionarMovimentacaoEstoqueBatch(loteFalso, papelPrincipal, -6, 'balcao', 'venda-teste', 'Teste'),
+            'movimentação de saída deveria ser registrada');
+        igual(operacoes[0].ref.path, 'catalogo/papel', 'baixa no principal');
+        igual(operacoes[0].dados.estoqueAtual.__incrementoTeste, -6, 'incremento atômico');
+        igual(operacoes[1].dados.delta, -6, 'histórico da saída');
+        // Simula o Firestore aplicando o incremento atômico.
+        papelPrincipal.estoqueAtual += operacoes[0].dados.estoqueAtual.__incrementoTeste;
+        igual(app.estoqueSaldoItem(papelColorido), -1, 'saldo interno');
+        igual(app.estoqueAtualItem(papelColorido), 0, 'disponível mostrado');
+        igual(app.faltaEstoqueItem(papelColorido), 1, 'falta no controle');
+        afirmar(app.textoEstoqueItem(papelColorido).indexOf('faltam 1 no controle') !== -1,
+            'texto deve avisar a falta');
+
+        operacoes.length = 0;
+        afirmar(app.adicionarMovimentacaoEstoqueBatch(loteFalso, papelPrincipal, 3, 'ajuste-manual', '', 'Entrada teste'),
+            'movimentação de entrada deveria ser registrada');
+        papelPrincipal.estoqueAtual += operacoes[0].dados.estoqueAtual.__incrementoTeste;
+        igual(app.estoqueSaldoItem(papelColorido), 2, 'entrada cobre a falta primeiro');
+        igual(app.faltaEstoqueItem(papelColorido), 0, 'sem falta depois da entrada');
+    });
+
+    console.log('\nDesconto por quantidade e código de barras');
+    const itemDesconto = {
+        id: 'item-desconto', nome: 'Impressão', preco: 10,
+        descontosQuantidade: [
+            { quantidadeMinima: 20, percentual: 10 },
+            { quantidadeMinima: 10, percentual: 5 }
+        ]
+    };
+    await teste('desconto por quantidade aplica a maior faixa alcançada', function () {
+        igual(app.calcularItemOrcamento(itemDesconto, 9).total, 9000, '9 unidades sem desconto');
+        igual(app.calcularItemOrcamento(itemDesconto, 10).total, 9500, '10 unidades com 5%');
+        igual(app.calcularItemOrcamento(itemDesconto, 20).total, 18000, '20 unidades com 10%');
+    });
+    await teste('código de barras interno é EAN-13 válido', function () {
+        definirEstado('catalogo', []);
+        const codigo = app.gerarCodigoBarras();
+        afirmar(/^\d{13}$/.test(codigo), 'código deve ter 13 dígitos: ' + codigo);
+        igual(codigo.slice(0, 3), '789', 'prefixo interno');
+        igual(app.digitoVerificadorEAN13(codigo.slice(0, 12)), codigo[12], 'dígito verificador');
+        afirmar(app.codigoBarrasSVG(codigo).indexOf(codigo) !== -1, 'SVG deve mostrar o código');
+    });
+
+    console.log('\nBackup');
+    const colecoesEsperadas = [
+        'vendas', 'saidas', 'produtos', 'pedidos', 'contas', 'fechamentos',
+        'clientes', 'fornecedores', 'compras', 'catalogo', 'orcamentos',
+        'movimentacoesEstoque', 'metas', 'auditoria', 'lixeira'
+    ];
+    const dadosBackup = {
+        app: 'Gráfica e Papelaria Elias & Tati',
+        exportadoEm: '2026-12-08T17:00:00.000Z'
+    };
+    colecoesEsperadas.forEach(function (colecao) { dadosBackup[colecao] = []; });
+    dadosBackup.vendas = [{ id: 'v1', obs: 'Cópias', valor: 20, pagamento: 'pix', data: '2026-12-08T12:00:00' }];
+    dadosBackup.catalogo = [{ id: 'c1', nome: 'Papel', preco: 2 }];
+    let backupProtegido = null;
+    await teste('backup novo sai com as 15 coleções e sem configuracoes', async function () {
+        igualProfundo(lerEstado('COLECOES_BACKUP'), colecoesEsperadas, 'coleções do backup');
+        afirmar(lerEstado('COLECOES_BACKUP').indexOf('configuracoes') === -1,
+            'configuracoes deve ficar fora do JSON');
+        const preparado = await app.prepararBackupParaDownload(clonar(dadosBackup));
+        backupProtegido = preparado.dados;
+        igual(preparado.comIntegridade, true, 'com integridade');
+        igual(backupProtegido.versaoFormato, 2, 'versão do formato');
+        igual(backupProtegido.integridade.contagens.vendas, 1, 'contagem de vendas');
+        igual(backupProtegido.integridade.contagens.catalogo, 1, 'contagem do catálogo');
+    });
+    await teste('backup íntegro passa na verificação', async function () {
+        const resultado = await app.verificarIntegridadeBackup(clonar(backupProtegido));
+        igual(resultado.temIntegridade, true, 'tem integridade');
+        igual(resultado.antigo, false, 'não é antigo');
+    });
+    await teste('alterar um valor do backup faz a verificação recusar', async function () {
+        const alterado = clonar(backupProtegido);
+        alterado.vendas[0].valor = 999;
+        await deveRecusar(app.verificarIntegridadeBackup(alterado), 'integridade', 'valor alterado');
+    });
+    await teste('alterar uma contagem do backup faz a verificação recusar', async function () {
+        const alterado = clonar(backupProtegido);
+        alterado.integridade.contagens.vendas = 2;
+        await deveRecusar(app.verificarIntegridadeBackup(alterado), 'integridade', 'contagem alterada');
+    });
+    await teste('alterar a data de exportação faz a verificação recusar', async function () {
+        const alterado = clonar(backupProtegido);
+        alterado.exportadoEm = '2026-12-09T17:00:00.000Z';
+        await deveRecusar(app.verificarIntegridadeBackup(alterado), 'integridade', 'data alterada');
+    });
+    await teste('backup antigo sem integridade é aceito com aviso de antigo', async function () {
+        const antigo = clonar(dadosBackup);
+        const resultado = await app.verificarIntegridadeBackup(antigo);
+        igual(resultado.temIntegridade, false, 'sem integridade');
+        igual(resultado.antigo, true, 'marcado como antigo para mostrar o aviso');
+    });
+
+    console.log('\nPaginação e busca');
+    const catalogoGrande = [];
+    for (let i = 1; i <= 230; i++) {
+        catalogoGrande.push({
+            id: 'item-' + i,
+            nome: i === 230 ? 'Item antigo 230' : 'Item ' + String(i).padStart(3, '0'),
+            preco: 1, tipo: 'produto', codigoBarras: '', descricao: '',
+            controlarEstoque: false, estoqueAtual: 0, estoqueMinimo: 0, estoqueCompartilhadoId: ''
+        });
+    }
+    definirEstado('catalogo', catalogoGrande);
+    documentoFalso.getElementById('buscaCatalogo').value = '';
+    documentoFalso.getElementById('buscaOrcamento').value = '';
+    await teste('lista grande desenha 50 por vez com rodapé', function () {
+        app.renderCatalogo();
+        const htmlLista = documentoFalso.getElementById('listaCatalogo').innerHTML;
+        afirmar(htmlLista.indexOf('Mostrando 50 de 230') !== -1, 'rodapé deve mostrar 50 de 230');
+        afirmar(htmlLista.indexOf('Item 050') !== -1, 'item 50 deve aparecer');
+        afirmar(htmlLista.indexOf('Item 051') === -1, 'item 51 ainda não deve aparecer');
+    });
+    await teste('Mostrar mais amplia a lista desenhada', function () {
+        app.mostrarMaisLista('catalogo');
+        const htmlLista = documentoFalso.getElementById('listaCatalogo').innerHTML;
+        afirmar(htmlLista.indexOf('Mostrando 100 de 230') !== -1, 'rodapé deve mostrar 100 de 230');
+        afirmar(htmlLista.indexOf('Item 100') !== -1, 'item 100 deve aparecer');
+        afirmar(htmlLista.indexOf('Item 101') === -1, 'item 101 ainda não deve aparecer');
+    });
+    await teste('busca encontra item antigo fora dos primeiros 50 e reseta a paginação', function () {
+        documentoFalso.getElementById('buscaCatalogo').value = 'Item antigo 230';
+        app.renderCatalogo();
+        let htmlLista = documentoFalso.getElementById('listaCatalogo').innerHTML;
+        afirmar(htmlLista.indexOf('Item antigo 230') !== -1, 'busca deve encontrar o item antigo');
+        documentoFalso.getElementById('buscaCatalogo').value = '';
+        app.renderCatalogo();
+        htmlLista = documentoFalso.getElementById('listaCatalogo').innerHTML;
+        afirmar(htmlLista.indexOf('Mostrando 50 de 230') !== -1,
+            'limpar a busca deve voltar para os primeiros 50');
+    });
+
+    console.log('\nEscutas sob demanda');
+    await teste('abertura não inicia orçamentos, fornecedores, compras nem fechamentos', function () {
+        registrosEscuta.length = 0;
+        authFalsa.currentUser = { email: 'teste@exemplo.invalid' };
+        definirEstado('abaAtual', 'inicio');
+        definirEstado('hojeChave', '2026-12-08');
+        definirEstado('diaCaixa', '2026-12-08');
+        app.iniciarEscutas();
+        const colecoes = registrosEscuta.map(function (r) { return r.colecao; });
+        ['orcamentos', 'fornecedores', 'compras', 'fechamentos'].forEach(function (colecao) {
+            afirmar(colecoes.indexOf(colecao) === -1, colecao + ' não deveria escutar na abertura');
+        });
+        afirmar(colecoes.indexOf('pedidos') !== -1, 'pedidos deve escutar na abertura');
+        afirmar(colecoes.indexOf('catalogo') !== -1, 'catálogo deve escutar na abertura');
+    });
+    await teste('abrir a área inicia a escuta uma única vez', function () {
+        app.ativarEscutasDaAba('orcamentos');
+        app.ativarEscutasDaAba('orcamentos');
+        app.ativarEscutasDaAba('fornecedores');
+        app.ativarEscutasDaAba('fornecedores');
+        app.ativarEscutasDaAba('caixa');
+        app.ativarEscutasDaAba('caixa');
+        ['orcamentos', 'fornecedores', 'compras', 'fechamentos'].forEach(function (colecao) {
+            const total = registrosEscuta.filter(function (r) { return r.colecao === colecao; }).length;
+            igual(total, 1, 'escutas de ' + colecao);
+        });
+    });
+    await teste('sair da conta para todas as escutas e reseta o estado sob demanda', function () {
+        authFalsa.currentUser = null;
+        app.pararEscutas();
+        afirmar(registrosEscuta.every(function (r) { return r.cancelada; }),
+            'todas as escutas deveriam estar canceladas');
+        const iniciadas = lerEstado('escutasSobDemandaIniciadas');
+        afirmar(Object.keys(iniciadas).every(function (k) { return iniciadas[k] === false; }),
+            'flags sob demanda devem resetar');
+        authFalsa.currentUser = { email: 'teste@exemplo.invalid' };
+        app.ativarEscutasDaAba('orcamentos');
+        const total = registrosEscuta.filter(function (r) { return r.colecao === 'orcamentos'; }).length;
+        igual(total, 2, 'novo login pode iniciar a escuta de novo');
+        authFalsa.currentUser = null;
+        app.pararEscutas();
+    });
+
+    console.log('\nRelatório de gestão');
+    await teste('relatório confere entradas, lucro 50%, saídas e resultado', function () {
+        const relatorio = app.calcularRelatorioGestao({
+            periodo: { inicio: '2026-12-01', fim: '2026-12-31' },
+            hojeChave: '2026-12-08',
+            vendas: [
+                { valor: 100, pagamento: 'pix', data: '2026-12-02T12:00:00' },
+                { valor: 50.01, pagamento: 'dinheiro', data: '2026-12-03T12:00:00' },
+                { valor: 999, pagamento: 'fiado', data: '2026-12-03T12:00:00' },
+                { valor: 999, pagamento: 'pix', data: '2026-11-30T12:00:00' }
+            ],
+            vendasFiadoTodas: [
+                {
+                    valor: 100, pagamento: 'fiado', cliente: 'Cliente Teste', parcelasTotal: 2,
+                    data: '2026-11-20T12:00:00',
+                    pagamentosFiado: [
+                        { valor: 40, data: '2026-12-05T12:00:00', parcela: 1 }
+                    ]
+                },
+                {
+                    valor: 20, pagamento: 'fiado', cliente: 'Outro Cliente', parcelasTotal: 1,
+                    data: '2026-12-01T12:00:00', pagamentosFiado: []
+                }
+            ],
+            saidas: [
+                { valor: 30, categoria: 'material', data: '2026-12-04T12:00:00' },
+                { valor: 20.01, categoria: 'pessoal', data: '2026-12-06T12:00:00' },
+                { valor: 999, categoria: 'material', data: '2026-11-30T12:00:00' }
+            ],
+            pedidos: [], contas: [], catalogo: [], compras: [], fornecedores: []
+        });
+        // Entradas: 100,00 + 50,01 + parcela fiada recebida 40,00 = 190,01.
+        igual(relatorio.entradasCent, 19001, 'entradas');
+        igual(relatorio.qtdEntradas, 3, 'quantidade de entradas');
+        igual(relatorio.lucroCent, 9501, 'lucro 50% com centavo ímpar');
+        igual(relatorio.reposicaoCent, 9500, 'reposição 50%');
+        // Saídas: 30,00 + 20,01 = 50,01. Resultado: 190,01 - 50,01 = 140,00.
+        igual(relatorio.saidasCent, 5001, 'saídas');
+        igual(relatorio.resultadoCent, 14000, 'resultado');
+        igual(relatorio.fiadoAbertoCent, 8000, 'fiado em aberto: 60 + 20');
+    });
+
+    console.log('\nResultado: ' + aprovados + ' aprovado(s), ' + falhados + ' falhado(s).');
+    if (falhados > 0) {
+        console.log('Falhas:');
+        falhas.forEach(function (falha) { console.log('  - ' + falha); });
+        process.exitCode = 1;
+    }
+}
+
+executarTestes().catch(function (erro) {
+    console.error('Erro inesperado ao rodar os testes: ' + (erro && erro.stack || erro));
+    process.exitCode = 1;
+});
