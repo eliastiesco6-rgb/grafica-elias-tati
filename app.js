@@ -909,6 +909,8 @@
                     botoes += '<button type="button" data-id="' + escapeHtml(p.id) + '" class="btn-pedido-edit no-print text-subtle hover:text-blue-600 p-2" title="Editar" aria-label="Editar"><i class="fa-solid fa-pen"></i></button>';
                     botoes += '<button type="button" data-id="' + escapeHtml(p.id) + '" class="btn-pedido-cancelar no-print text-subtle hover:text-amber-600 text-xs font-bold px-2 py-1.5" title="Cancelar pedido">Cancelar</button>';
                 }
+                botoes += '<button type="button" data-id="' + escapeHtml(p.id) + '" class="btn-pedido-recibo no-print input-bg border text-xs font-bold px-3 py-1.5 rounded-lg" title="Imprimir recibo"><i class="fa-solid fa-receipt"></i> Recibo</button>';
+                botoes += linkWhatsAppRecibo(p.cliente, textoReciboPedido(p));
                 botoes += '<button type="button" data-id="' + escapeHtml(p.id) + '" class="btn-pedido-del no-print text-subtle hover:text-red-500 p-2" title="Excluir pedido" aria-label="Excluir"><i class="fa-solid fa-trash-can"></i></button>';
                 return '<div class="flex flex-col gap-2 py-3 border-b border-subtle sm:flex-row sm:items-center sm:gap-3">' +
                     '<div class="min-w-0 w-full flex-1">' +
@@ -2171,6 +2173,86 @@
         function imprimirTodasEtiquetas() {
             imprimirEtiquetas(catalogo, 1);
         }
+
+        // ---------- RECIBOS DE VENDA E PEDIDO ----------
+        function linkWhatsAppRecibo(nome, texto) {
+            var direto = linkWhatsAppCliente(nome, texto, 'Recibo');
+            if (direto) return direto;
+            return '<a href="https://api.whatsapp.com/send?text=' + encodeURIComponent(texto) + '" target="_blank" rel="noopener" class="no-print bg-emerald-600 text-white text-xs font-bold px-3 py-2 rounded-xl inline-flex items-center gap-1"><i class="fa-brands fa-whatsapp"></i> Recibo</a>';
+        }
+        function textoReciboVenda(v) {
+            var linhas = [
+                'Gráfica e Papelaria Elias & Tati',
+                'Recibo de venda',
+                'Data: ' + formatarDataHora(v.data),
+                'Descrição: ' + (v.obs || ''),
+                'Pagamento: ' + nomePagamento(v.pagamento)
+            ];
+            if (v.cliente) linhas.push('Cliente: ' + v.cliente);
+            if (v.pagamento === 'fiado') {
+                linhas.push('Parcelas pagas: ' + parcelasPagasFiado(v) + '/' + parcelasTotalFiado(v));
+                linhas.push('Saldo a receber: ' + formatarReais(saldoFiadoCent(v)));
+            }
+            linhas.push('Total: ' + formatarReais(toCentavos(v.valor)));
+            linhas.push('Muito obrigado pela preferência!');
+            return linhas.join('\n');
+        }
+        function textoReciboPedido(p) {
+            var linhas = [
+                'Gráfica e Papelaria Elias & Tati',
+                'Recibo de pedido',
+                'Cliente: ' + (p.cliente || ''),
+                'Pedido: ' + (p.obs || ''),
+                'Data do pedido: ' + formatarDataHora(p.data),
+                'Entrega: ' + formatarEntrega(p.entrega) + (p.horaEntrega ? ' às ' + p.horaEntrega : ''),
+                'Status: ' + nomeStatusPedido(p.status) + ' · ' + nomeEtapaPedido(p.etapa),
+                'Pagamento: ' + nomePagamento(p.pagamento) + (p.pagamento === 'fiado' ? ' em ' + parcelasTotalFiado({ parcelasTotal: p.parcelasFiado }) + 'x' : '')
+            ];
+            if (sinalPedidoCent(p) > 0) {
+                linhas.push('Sinal recebido: ' + formatarReais(sinalPedidoCent(p)));
+                linhas.push('Restante: ' + formatarReais(restantePedidoCent(p)));
+            }
+            linhas.push('Total: ' + formatarReais(toCentavos(p.valor)));
+            linhas.push('Muito obrigado pela preferência!');
+            return linhas.join('\n');
+        }
+        function htmlRecibo(titulo, linhas, totalCent) {
+            return '<div style="max-width:150mm;margin:0 auto">' +
+                '<h1 style="text-align:center">Gráfica e Papelaria Elias &amp; Tati</h1>' +
+                '<h2 style="text-align:center">' + escapeHtml(titulo) + '</h2>' +
+                '<table><tbody>' + linhas.map(function (l) {
+                    return '<tr><td><strong>' + escapeHtml(l[0]) + '</strong></td><td style="text-align:left">' + escapeHtml(l[1]) + '</td></tr>';
+                }).join('') + '</tbody></table>' +
+                '<div class="total">Total: ' + formatarReais(totalCent) + '</div>' +
+                '<p style="text-align:center;margin-top:18px">Muito obrigado pela preferência!</p></div>';
+        }
+        function imprimirReciboVenda(id) {
+            var v = vendasMes.find(function (x) { return x.id === id; }) || vendasHoje.find(function (x) { return x.id === id; }) || vendasFiadoTodas.find(function (x) { return x.id === id; });
+            if (!v) return;
+            var linhas = [['Data', formatarDataHora(v.data)], ['Descrição', v.obs || ''], ['Pagamento', nomePagamento(v.pagamento)]];
+            if (v.cliente) linhas.push(['Cliente', v.cliente]);
+            if (v.pagamento === 'fiado') {
+                linhas.push(['Parcelas pagas', parcelasPagasFiado(v) + '/' + parcelasTotalFiado(v)]);
+                linhas.push(['Saldo a receber', formatarReais(saldoFiadoCent(v))]);
+            }
+            abrirJanelaImpressao('Recibo de venda', htmlRecibo('Recibo de venda', linhas, toCentavos(v.valor)));
+        }
+        function imprimirReciboPedido(id) {
+            var p = pedidos.find(function (x) { return x.id === id; });
+            if (!p) return;
+            var linhas = [
+                ['Cliente', p.cliente || ''], ['Pedido', p.obs || ''],
+                ['Data do pedido', formatarDataHora(p.data)],
+                ['Entrega', formatarEntrega(p.entrega) + (p.horaEntrega ? ' às ' + p.horaEntrega : '')],
+                ['Status', nomeStatusPedido(p.status) + ' · ' + nomeEtapaPedido(p.etapa)],
+                ['Pagamento', nomePagamento(p.pagamento) + (p.pagamento === 'fiado' ? ' em ' + parcelasTotalFiado({ parcelasTotal: p.parcelasFiado }) + 'x' : '')]
+            ];
+            if (sinalPedidoCent(p) > 0) {
+                linhas.push(['Sinal recebido', formatarReais(sinalPedidoCent(p))]);
+                linhas.push(['Restante', formatarReais(restantePedidoCent(p))]);
+            }
+            abrirJanelaImpressao('Recibo de pedido - ' + (p.cliente || ''), htmlRecibo('Recibo de pedido', linhas, toCentavos(p.valor)));
+        }
         function imprimirOrcamento(id) {
             var o = orcamentos.find(function (x) { return x.id === id; });
             if (!o) return;
@@ -2843,7 +2925,7 @@
         }
 
         // Histórico em lista (cabe no celular, sem rolagem lateral)
-        function itemLista(cls, titulo, detalhe, valorHtml, id, editCls) {
+        function itemLista(cls, titulo, detalhe, valorHtml, id, editCls, botoesExtras) {
             var btnEditar = editCls ? '<button type="button" data-id="' + escapeHtml(id) + '" class="' + editCls + ' no-print text-subtle hover:text-blue-600 p-2" title="Editar" aria-label="Editar"><i class="fa-solid fa-pen"></i></button>' : '';
             return '<div class="flex flex-col gap-2 py-3 border-b border-subtle sm:flex-row sm:items-center sm:gap-3">' +
                 '<div class="min-w-0 w-full flex-1">' +
@@ -2852,7 +2934,7 @@
                 '</div>' +
                 '<div class="flex w-full items-center justify-between gap-2 sm:w-auto sm:justify-end">' +
                 '<div class="font-mono font-bold text-sm whitespace-nowrap">' + valorHtml + '</div>' +
-                '<div class="flex items-center shrink-0">' + btnEditar +
+                '<div class="flex flex-wrap items-center justify-end gap-1 shrink-0">' + (botoesExtras || '') + btnEditar +
                 '<button type="button" data-id="' + escapeHtml(id) + '" class="' + cls + ' no-print text-subtle hover:text-red-500 p-2 -mr-2" title="Excluir" aria-label="Excluir"><i class="fa-solid fa-trash-can"></i></button>' +
                 '</div></div></div>';
         }
@@ -2875,11 +2957,13 @@
                 var detalheFiado = v.pagamento === 'fiado'
                     ? ' · ' + escapeHtml(v.cliente || 'Sem cliente') + ' · ' + parcelasPagasFiado(v) + '/' + parcelasTotalFiado(v) + ' parcela(s) paga(s)' + (saldoFiadoCent(v) > 0 ? ' · falta ' + formatarReais(saldoFiadoCent(v)) : ' · quitado')
                     : '';
+                var botoesRecibo = '<button type="button" data-id="' + escapeHtml(v.id) + '" class="btn-venda-recibo no-print input-bg border text-xs font-bold px-2.5 py-1.5 rounded-lg" title="Imprimir recibo"><i class="fa-solid fa-receipt"></i> Recibo</button>' +
+                    linkWhatsAppRecibo(v.cliente, textoReciboVenda(v));
                 return itemLista('btn-excluir',
                     escapeHtml(v.obs),
                     formatarDataHora(v.data) + ' · ' + escapeHtml(nomePagamento(v.pagamento)) + detalheFiado,
                     '<span class="accent-text">' + formatarReais(toCentavos(v.valor)) + '</span>',
-                    v.id, 'btn-editar-venda');
+                    v.id, 'btn-editar-venda', botoesRecibo);
             }).join('');
         }
 
@@ -3139,6 +3223,10 @@
             if (b) { ajustarEstoqueCatalogo(b.dataset.id, 1); return; }
             b = e.target.closest('.btn-estoque-saida');
             if (b) { ajustarEstoqueCatalogo(b.dataset.id, -1); return; }
+            b = e.target.closest('.btn-venda-recibo');
+            if (b) { imprimirReciboVenda(b.dataset.id); return; }
+            b = e.target.closest('.btn-pedido-recibo');
+            if (b) { imprimirReciboPedido(b.dataset.id); return; }
             b = e.target.closest('.btn-fechamento-abrir');
             if (b) { abrirFechamento(b.dataset.id); return; }
             b = e.target.closest('.btn-fechamento-excluir');

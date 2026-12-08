@@ -184,3 +184,6 @@ desligadas.
 - **Passo 37:** fechamento de caixa salvo por dia, com esperado/contado/
   diferença, observação e histórico na aba Caixa do dia; fechamentos entram
   no backup JSON.
+
+- **Passo 38:** recibo de venda e de pedido para imprimir, com botão de
+  WhatsApp (direto para cliente cadastrado com telefone ou compartilhamento).
