@@ -96,7 +96,7 @@ e sincronizam com a nuvem quando a conexão volta.
   e fechamento de caixa, com autor e data.
 - **Ajustes:** temas azul/roxo/preto, opção para ativar ou desativar as
   animações, taxa de atualização atual do aparelho, instalação do app,
-  versão visível (Passo 46), lixeira/auditoria e backup completo em JSON
+  versão visível (Passo 47), lixeira/auditoria e backup completo em JSON
   com conferência de integridade e lembrete do último backup gerado.
 
 ## Visual e animações
@@ -147,9 +147,25 @@ desligadas.
 ## Arquivos
 
 - `index.html` — estrutura e visual do aplicativo.
-- `app.js` — lógica do app: vendas, fiados, pedidos, orçamentos,
-  catálogo, scanner, painel do mês e sincronização.
-- `sw.js` — service worker: deixa o app abrir offline e mais rápido.
+- A lógica do app foi dividida no Passo 47 em scripts clássicos (sem
+  módulos), carregados pelo `index.html` **nesta ordem exata** — não
+  reordene nem carregue um sem os anteriores, pois eles compartilham o
+  mesmo estado e as mesmas funções globais:
+  1. `base.js` — configuração, estado, utilitários, inicialização, menu
+     lateral e login.
+  2. `dados.js` — escutas em tempo real, contas e clientes.
+  3. `operacao.js` — agenda de entregas, fornecedores, compras, pedidos,
+     pagamento e aviso com desfazer.
+  4. `vendas-catalogo.js` — vendas, produtos rápidos, orçamentos,
+     catálogo, código de barras e estoque.
+  5. `recibos-saidas.js` — recibos, scanner e saídas.
+  6. `render-backup.js` — renderização das telas e backup/restauração.
+  7. `caixa-balcao.js` — fechamento de caixa, cliques dinâmicos,
+     relatórios, etiqueta de pedido e modo balcão.
+  8. `app.js` — temas, calculadoras, exportações, metas, auditoria e
+     lixeira.
+- `sw.js` — service worker: deixa o app abrir offline e mais rápido,
+  guardando no cache todos os scripts acima.
 - `manifest.json`, `icon-192.png`, `icon-512.png` — instalação como app.
 
 ## Tecnologia
@@ -361,6 +377,18 @@ desligadas.
   `configuracoes/backup`), senão o lembrete compartilhado será barrado; o
   restante do app e o download do backup continuam funcionando e o app avisa
   se só o lembrete não atualizar.
+
+
+- **Passo 47:** divisão do código grande, sem mudança de comportamento.
+  O antigo `app.js` único (6.100 linhas) foi repartido nos oito scripts
+  clássicos listados em **Arquivos**, na mesma ordem de execução e sem
+  alterar função, cálculo, visual, dado, listener, backup ou regra do
+  Firestore. Concatenar os oito arquivos na ordem do `index.html`
+  reproduz o `app.js` do Passo 46 byte a byte. Para testar: atualizar o
+  app (Ajustes deve mostrar Passo 47), entrar normalmente e conferir
+  Início, uma venda/produto rápido, Catálogo/estoque, Balcão, Caixa do
+  dia e Ajustes/backup; depois fechar e reabrir sem internet para
+  confirmar que abre offline com todos os scripts em cache.
 
 ## Revisão final do Passo 42
 
