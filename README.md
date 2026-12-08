@@ -171,3 +171,8 @@ desligadas.
 - **Passo 34:** restauração de backup JSON com validação, prévia das
   quantidades, confirmação e download automático de um backup de segurança
   dos dados atuais antes de substituir as coleções.
+
+- **Passo 35:** produtos rápidos unificados com o catálogo: item do
+  catálogo pode ser marcado como rápido, novo botão rápido entra no catálogo,
+  venda rápida aplica desconto por quantidade e baixa estoque controlado, e
+  produtos rápidos antigos continuam aparecendo até serem migrados ao editar.

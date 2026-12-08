@@ -499,6 +499,7 @@
                 catalogo = snap.docs.map(function (d) { return Object.assign({ id: d.id }, d.data()); })
                     .sort(function (a, b) { return String(a.nome).localeCompare(String(b.nome), 'pt-BR'); });
                 renderCatalogo();
+                renderProdutos();
                 renderItensOrcamento();
             }, tratarErro('catalogo'));
         }
@@ -1255,14 +1256,27 @@
             document.getElementById('qtdValor').textContent = qtd + 'x';
         }
 
-        function venderRapido(id) {
-            const p = produtos.find(function (x) { return x.id === id; });
+        function produtosRapidosUnificados() {
+            var rapidosCatalogo = catalogo.filter(function (p) { return p.produtoRapido; })
+                .map(function (p) { return Object.assign({}, p, { origemRapido: 'catalogo' }); });
+            var nomesRapidos = {};
+            rapidosCatalogo.forEach(function (p) { nomesRapidos[normalizarBusca(p.nome)] = true; });
+            var legados = produtos.filter(function (p) { return !nomesRapidos[normalizarBusca(p.nome)]; })
+                .map(function (p) { return Object.assign({}, p, { origemRapido: 'legado' }); });
+            return rapidosCatalogo.concat(legados)
+                .sort(function (a, b) { return String(a.nome).localeCompare(String(b.nome), 'pt-BR'); });
+        }
+        function venderRapido(id, origem) {
+            var p = origem === 'catalogo'
+                ? catalogo.find(function (x) { return x.id === id; })
+                : produtos.find(function (x) { return x.id === id; });
             if (!p) return;
-            const q = qtd;
-            const centavos = toCentavos(p.preco) * q;
-            const obs = q > 1 ? (q + 'x ' + p.nome) : p.nome;
-            const ref = db.collection('vendas').doc();
-
+            var q = qtd;
+            if (origem === 'catalogo' && p.controlarEstoque && estoqueAtualItem(p) < q &&
+                !confirm('Estoque insuficiente de "' + p.nome + '": tem ' + estoqueAtualItem(p) + ' e a venda é de ' + q + '. Registrar mesmo assim e deixar o estoque em zero?')) return;
+            var centavos = origem === 'catalogo' ? calcularItemOrcamento(p, q).total : toCentavos(p.preco) * q;
+            var obs = q > 1 ? (q + 'x ' + p.nome) : p.nome;
+            var ref = db.collection('vendas').doc();
             ref.set({
                 valor: centavos / 100,
                 obs: obs,
@@ -1273,92 +1287,126 @@
                 quitado: false,
                 data: new Date().toISOString(),
                 autor: (auth.currentUser && auth.currentUser.email) || ''
+            }).then(function () {
+                if (origem === 'catalogo' && p.controlarEstoque) {
+                    return db.collection('catalogo').doc(p.id).update({ estoqueAtual: Math.max(0, estoqueAtualItem(p) - q) });
+                }
             }).catch(function (err) {
                 alert('Erro ao guardar na nuvem: ' + err.message);
             });
-
             mostrarToast('✓ ' + obs + ' · ' + formatarReais(centavos) + ' · ' + nomePagamento(pagamentoSelecionado), function () {
-                ref.delete().catch(function (err) { alert('Erro ao desfazer: ' + err.message); });
+                ref.delete().then(function () {
+                    if (origem === 'catalogo' && p.controlarEstoque) {
+                        var atual = itemCatalogoPorId(p.id);
+                        return db.collection('catalogo').doc(p.id).update({ estoqueAtual: estoqueAtualItem(atual || p) + q });
+                    }
+                }).catch(function (err) { alert('Erro ao desfazer: ' + err.message); });
             });
-
             qtd = 1;
             document.getElementById('qtdValor').textContent = '1x';
         }
 
-        // ---------- PRODUTOS RÁPIDOS ----------
+        // ---------- PRODUTOS RÁPIDOS (UNIFICADOS COM O CATÁLOGO) ----------
         function alternarPainelProdutos() {
             document.getElementById('painelProdutos').classList.toggle('hidden-app');
         }
-
+        function dadosCatalogoRapido(nome, preco) {
+            return {
+                nome: nome,
+                descricao: '',
+                tipo: 'produto',
+                preco: Math.round(preco * 100) / 100,
+                codigoBarras: gerarCodigoBarras(),
+                descontosQuantidade: [],
+                produtoRapido: true,
+                controlarEstoque: false,
+                estoqueAtual: 0,
+                estoqueMinimo: 0,
+                criado: new Date().toISOString(),
+                autor: (auth.currentUser && auth.currentUser.email) || ''
+            };
+        }
         function adicionarProduto(event) {
             event.preventDefault();
-            const nome = document.getElementById('prodNome').value.trim();
-            const preco = parseValor(document.getElementById('prodPreco').value);
+            var nome = document.getElementById('prodNome').value.trim();
+            var preco = parseValor(document.getElementById('prodPreco').value);
             if (!nome || !isFinite(preco) || preco <= 0) {
                 alert('Informe o nome e um preço válido (ex: 0,80).');
                 return;
             }
-            db.collection('produtos').add({
-                nome: nome,
-                preco: Math.round(preco * 100) / 100,
-                criado: new Date().toISOString()
-            }).catch(function (err) { alert('Erro ao guardar o produto: ' + err.message); });
+            var existente = catalogo.find(function (p) { return normalizarBusca(p.nome) === normalizarBusca(nome); });
+            var operacao = existente
+                ? db.collection('catalogo').doc(existente.id).update({ preco: Math.round(preco * 100) / 100, produtoRapido: true })
+                : db.collection('catalogo').add(dadosCatalogoRapido(nome, preco));
+            operacao.catch(function (err) { alert('Erro ao guardar o produto: ' + err.message); });
             document.getElementById('prodNome').value = '';
             document.getElementById('prodPreco').value = '';
             document.getElementById('prodNome').focus();
         }
-
         function adicionarSugestoes() {
-            const batch = db.batch();
-            [['Impressão', 3], ['Xerox', 0.8], ['Impressão + plastificação', 5]].forEach(function (s) {
-                batch.set(db.collection('produtos').doc(), { nome: s[0], preco: s[1], criado: new Date().toISOString() });
+            var operacoes = [['Impressão', 3], ['Xerox', 0.8], ['Impressão + plastificação', 5]].map(function (s) {
+                var existente = catalogo.find(function (p) { return normalizarBusca(p.nome) === normalizarBusca(s[0]); });
+                return existente
+                    ? db.collection('catalogo').doc(existente.id).update({ produtoRapido: true })
+                    : db.collection('catalogo').add(dadosCatalogoRapido(s[0], s[1]));
             });
-            batch.commit().catch(function (err) { alert('Erro ao adicionar sugestões: ' + err.message); });
+            Promise.all(operacoes).catch(function (err) { alert('Erro ao adicionar sugestões: ' + err.message); });
         }
-
-        function editarProduto(id) {
-            const p = produtos.find(function (x) { return x.id === id; });
+        function editarProduto(id, origem) {
+            if (origem === 'catalogo') { editarCatalogo(id); return; }
+            var p = produtos.find(function (x) { return x.id === id; });
             if (!p) return;
-            const nome = prompt('Nome do produto:', p.nome);
+            var nome = prompt('Nome do produto:', p.nome);
             if (nome === null) return;
-            const txt = prompt('Preço (R$):', Number(p.preco).toFixed(2).replace('.', ','));
+            var txt = prompt('Preço (R$):', Number(p.preco).toFixed(2).replace('.', ','));
             if (txt === null) return;
-            const preco = parseValor(txt);
+            var preco = parseValor(txt);
             if (!nome.trim() || !isFinite(preco) || preco <= 0) {
                 alert('Nome ou preço inválido.');
                 return;
             }
-            db.collection('produtos').doc(id).update({ nome: nome.trim(), preco: Math.round(preco * 100) / 100 })
-                .catch(function (err) { alert('Erro ao editar: ' + err.message); });
+            var existente = catalogo.find(function (x) { return normalizarBusca(x.nome) === normalizarBusca(nome.trim()); });
+            var operacao = existente
+                ? db.collection('catalogo').doc(existente.id).update({ preco: Math.round(preco * 100) / 100, produtoRapido: true })
+                : db.collection('catalogo').add(dadosCatalogoRapido(nome.trim(), preco));
+            operacao.then(function () { return db.collection('produtos').doc(id).delete(); })
+                .catch(function (err) { alert('Erro ao migrar o produto para o catálogo: ' + err.message); });
         }
-
-        function excluirProduto(id) {
-            const p = produtos.find(function (x) { return x.id === id; });
+        function excluirProduto(id, origem) {
+            if (origem === 'catalogo') {
+                var item = itemCatalogoPorId(id);
+                if (!item) return;
+                if (confirm('Remover "' + item.nome + '" dos botões rápidos? Ele continua no catálogo.')) {
+                    db.collection('catalogo').doc(id).update({ produtoRapido: false })
+                        .catch(function (err) { alert('Erro ao remover: ' + err.message); });
+                }
+                return;
+            }
+            var p = produtos.find(function (x) { return x.id === id; });
             if (!p) return;
             if (confirm('Remover o produto "' + p.nome + '" dos botões rápidos? (As vendas já registadas não mudam.)')) {
                 db.collection('produtos').doc(id).delete().catch(function (err) { alert('Erro ao remover: ' + err.message); });
             }
         }
-
         function renderProdutos() {
-            const grade = document.getElementById('gradeProdutos');
-            const vazio = produtos.length === 0;
-            document.getElementById('semProdutos').classList.toggle('hidden-app', !vazio);
-
-            grade.innerHTML = produtos.map(function (p) {
-                return '<button type="button" data-id="' + escapeHtml(p.id) + '" class="btn-prod input-bg border rounded-xl px-3 py-3 text-left active:scale-95 transition-transform">' +
+            var grade = document.getElementById('gradeProdutos');
+            if (!grade) return;
+            var lista = produtosRapidosUnificados();
+            document.getElementById('semProdutos').classList.toggle('hidden-app', lista.length !== 0);
+            grade.innerHTML = lista.map(function (p) {
+                return '<button type="button" data-id="' + escapeHtml(p.id) + '" data-origem="' + p.origemRapido + '" class="btn-prod input-bg border rounded-xl px-3 py-3 text-left active:scale-95 transition-transform">' +
                     '<div class="text-sm font-bold leading-tight">' + escapeHtml(p.nome) + '</div>' +
                     '<div class="text-xs font-mono font-bold accent-text mt-0.5">' + formatarReais(toCentavos(p.preco)) + '</div>' +
+                    (p.origemRapido === 'catalogo' && p.controlarEstoque ? '<div class="text-[11px] font-bold mt-0.5">' + escapeHtml(textoEstoqueItem(p)) + '</div>' : '') +
                     '</button>';
             }).join('');
-
-            document.getElementById('listaProdutos').innerHTML = produtos.map(function (p) {
+            document.getElementById('listaProdutos').innerHTML = lista.map(function (p) {
                 return '<div class="flex items-center justify-between gap-2 py-1.5 border-b border-subtle text-sm">' +
-                    '<span class="font-semibold truncate">' + escapeHtml(p.nome) + '</span>' +
+                    '<span class="font-semibold truncate">' + escapeHtml(p.nome) + (p.origemRapido === 'legado' ? ' <span class="text-[10px] text-subtle">(antigo)</span>' : '') + '</span>' +
                     '<span class="flex items-center gap-3 shrink-0">' +
                     '<span class="font-mono text-xs text-subtle">' + formatarReais(toCentavos(p.preco)) + '</span>' +
-                    '<button type="button" data-id="' + escapeHtml(p.id) + '" class="btn-prod-edit text-subtle p-1" title="Editar"><i class="fa-solid fa-pen"></i></button>' +
-                    '<button type="button" data-id="' + escapeHtml(p.id) + '" class="btn-prod-del text-subtle hover:text-red-500 p-1" title="Remover"><i class="fa-solid fa-trash-can"></i></button>' +
+                    '<button type="button" data-id="' + escapeHtml(p.id) + '" data-origem="' + p.origemRapido + '" class="btn-prod-edit text-subtle p-1" title="Editar"><i class="fa-solid fa-pen"></i></button>' +
+                    '<button type="button" data-id="' + escapeHtml(p.id) + '" data-origem="' + p.origemRapido + '" class="btn-prod-del text-subtle hover:text-red-500 p-1" title="Remover dos rápidos"><i class="fa-solid fa-trash-can"></i></button>' +
                     '</span></div>';
             }).join('');
         }
@@ -1536,6 +1584,7 @@
             document.getElementById('catalogoDescricao').value = '';
             document.getElementById('catalogoTipo').value = 'produto';
             document.getElementById('catalogoPreco').value = '';
+            document.getElementById('catalogoProdutoRapido').checked = false;
             document.getElementById('catalogoControlarEstoque').checked = false;
             document.getElementById('catalogoEstoqueAtual').value = '';
             document.getElementById('catalogoEstoqueMinimo').value = '';
@@ -1551,6 +1600,7 @@
             var descricao = document.getElementById('catalogoDescricao').value.trim();
             var tipo = document.getElementById('catalogoTipo').value;
             var preco = parseValor(document.getElementById('catalogoPreco').value);
+            var produtoRapido = document.getElementById('catalogoProdutoRapido').checked;
             var controlarEstoque = document.getElementById('catalogoControlarEstoque').checked;
             var estoqueAtual = Math.floor(Number(document.getElementById('catalogoEstoqueAtual').value) || 0);
             var estoqueMinimo = Math.floor(Number(document.getElementById('catalogoEstoqueMinimo').value) || 0);
@@ -1571,6 +1621,7 @@
                 preco: Math.round(preco * 100) / 100,
                 codigoBarras: codigo,
                 descontosQuantidade: descontos,
+                produtoRapido: produtoRapido,
                 controlarEstoque: controlarEstoque,
                 estoqueAtual: controlarEstoque ? estoqueAtual : 0,
                 estoqueMinimo: controlarEstoque ? estoqueMinimo : 0,
@@ -1593,6 +1644,7 @@
             document.getElementById('catalogoDescricao').value = item.descricao || '';
             document.getElementById('catalogoTipo').value = item.tipo || 'produto';
             document.getElementById('catalogoPreco').value = Number(item.preco || 0).toFixed(2).replace('.', ',');
+            document.getElementById('catalogoProdutoRapido').checked = !!item.produtoRapido;
             document.getElementById('catalogoControlarEstoque').checked = !!item.controlarEstoque;
             document.getElementById('catalogoEstoqueAtual').value = item.controlarEstoque ? estoqueAtualItem(item) : '';
             document.getElementById('catalogoEstoqueMinimo').value = item.controlarEstoque ? estoqueMinimoItem(item) : '';
@@ -1641,6 +1693,7 @@
                             '<button type="button" data-id="' + escapeHtml(p.id) + '" class="btn-catalogo-detalhes input-bg border text-xs font-bold px-3 py-2 rounded-xl"><i class="fa-solid fa-circle-info"></i> Detalhes</button>' +
                             '<button type="button" data-id="' + escapeHtml(p.id) + '" class="btn-catalogo-etiqueta input-bg border text-xs font-bold px-3 py-2 rounded-xl"><i class="fa-solid fa-print"></i> Etiqueta</button>' +
                             (p.controlarEstoque ? '<button type="button" data-id="' + escapeHtml(p.id) + '" class="btn-estoque-entrada input-bg border text-xs font-bold px-3 py-2 rounded-xl">+ Entrada</button><button type="button" data-id="' + escapeHtml(p.id) + '" class="btn-estoque-saida input-bg border text-xs font-bold px-3 py-2 rounded-xl">− Saída</button>' : '') +
+                            '<button type="button" data-id="' + escapeHtml(p.id) + '" class="btn-catalogo-rapido input-bg border text-xs font-bold px-3 py-2 rounded-xl">' + (p.produtoRapido ? '⚡ Remover rápido' : '⚡ Produto rápido') + '</button>' +
                             '<button type="button" data-id="' + escapeHtml(p.id) + '" class="btn-catalogo-editar input-bg border text-xs font-bold px-3 py-2 rounded-xl"><i class="fa-solid fa-pen"></i> Editar</button>' +
                             '<button type="button" data-id="' + escapeHtml(p.id) + '" class="btn-catalogo-excluir input-bg border text-xs font-bold px-3 py-2 rounded-xl" style="color:#dc2626"><i class="fa-solid fa-trash-can"></i></button>' +
                         '</div></article>';
@@ -2777,6 +2830,13 @@
             if (b) { ajustarEstoqueCatalogo(b.dataset.id, 1); return; }
             b = e.target.closest('.btn-estoque-saida');
             if (b) { ajustarEstoqueCatalogo(b.dataset.id, -1); return; }
+            b = e.target.closest('.btn-catalogo-rapido');
+            if (b) {
+                var itemRapido = itemCatalogoPorId(b.dataset.id);
+                if (itemRapido) db.collection('catalogo').doc(itemRapido.id).update({ produtoRapido: !itemRapido.produtoRapido })
+                    .catch(function (err) { alert('Erro ao atualizar produto rápido: ' + err.message); });
+                return;
+            }
             b = e.target.closest('.btn-catalogo-editar');
             if (b) { editarCatalogo(b.dataset.id); return; }
             b = e.target.closest('.btn-catalogo-excluir');
@@ -2796,11 +2856,11 @@
             b = e.target.closest('.btn-orcamento-excluir');
             if (b) { excluirOrcamento(b.dataset.id); return; }
             b = e.target.closest('.btn-prod');
-            if (b) { venderRapido(b.dataset.id); return; }
+            if (b) { venderRapido(b.dataset.id, b.dataset.origem); return; }
             b = e.target.closest('.btn-prod-edit');
-            if (b) { editarProduto(b.dataset.id); return; }
+            if (b) { editarProduto(b.dataset.id, b.dataset.origem); return; }
             b = e.target.closest('.btn-prod-del');
-            if (b) { excluirProduto(b.dataset.id); return; }
+            if (b) { excluirProduto(b.dataset.id, b.dataset.origem); return; }
         });
 
         // ---------- TEMAS ----------

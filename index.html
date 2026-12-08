@@ -885,6 +885,7 @@
                         <!-- GERENCIAR PRODUTOS -->
                         <div id="painelProdutos" class="hidden-app border-t border-subtle pt-4 space-y-3">
                             <h3 class="text-sm font-bold">Gerenciar produtos rápidos</h3>
+                            <p class="text-xs text-subtle">Os botões rápidos agora vêm do catálogo. Ao adicionar aqui, o item também entra no catálogo com código de barras.</p>
                             <div id="listaProdutos" class="space-y-1"></div>
                             <form onsubmit="adicionarProduto(event)" class="grid grid-cols-5 gap-2">
                                 <input type="text" id="prodNome" placeholder="Nome (ex: Xerox)" required autocomplete="off"
@@ -1311,6 +1312,10 @@
                                 <textarea id="catalogoDescricao" rows="3" maxlength="500" placeholder="Ex: Caneca de cerâmica 325 ml, personalizada com foto e nome. Prazo de produção: 2 dias úteis." class="w-full input-bg border rounded-xl px-3 py-2 text-sm"></textarea>
                                 <span class="block text-[11px] text-subtle mt-1">Essa descrição aparece no catálogo e quando o código de barras for escaneado.</span>
                             </label>
+                            <label class="flex items-center gap-2 text-sm font-bold input-bg border rounded-2xl p-3">
+                                <input type="checkbox" id="catalogoProdutoRapido" class="w-4 h-4">
+                                Mostrar nos produtos rápidos da tela de Vendas
+                            </label>
                             <div class="input-bg border rounded-2xl p-3 space-y-3">
                                 <label class="flex items-center gap-2 text-sm font-bold">
                                     <input type="checkbox" id="catalogoControlarEstoque" class="w-4 h-4">
@@ -1525,6 +1530,6 @@
         </div>
     </div>
 
-    <script src="./app.js?v=37"></script>
+    <script src="./app.js?v=38"></script>
 </body>
 </html>
