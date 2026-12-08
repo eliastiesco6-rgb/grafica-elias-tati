@@ -699,14 +699,15 @@
                     botoes += '<button type="button" data-id="' + escapeHtml(p.id) + '" class="btn-pedido-cancelar no-print text-subtle hover:text-amber-600 text-xs font-bold px-2 py-1.5" title="Cancelar pedido">Cancelar</button>';
                 }
                 botoes += '<button type="button" data-id="' + escapeHtml(p.id) + '" class="btn-pedido-del no-print text-subtle hover:text-red-500 p-2" title="Excluir pedido" aria-label="Excluir"><i class="fa-solid fa-trash-can"></i></button>';
-                return '<div class="flex items-center gap-3 py-3 border-b border-subtle">' +
-                    '<div class="min-w-0 flex-1">' +
+                return '<div class="flex flex-col gap-2 py-3 border-b border-subtle sm:flex-row sm:items-center sm:gap-3">' +
+                    '<div class="min-w-0 w-full flex-1">' +
                     '<div class="font-semibold text-sm break-words">' + escapeHtml(p.cliente) + ' — ' + escapeHtml(p.obs) + '</div>' +
-                    '<div class="text-[11px] text-subtle font-mono mt-0.5">' + nomeStatusPedido(p.status) + ' · Entrega: ' + escapeHtml(formatarEntrega(p.entrega)) + ' · ' + escapeHtml(nomePagamento(p.pagamento)) + (p.pagamento === 'fiado' ? ' em ' + parcelasTotalFiado({ parcelasTotal: p.parcelasFiado }) + 'x' : '') + ' · ' + dataCSV(p.data) + '</div>' +
+                    '<div class="text-[11px] text-subtle font-mono mt-0.5 break-words">' + nomeStatusPedido(p.status) + ' · Entrega: ' + escapeHtml(formatarEntrega(p.entrega)) + ' · ' + escapeHtml(nomePagamento(p.pagamento)) + (p.pagamento === 'fiado' ? ' em ' + parcelasTotalFiado({ parcelasTotal: p.parcelasFiado }) + 'x' : '') + ' · ' + dataCSV(p.data) + '</div>' +
                     '</div>' +
+                    '<div class="flex w-full items-center justify-between gap-2 sm:w-auto sm:justify-end">' +
                     '<div class="font-mono font-bold text-sm whitespace-nowrap">' + formatarReais(toCentavos(p.valor)) + '</div>' +
-                    '<div class="flex items-center gap-1 shrink-0">' + botoes + '</div>' +
-                    '</div>';
+                    '<div class="flex flex-wrap items-center justify-end gap-1 shrink-0">' + botoes + '</div>' +
+                    '</div></div>';
             }).join('');
         }
         function registrarPedido(event) {
@@ -838,16 +839,17 @@
                     var pagas = parcelasPagasFiado(v);
                     var saldo = saldoFiadoCent(v);
                     var proxima = proximaParcelaFiadoCent(v);
-                    return '<div class="flex items-center gap-3 py-3 border-b border-subtle">' +
-                        '<div class="min-w-0 flex-1">' +
+                    return '<div class="flex flex-col gap-2 py-3 border-b border-subtle sm:flex-row sm:items-center sm:gap-3">' +
+                        '<div class="min-w-0 w-full flex-1">' +
                         '<div class="font-semibold text-sm break-words">' + escapeHtml(v.obs) + '</div>' +
-                        '<div class="text-[11px] text-subtle font-mono mt-0.5">' + dataCSV(v.data) + ' · venda de ' + formatarReais(toCentavos(v.valor)) + ' · ' + pagas + '/' + totalParcelas + ' parcela(s) paga(s)</div>' +
+                        '<div class="text-[11px] text-subtle font-mono mt-0.5 break-words">' + dataCSV(v.data) + ' · venda de ' + formatarReais(toCentavos(v.valor)) + ' · ' + pagas + '/' + totalParcelas + ' parcela(s) paga(s)</div>' +
                         '</div>' +
-                        '<div class="text-right shrink-0"><div class="font-mono font-bold text-sm whitespace-nowrap">' + formatarReais(saldo) + '</div><div class="text-[10px] text-subtle">falta receber</div></div>' +
+                        '<div class="flex w-full items-center justify-between gap-2 sm:w-auto sm:justify-end">' +
+                        '<div class="text-left shrink-0 sm:text-right"><div class="font-mono font-bold text-sm whitespace-nowrap">' + formatarReais(saldo) + '</div><div class="text-[10px] text-subtle">falta receber</div></div>' +
                         '<div class="flex flex-col gap-1 shrink-0">' +
                         '<button type="button" data-id="' + escapeHtml(v.id) + '" class="btn-fiado-pago no-print accent-bg text-white text-xs font-bold px-3 py-1.5 rounded-lg" title="Receber a próxima parcela">' + (totalParcelas > 1 ? 'Receber ' + formatarReais(proxima) : 'Pago') + '</button>' +
                         '<button type="button" data-id="' + escapeHtml(v.id) + '" class="btn-fiado-parcelas no-print text-subtle text-[11px] font-bold px-2 py-1" title="Alterar número de parcelas">Parcelas: ' + totalParcelas + 'x</button>' +
-                        '</div></div>';
+                        '</div></div></div>';
                 }).join('');
                 var saldoCliente = lista.reduce(function (acc, v) { return acc + saldoFiadoCent(v); }, 0);
                 var botaoWhatsFiado = linkWhatsAppCliente(nome, 'Olá, ' + nome + '! Passando para lembrar do saldo em aberto na Gráfica e Papelaria Elias & Tati: ' + formatarReais(saldoCliente) + '. Quando puder, me chama por aqui para combinarmos o pagamento. Obrigado!', 'Cobrar');
@@ -2154,15 +2156,16 @@
         // Histórico em lista (cabe no celular, sem rolagem lateral)
         function itemLista(cls, titulo, detalhe, valorHtml, id, editCls) {
             var btnEditar = editCls ? '<button type="button" data-id="' + escapeHtml(id) + '" class="' + editCls + ' no-print text-subtle hover:text-blue-600 p-2" title="Editar" aria-label="Editar"><i class="fa-solid fa-pen"></i></button>' : '';
-            return '<div class="flex items-center gap-3 py-3 border-b border-subtle">' +
-                '<div class="min-w-0 flex-1">' +
+            return '<div class="flex flex-col gap-2 py-3 border-b border-subtle sm:flex-row sm:items-center sm:gap-3">' +
+                '<div class="min-w-0 w-full flex-1">' +
                     '<div class="font-semibold text-sm break-words">' + titulo + '</div>' +
-                    '<div class="text-[11px] text-subtle font-mono mt-0.5">' + detalhe + '</div>' +
+                    '<div class="text-[11px] text-subtle font-mono mt-0.5 break-words">' + detalhe + '</div>' +
                 '</div>' +
+                '<div class="flex w-full items-center justify-between gap-2 sm:w-auto sm:justify-end">' +
                 '<div class="font-mono font-bold text-sm whitespace-nowrap">' + valorHtml + '</div>' +
-                btnEditar +
+                '<div class="flex items-center shrink-0">' + btnEditar +
                 '<button type="button" data-id="' + escapeHtml(id) + '" class="' + cls + ' no-print text-subtle hover:text-red-500 p-2 -mr-2" title="Excluir" aria-label="Excluir"><i class="fa-solid fa-trash-can"></i></button>' +
-                '</div>';
+                '</div></div></div>';
         }
 
         var buscaVendasTxt = '', buscaSaidasTxt = '', buscaFiadosTxt = '', buscaPedidosTxt = '';
