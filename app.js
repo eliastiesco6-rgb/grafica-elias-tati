@@ -1418,12 +1418,12 @@
                 botoes += linkWhatsAppRecibo(p.cliente, textoReciboPedido(p));
                 botoes += '<button type="button" data-id="' + escapeHtml(p.id) + '" class="btn-pedido-del no-print text-subtle hover:text-red-500 p-2" title="Excluir pedido" aria-label="Excluir"><i class="fa-solid fa-trash-can"></i></button>';
                 return '<div class="lista-item-card flex flex-col gap-2 py-3 border-b border-subtle sm:flex-row sm:items-center sm:gap-3">' +
-                    '<div class="min-w-0 w-full flex-1">' +
+                    '<div class="lista-item-texto min-w-0 w-full flex-1">' +
                     '<div class="font-semibold text-sm break-words">' + escapeHtml(p.cliente) + ' — ' + escapeHtml(p.obs) + '</div>' +
                     '<div class="text-[11px] text-subtle font-mono mt-0.5 break-words">' + nomeStatusPedido(p.status) + ' · ' + nomeEtapaPedido(p.etapa) + ' · Prioridade: ' + nomePrioridadePedido(p.prioridade) + ' · Entrega: ' + escapeHtml(formatarEntrega(p.entrega)) + (p.horaEntrega ? ' às ' + escapeHtml(p.horaEntrega) : '') + ' · ' + escapeHtml(nomePagamento(p.pagamento)) + (p.pagamento === 'fiado' ? ' em ' + parcelasTotalFiado({ parcelasTotal: p.parcelasFiado }) + 'x' : '') + ' · ' + dataCSV(p.data) + '</div>' +
                     (sinalPedidoCent(p) > 0 ? '<div class="text-[11px] font-bold mt-1">Sinal: ' + formatarReais(sinalPedidoCent(p)) + ' · Restante: ' + formatarReais(restantePedidoCent(p)) + '</div>' : '') +
                     '</div>' +
-                    '<div class="lista-item-acoes flex w-full min-w-0 max-w-full flex-wrap items-center justify-between gap-2 sm:w-auto sm:flex-nowrap sm:justify-end">' +
+                    '<div class="lista-item-acoes flex w-full min-w-0 max-w-full flex-wrap items-center justify-between gap-2 sm:w-auto sm:justify-end">' +
                     '<div class="font-mono font-bold text-sm whitespace-nowrap shrink-0">' + formatarReais(toCentavos(p.valor)) + '</div>' +
                     '<div class="lista-item-botoes flex min-w-0 max-w-full flex-1 flex-wrap items-center justify-end gap-1">' + botoes + '</div>' +
                     '</div></div>';
@@ -1641,7 +1641,7 @@
                     var saldo = saldoFiadoCent(v);
                     var proxima = proximaParcelaFiadoCent(v);
                     return '<div class="lista-item-card flex flex-col gap-2 py-3 border-b border-subtle sm:flex-row sm:items-center sm:gap-3">' +
-                        '<div class="min-w-0 w-full flex-1">' +
+                        '<div class="lista-item-texto min-w-0 w-full flex-1">' +
                         '<div class="font-semibold text-sm break-words">' + escapeHtml(v.obs) + '</div>' +
                         '<div class="text-[11px] text-subtle font-mono mt-0.5 break-words">' + dataCSV(v.data) + ' · venda de ' + formatarReais(toCentavos(v.valor)) + ' · ' + pagas + '/' + totalParcelas + ' parcela(s) paga(s)</div>' +
                         '</div>' +
@@ -3472,11 +3472,11 @@
         function itemLista(cls, titulo, detalhe, valorHtml, id, editCls, botoesExtras) {
             var btnEditar = editCls ? '<button type="button" data-id="' + escapeHtml(id) + '" class="' + editCls + ' no-print text-subtle hover:text-blue-600 p-2" title="Editar" aria-label="Editar"><i class="fa-solid fa-pen"></i></button>' : '';
             return '<div class="lista-item-card flex flex-col gap-2 py-3 border-b border-subtle sm:flex-row sm:items-center sm:gap-3">' +
-                '<div class="min-w-0 w-full flex-1">' +
+                '<div class="lista-item-texto min-w-0 w-full flex-1">' +
                     '<div class="font-semibold text-sm break-words">' + titulo + '</div>' +
                     '<div class="text-[11px] text-subtle font-mono mt-0.5 break-words">' + detalhe + '</div>' +
                 '</div>' +
-                '<div class="lista-item-acoes flex w-full min-w-0 max-w-full flex-wrap items-center justify-between gap-2 sm:w-auto sm:flex-nowrap sm:justify-end">' +
+                '<div class="lista-item-acoes flex w-full min-w-0 max-w-full flex-wrap items-center justify-between gap-2 sm:w-auto sm:justify-end">' +
                 '<div class="font-mono font-bold text-sm whitespace-nowrap shrink-0">' + valorHtml + '</div>' +
                 '<div class="lista-item-botoes flex min-w-0 max-w-full flex-1 flex-wrap items-center justify-end gap-1">' + (botoesExtras || '') + btnEditar +
                 '<button type="button" data-id="' + escapeHtml(id) + '" class="' + cls + ' no-print text-subtle hover:text-red-500 p-2 -mr-2" title="Excluir" aria-label="Excluir"><i class="fa-solid fa-trash-can"></i></button>' +

@@ -246,3 +246,7 @@ desligadas.
   rankings; etiqueta compacta de pedido para imprimir; e modo balcão com
   carrinho do catálogo/produtos rápidos, desconto por quantidade, baixa de
   estoque, fiado com cliente/parcelas, troco em dinheiro e desfazer.
+- **Correção do Passo 41:** no PC, o texto dos cartões de pedidos e das
+  listas de vendas/saídas/fiados tem largura mínima útil; valor e botões
+  ficam numa área limitada e quebram para a linha seguinte quando necessário,
+  sem espremer cliente/descrição e sem alterar o layout aprovado no celular.

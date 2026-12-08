@@ -678,12 +678,15 @@
             #telaApp #sidebar.aberto { transform: translate3d(0, 0, 0) !important; }
         }
 
-        /* Correção do Passo 39: ações das listas sempre dentro do cartão.
-           O container pode encolher e os botões quebram para a linha seguinte
-           no celular, sem esconder nenhuma ação. */
+        /* Correções dos Passos 39/41: ações das listas sempre dentro do cartão.
+           No celular o texto ocupa a largura toda e valor/botões ficam abaixo.
+           No PC o texto tem base mínima útil e as ações têm largura limitada;
+           se não couberem lado a lado, as ações quebram para a linha seguinte
+           em vez de espremer cliente/descrição numa coluna estreita. */
         .lista-item-card { min-width: 0; max-width: 100%; overflow-x: hidden; }
-        .lista-item-acoes { flex: 1 1 auto; min-width: 0; max-width: 100%; }
-        .lista-item-botoes { flex: 1 1 auto; min-width: 0; max-width: 100%; }
+        .lista-item-texto { min-width: 0; max-width: 100%; }
+        .lista-item-acoes { min-width: 0; max-width: 100%; }
+        .lista-item-botoes { min-width: 0; max-width: 100%; }
         .lista-item-botoes > button, .lista-item-botoes > a { max-width: 100%; }
         /* Passo 41: balcão e relatórios sem estourar no celular */
         #aba-balcao, #aba-relatorios { min-width: 0; max-width: 100%; }
@@ -693,6 +696,18 @@
         @media (max-width: 639px) {
             .lista-item-acoes { flex-wrap: wrap; }
             .lista-item-botoes { flex-basis: 12rem; }
+        }
+        @media (min-width: 640px) {
+            .lista-item-card { flex-wrap: wrap; }
+            .lista-item-card > .lista-item-texto { flex: 1 1 18rem; width: auto; }
+            .lista-item-card > .lista-item-acoes {
+                flex: 1 1 24rem;
+                width: auto;
+                max-width: 36rem;
+                margin-left: auto;
+                flex-wrap: wrap;
+            }
+            .lista-item-card .lista-item-botoes { flex: 1 1 14rem; }
         }
     </style>
 </head>
@@ -1978,6 +1993,6 @@
         </div>
     </div>
 
-    <script src="./app.js?v=45"></script>
+    <script src="./app.js?v=46"></script>
 </body>
 </html>
