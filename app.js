@@ -548,6 +548,17 @@
             var alvo = normalizarBusca(nome || '');
             return clientes.find(function (c) { return normalizarBusca(c.nome || '') === alvo; }) || null;
         }
+
+        function linkWhatsAppCliente(nome, texto, rotulo) {
+            var cliente = clientePorNome(nome);
+            var numero = cliente ? telefoneWhatsApp(cliente.telefone) : '';
+            if (!numero) return '';
+            var href = 'https://wa.me/' + numero + (texto ? '?text=' + encodeURIComponent(texto) : '');
+            return '<a href="' + href + '" target="_blank" rel="noopener" class="no-print bg-emerald-600 text-white text-xs font-bold px-3 py-2 rounded-xl inline-flex items-center gap-1"><i class="fa-brands fa-whatsapp"></i> ' + escapeHtml(rotulo || 'WhatsApp') + '</a>';
+        }
+        function textoItensOrcamento(orcamento) {
+            return (orcamento.itens || []).map(function (i) { return i.quantidade + 'x ' + i.nome; }).join(', ');
+        }
         function historicoCliente(nome) {
             var alvo = normalizarBusca(nome || '');
             var pedidosCliente = pedidos.filter(function (p) { return normalizarBusca(p.cliente || '') === alvo; });
@@ -682,6 +693,7 @@
                 var botoes = '';
                 if (p.status === 'pendente') botoes += '<button type="button" data-id="' + escapeHtml(p.id) + '" class="btn-pedido-pronto no-print accent-bg text-white text-xs font-bold px-3 py-1.5 rounded-lg">Pronto</button>';
                 if (p.status === 'pronto') botoes += '<button type="button" data-id="' + escapeHtml(p.id) + '" class="btn-pedido-entregue no-print accent-bg text-white text-xs font-bold px-3 py-1.5 rounded-lg">Entregue</button>';
+                if (p.status === 'pronto') botoes += linkWhatsAppCliente(p.cliente, 'Seu pedido ficou pronto! Pode passar para retirar. Obrigado pela preferência!', 'Avisar');
                 if (p.status === 'pendente' || p.status === 'pronto') {
                     botoes += '<button type="button" data-id="' + escapeHtml(p.id) + '" class="btn-pedido-edit no-print text-subtle hover:text-blue-600 p-2" title="Editar" aria-label="Editar"><i class="fa-solid fa-pen"></i></button>';
                     botoes += '<button type="button" data-id="' + escapeHtml(p.id) + '" class="btn-pedido-cancelar no-print text-subtle hover:text-amber-600 text-xs font-bold px-2 py-1.5" title="Cancelar pedido">Cancelar</button>';
@@ -838,7 +850,8 @@
                         '</div></div>';
                 }).join('');
                 var saldoCliente = lista.reduce(function (acc, v) { return acc + saldoFiadoCent(v); }, 0);
-                return '<div class="py-2"><div class="flex justify-between items-baseline gap-2"><span class="font-bold text-sm">' + escapeHtml(nome) + '</span><span class="font-mono font-bold text-sm">' + formatarReais(saldoCliente) + ' · ' + lista.length + ' venda(s)</span></div>' + itens + '</div>';
+                var botaoWhatsFiado = linkWhatsAppCliente(nome, 'Olá, ' + nome + '! Passando para lembrar do saldo em aberto na Gráfica e Papelaria Elias & Tati: ' + formatarReais(saldoCliente) + '. Quando puder, me chama por aqui para combinarmos o pagamento. Obrigado!', 'Cobrar');
+                return '<div class="py-2"><div class="flex flex-wrap justify-between items-center gap-2"><span class="font-bold text-sm">' + escapeHtml(nome) + '</span><span class="flex items-center gap-2"><span class="font-mono font-bold text-sm">' + formatarReais(saldoCliente) + ' · ' + lista.length + ' venda(s)</span>' + botaoWhatsFiado + '</span></div>' + itens + '</div>';
             }).join('');
         }
         function marcarFiadoPago(id) {
@@ -1629,6 +1642,9 @@
                                     return '<option value="' + s + '"' + (o.status === s ? ' selected' : '') + '>' + nomeStatusOrcamento(s) + '</option>';
                                 }).join('') +
                             '</select>' +
+                            linkWhatsAppCliente(o.cliente, 'Olá, ' + (o.cliente || '') + '! Segue seu orçamento da Gráfica e Papelaria Elias & Tati: ' + textoItensOrcamento(o) + '. Total: ' + formatarReais(toCentavos(o.total)) + (o.validade ? '. Validade: ' + formatarEntrega(o.validade) + '.' : '.') + (o.obs ? ' Observações: ' + o.obs : ''), 'Enviar') +
+                            (o.status === 'aprovado' && !o.pedidoId ? '<button type="button" data-id="' + escapeHtml(o.id) + '" class="btn-orcamento-pedido accent-bg text-white text-xs font-bold px-3 py-2 rounded-xl"><i class="fa-solid fa-clipboard-list"></i> Virar pedido</button>' : '') +
+                            (o.pedidoId ? '<span class="text-xs font-bold text-emerald-600 px-2 py-2"><i class="fa-solid fa-check"></i> Pedido criado</span>' : '') +
                             '<button type="button" data-id="' + escapeHtml(o.id) + '" class="btn-orcamento-imprimir input-bg border text-xs font-bold px-3 py-2 rounded-xl"><i class="fa-solid fa-print"></i> Imprimir</button>' +
                             '<button type="button" data-id="' + escapeHtml(o.id) + '" class="btn-orcamento-excluir input-bg border text-xs font-bold px-3 py-2 rounded-xl" style="color:#dc2626"><i class="fa-solid fa-trash-can"></i> Excluir</button>' +
                         '</div></article>';
@@ -1639,6 +1655,38 @@
                         .catch(function (err) { alert('Erro ao mudar status: ' + err.message); });
                 });
             });
+        }
+
+        function converterOrcamentoEmPedido(id) {
+            var o = orcamentos.find(function (item) { return item.id === id; });
+            if (!o) return;
+            if (o.status !== 'aprovado') { alert('Marque o orçamento como Aprovado antes de virar pedido.'); return; }
+            if (o.pedidoId || pedidos.some(function (p) { return p.orcamentoId === id; })) {
+                alert('Este orçamento já virou pedido.');
+                return;
+            }
+            var descricao = textoItensOrcamento(o);
+            if (o.obs) descricao += ' · ' + o.obs;
+            if (descricao.length > 200) descricao = descricao.slice(0, 197) + '...';
+            if (!confirm('Transformar o orçamento de ' + o.cliente + ' (' + formatarReais(toCentavos(o.total)) + ') em pedido pendente?')) return;
+            db.collection('pedidos').add({
+                cliente: o.cliente,
+                obs: descricao || 'Pedido do orçamento aprovado',
+                valor: Math.round(Number(o.total) * 100) / 100,
+                entrega: '',
+                pagamento: 'pix',
+                parcelasFiado: 1,
+                status: 'pendente',
+                vendaId: '',
+                orcamentoId: o.id,
+                data: new Date().toISOString(),
+                autor: (auth.currentUser && auth.currentUser.email) || ''
+            }).then(function (ref) {
+                return db.collection('orcamentos').doc(o.id).update({ pedidoId: ref.id });
+            }).then(function () {
+                mostrarToast('Orçamento virou pedido.');
+                trocarAba('pedidos');
+            }).catch(function (err) { alert('Erro ao transformar orçamento em pedido: ' + err.message); });
         }
         function excluirOrcamento(id) {
             var orcamento = orcamentos.find(function (o) { return o.id === id; });
@@ -2310,6 +2358,8 @@
             if (b) { var itemMenos = itensOrcamento.find(function (i) { return i.catalogoId === b.dataset.id; }); if (itemMenos) alterarQuantidadeOrcamento(b.dataset.id, itemMenos.quantidade - 1); return; }
             b = e.target.closest('.btn-orcamento-remover');
             if (b) { removerItemOrcamento(b.dataset.id); return; }
+            b = e.target.closest('.btn-orcamento-pedido');
+            if (b) { converterOrcamentoEmPedido(b.dataset.id); return; }
             b = e.target.closest('.btn-orcamento-imprimir');
             if (b) { imprimirOrcamento(b.dataset.id); return; }
             b = e.target.closest('.btn-orcamento-excluir');

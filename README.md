@@ -25,14 +25,16 @@ e sincronizam com a nuvem quando a conexão volta.
   for recebida, ao tocar em "Receber parcela" (ou "Pago").
 - **Pedidos:** encomenda com cliente, valor, descrição, data de entrega e
   pagamento na entrega (se for Fiado, também o número de parcelas).
-  Status: Pendente → Pronto → Entregue. Ao marcar Entregue, o pedido vira
+  Status: Pendente → Pronto → Entregue. Quando fica pronto, dá para
+  avisar o cliente pelo WhatsApp se ele estiver cadastrado com telefone. Ao marcar Entregue, o pedido vira
   venda automaticamente (se for Fiado, entra na lista de Fiados).
 - **Clientes:** cadastro com nome, telefone/WhatsApp e observações, busca,
   histórico resumido de pedidos/orçamentos/fiados e preenchimento automático
   do nome em fiado, pedido e orçamento.
 - **Orçamentos:** aba separada para montar e salvar orçamentos por cliente,
   com busca por nome, descrição ou código de barras, scanner pela câmera,
-  validade, observações, status e impressão do orçamento.
+  validade, observações, status, impressão, envio por WhatsApp e conversão de orçamento
+  aprovado em pedido com um toque.
 - **Catálogo:** aba separada para cadastrar produtos e serviços com preço,
   descrição, código de barras interno gerado pelo app, impressão de
   etiquetas e descontos especiais por quantidade.
@@ -154,3 +156,6 @@ desligadas.
 
 - **Passo 30:** aba Clientes com telefone/WhatsApp, busca, histórico resumido
   e preenchimento automático em fiado, pedido e orçamento.
+
+- **Passo 31:** orçamento aprovado vira pedido com um toque; botões de
+  WhatsApp para enviar orçamento, avisar pedido pronto e lembrar saldo de fiado.
