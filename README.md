@@ -287,6 +287,18 @@ desligadas.
   auditoria e lixeira pelas regras; não é uma trilha imutável contra as contas
   autorizadas.
 - **Passo 43:** atalho de Orçamentos na aba Início, junto aos demais atalhos.
+- **Passo 44:** estoque compartilhado no catálogo para o mesmo papel com
+  preços diferentes (preto e branco/colorido, fotográfico, ofício, 60k etc.).
+  Exemplo de uso: cadastre “Papel fotográfico preto e branco” com o preço do
+  preto e branco e o estoque controlado; depois cadastre “Papel fotográfico
+  colorido” com o preço do colorido e, em **Compartilhar estoque com**,
+  escolha o item preto e branco. Cada opção mantém preço, código de barras,
+  descontos e produto rápido próprios, mas venda rápida, balcão e orçamento
+  aprovado baixam do mesmo estoque físico do item principal (somando as duas
+  opções quando aparecem juntas). Alertas de estoque contam esse estoque uma
+  só vez, e o item principal não pode ser excluído, deixar de controlar
+  estoque nem compartilhar o estoque de outro enquanto houver opções ligadas
+  a ele.
 
 ## Revisão final do Passo 42
 

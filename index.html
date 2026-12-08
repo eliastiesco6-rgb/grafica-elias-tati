@@ -1622,6 +1622,13 @@
                                         <input type="number" id="catalogoEstoqueMinimo" min="0" step="1" inputmode="numeric" placeholder="Ex: 5" class="w-full input-bg border rounded-xl px-3 py-2 text-sm">
                                     </label>
                                 </div>
+                                <label class="block">
+                                    <span class="block text-xs font-bold text-subtle mb-1.5">Compartilhar estoque com</span>
+                                    <select id="catalogoEstoqueCompartilhado" onchange="atualizarCamposEstoqueCatalogo()" class="w-full input-bg border rounded-xl px-3 py-2 text-sm">
+                                        <option value="">Nenhum — estoque próprio ou sem controle</option>
+                                    </select>
+                                    <span class="block text-[11px] text-subtle mt-1">Para o mesmo papel com preços diferentes: cadastre primeiro o item principal com estoque (ex.: “Papel fotográfico preto e branco”) e, na outra opção (“Papel fotográfico colorido”), escolha compartilhar o estoque dele. As duas opções baixam do mesmo estoque físico.</span>
+                                </label>
                                 <p class="text-[11px] text-subtle">Quando um orçamento aprovado virar pedido, o app dá baixa automática nas quantidades.</p>
                             </div>
                             <div>
@@ -1895,7 +1902,7 @@
                     <div class="hidden md:block">
                         <h2 class="text-2xl font-black tracking-tight">Ajustes</h2>
                         <p class="text-xs text-subtle">Aparência, instalação, conta, lixeira e auditoria</p>
-                        <p class="text-xs font-black accent-text">Versão do app: Passo 43</p>
+                        <p class="text-xs font-black accent-text">Versão do app: Passo 44</p>
                     </div>
 
                     <section class="card-bg p-5 rounded-2xl shadow-sm border space-y-4">
@@ -2059,6 +2066,6 @@
         </div>
     </div>
 
-    <script src="./app.js?v=48"></script>
+    <script src="./app.js?v=49"></script>
 </body>
 </html>
