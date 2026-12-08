@@ -96,7 +96,7 @@ e sincronizam com a nuvem quando a conexão volta.
   e fechamento de caixa, com autor e data.
 - **Ajustes:** temas azul/roxo/preto, opção para ativar ou desativar as
   animações, taxa de atualização atual do aparelho, instalação do app,
-  versão visível (Passo 47), lixeira/auditoria e backup completo em JSON
+  versão visível (Passo 48), lixeira/auditoria e backup completo em JSON
   com conferência de integridade e lembrete do último backup gerado.
 
 ## Visual e animações
@@ -167,6 +167,39 @@ desligadas.
 - `sw.js` — service worker: deixa o app abrir offline e mais rápido,
   guardando no cache todos os scripts acima.
 - `manifest.json`, `icon-192.png`, `icon-512.png` — instalação como app.
+
+## Desempenho e crescimento (Passo 48)
+
+- **Paginação visual:** vendas e saídas do mês, pedidos, orçamentos
+  salvos, contas, clientes, fornecedores, compras, fechamentos salvos,
+  catálogo e fiados desenham no máximo 50 itens por vez, com rodapé
+  “Mostrando X de Y” e botão **Mostrar mais** (+50). Busca/filtro/mês
+  continuam valendo sobre todos os registros carregados e voltam para os
+  primeiros 50 ao mudar. Totais, resumos, alertas e contadores continuam
+  calculados sobre todos os registros, não só os visíveis. Em Fiados, a
+  paginação é por venda fiada; saldo e contagem de cada cliente continuam
+  completos.
+- **Escutas sob demanda:** orçamentos, fornecedores, compras e fechamentos
+  salvos não começam na abertura. Cada um começa uma única vez por login
+  quando a aba correspondente é aberta (Orçamentos; Fornecedores;
+  Caixa do dia). Telas que dependem deles também iniciam a escuta:
+  Clientes inicia orçamentos para o histórico resumido, e Relatórios
+  inicia fornecedores/compras. Enquanto o primeiro carregamento não
+  chega, essas telas mostram “carregando” em vez de zero/“nenhum”.
+  Sair da conta para todos os listeners e limpa esse estado.
+- **O que continua carregando na abertura, e por quê:** vendas/saídas do
+  mês e do dia (resumos e caixa), pedidos (agenda/alertas), contas
+  (alertas), catálogo/estoque e produtos rápidos (balcão/orçamento),
+  clientes (autocomplete/WhatsApp), fiados (saldo/alertas), metas do mês,
+  lixeira (100), auditoria (50), movimentações de estoque (100) e o
+  lembrete de backup (1 documento).
+- **Sem limite cego de consulta:** pedidos, contas, fiados, catálogo e
+  clientes continuam sem `limit()` que possa esconder item aberto, saldo,
+  estoque ou busca antiga. O backup continua lendo todas as coleções
+  diretamente, independente de listeners e paginação. Se um dia essas
+  coleções ficarem grandes demais para carregar inteiras, o passo futuro
+  é busca/consulta no servidor por período/status, sem esconder registro
+  aberto ou antigo importante.
 
 ## Tecnologia
 
@@ -389,6 +422,19 @@ desligadas.
   Início, uma venda/produto rápido, Catálogo/estoque, Balcão, Caixa do
   dia e Ajustes/backup; depois fechar e reabrir sem internet para
   confirmar que abre offline com todos os scripts em cache.
+
+- **Passo 48:** crescimento e listas limitados sem esconder informação.
+  Listas longas desenham 50 itens por vez com “Mostrar mais”, mantendo
+  busca/filtro sobre todos os registros e totais/alertas completos.
+  Orçamentos, fornecedores, compras e fechamentos salvos só começam a
+  escutar quando a aba correspondente (ou uma tela dependente, como
+  Clientes/Relatórios) é aberta, uma única vez por login, com estado de
+  carregamento honesto. Nenhuma consulta ganhou `limit()` cego e o backup
+  continua lendo tudo diretamente. Para testar: atualizar o app (Ajustes
+  deve mostrar Passo 48), conferir Início/Catálogo/Caixa, abrir
+  Orçamentos, Fornecedores e Caixa do dia e confirmar que carregam, e
+  numa lista com mais de 50 itens usar **Mostrar mais** e uma busca por
+  item antigo.
 
 ## Revisão final do Passo 42
 

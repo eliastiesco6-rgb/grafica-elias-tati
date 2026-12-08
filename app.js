@@ -931,6 +931,11 @@
             var periodo = periodoRelatorioAtual();
             if (!periodo) { alert('Confira as datas do período antes de exportar.'); return; }
             if (!auth.currentUser) { alert('Entre no app para exportar.'); return; }
+            if (tipo === 'compras' && !dadosSobDemandaCarregados.compras) {
+                garantirCompras();
+                alert('Aguarde as compras carregarem e tente exportar de novo.');
+                return;
+            }
             var consulta = (tipo === 'vendas' || tipo === 'saidas')
                 ? consultarVendasSaidasPeriodo(periodo)
                 : Promise.resolve({ vendas: [], saidas: [] });
@@ -952,6 +957,11 @@
             var periodo = periodoRelatorioAtual();
             if (!periodo) { alert('Confira as datas do período antes de imprimir.'); return; }
             if (!auth.currentUser) { alert('Entre no app para imprimir o relatório.'); return; }
+            if (!dadosSobDemandaCarregados.compras || !dadosSobDemandaCarregados.fornecedores) {
+                garantirFornecedores(); garantirCompras();
+                alert('Aguarde compras e fornecedores carregarem e tente imprimir de novo.');
+                return;
+            }
             consultarVendasSaidasPeriodo(periodo).then(function (dados) {
                 var r = calcularRelatorioGestao({
                     periodo: periodo, hojeChave: hojeChave || chaveData(new Date()),

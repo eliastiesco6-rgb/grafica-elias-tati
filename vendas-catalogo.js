@@ -795,9 +795,10 @@
                 return p.controlarEstoque && !estoqueCompartilhadoIdItem(p) && estoqueAtualItem(p) <= estoqueMinimoItem(p);
             }).length;
             document.getElementById('qtdCatalogo').textContent = lista.length + ' item(ns)' + (emAlerta ? ' · ⚠️ ' + emAlerta + ' em alerta de estoque' : '');
+            var paginaCatalogo = paginarLista('catalogo', lista, termo);
             alvo.innerHTML = lista.length === 0
                 ? '<div class="py-8 text-center text-subtle text-xs italic">Nenhum produto/serviço encontrado. Cadastre o primeiro acima.</div>'
-                : lista.map(function (p) {
+                : paginaCatalogo.itens.map(function (p) {
                     return '<article class="catalogo-card input-bg border rounded-2xl p-3">' +
                         '<div class="flex flex-wrap justify-between gap-2">' +
                             '<div class="min-w-0"><div class="font-black text-sm break-words">' + escapeHtml(p.nome) + '</div>' +
@@ -817,7 +818,7 @@
                             '<button type="button" data-id="' + escapeHtml(p.id) + '" class="btn-catalogo-editar input-bg border text-xs font-bold px-3 py-2 rounded-xl"><i class="fa-solid fa-pen"></i> Editar</button>' +
                             '<button type="button" data-id="' + escapeHtml(p.id) + '" class="btn-catalogo-excluir input-bg border text-xs font-bold px-3 py-2 rounded-xl" style="color:#dc2626"><i class="fa-solid fa-trash-can"></i></button>' +
                         '</div></article>';
-                }).join('');
+                }).join('') + paginaCatalogo.rodape;
             renderResultadosOrcamento();
         }
         function renderResultadosOrcamento() {
@@ -977,10 +978,16 @@
             var alvo = document.getElementById('listaOrcamentos');
             if (!alvo) return;
             var lista = orcamentos.slice().sort(function (a, b) { return new Date(b.data) - new Date(a.data); });
-            document.getElementById('qtdOrcamentos').textContent = lista.length + ' orçamento(s)';
+            document.getElementById('qtdOrcamentos').textContent = dadosSobDemandaCarregados.orcamentos
+                ? lista.length + ' orçamento(s)' : 'Carregando orçamentos...';
+            if (!dadosSobDemandaCarregados.orcamentos) {
+                alvo.innerHTML = '<div class="py-8 text-center text-subtle text-xs italic">Carregando orçamentos...</div>';
+                return;
+            }
+            var paginaOrcamentos = paginarLista('orcamentos', lista, '');
             alvo.innerHTML = lista.length === 0
                 ? '<div class="py-8 text-center text-subtle text-xs italic">Nenhum orçamento salvo ainda.</div>'
-                : lista.map(function (o) {
+                : paginaOrcamentos.itens.map(function (o) {
                     var resumoItens = (o.itens || []).map(function (i) { return i.quantidade + 'x ' + i.nome; }).join(' · ');
                     return '<article class="input-bg border rounded-2xl p-3 mb-2">' +
                         '<div class="flex flex-wrap justify-between gap-2">' +
@@ -1002,7 +1009,7 @@
                             '<button type="button" data-id="' + escapeHtml(o.id) + '" class="btn-orcamento-imprimir input-bg border text-xs font-bold px-3 py-2 rounded-xl"><i class="fa-solid fa-print"></i> Imprimir</button>' +
                             '<button type="button" data-id="' + escapeHtml(o.id) + '" class="btn-orcamento-excluir input-bg border text-xs font-bold px-3 py-2 rounded-xl" style="color:#dc2626"><i class="fa-solid fa-trash-can"></i> Excluir</button>' +
                         '</div></article>';
-                }).join('');
+                }).join('') + paginaOrcamentos.rodape;
             alvo.querySelectorAll('.select-status-orcamento').forEach(function (select) {
                 select.addEventListener('change', function () {
                     db.collection('orcamentos').doc(select.dataset.id).update({ status: select.value })

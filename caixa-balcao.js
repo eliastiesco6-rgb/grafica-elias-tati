@@ -100,6 +100,7 @@
             unsubs.fechamentos = db.collection('fechamentos').onSnapshot(function (snap) {
                 errosMostrados.delete('fechamentos');
                 fechamentos = snap.docs.map(function (d) { return Object.assign({ id: d.id }, d.data()); });
+                dadosSobDemandaCarregados.fechamentos = true;
                 renderFechamentos();
                 atualizarStatusFechamento();
             }, tratarErro('fechamentos'));
@@ -110,10 +111,12 @@
         function atualizarStatusFechamento() {
             var el = document.getElementById('statusFechamento');
             if (!el) return;
+            if (!dadosSobDemandaCarregados.fechamentos) { el.textContent = 'Carregando fechamentos salvos...'; return; }
             var f = fechamentoDoDia(diaCaixa);
             el.textContent = f ? '✓ Fechamento deste dia já salvo em ' + formatarDataHora(f.fechadoEm) + '. Salvar de novo atualiza.' : 'Este dia ainda não foi fechado.';
         }
         function salvarFechamentoCaixa() {
+            if (!dadosSobDemandaCarregados.fechamentos) { garantirFechamentos(); alert('Aguarde os fechamentos salvos carregarem antes de salvar.'); return; }
             if (!caixaCalc) { alert('Aguarde o caixa carregar.'); return; }
             var txtContado = document.getElementById('caixaContado').value.trim();
             var nc = parseValor(txtContado);
@@ -169,10 +172,16 @@
             var listaEl = document.getElementById('listaFechamentos');
             if (!listaEl) return;
             var lista = fechamentos.slice().sort(function (a,b) { return String(b.data).localeCompare(String(a.data)); });
-            document.getElementById('resumoFechamentos').textContent = lista.length + ' fechamento(s)';
+            document.getElementById('resumoFechamentos').textContent = dadosSobDemandaCarregados.fechamentos
+                ? lista.length + ' fechamento(s)' : 'Carregando fechamentos...';
+            if (!dadosSobDemandaCarregados.fechamentos) {
+                listaEl.innerHTML = '<div class="py-8 text-center text-subtle text-xs italic">Carregando fechamentos salvos...</div>';
+                return;
+            }
+            var paginaFechamentos = paginarLista('fechamentos', lista, '');
             listaEl.innerHTML = lista.length === 0
                 ? '<div class="py-8 text-center text-subtle text-xs italic">Nenhum fechamento salvo ainda.</div>'
-                : lista.map(function (f) {
+                : paginaFechamentos.itens.map(function (f) {
                     var dif = toCentavos(f.diferenca);
                     var difTxt = dif === 0 ? '✓ Caixa conferiu' : (dif > 0 ? 'Sobra de ' + formatarReais(dif) : 'Falta de ' + formatarReais(-dif));
                     return '<article class="input-bg border rounded-2xl p-3 mb-2"><div class="flex flex-wrap justify-between gap-2">' +
@@ -183,7 +192,7 @@
                         '<div class="flex gap-2 items-start"><button type="button" data-id="' + escapeHtml(f.id) + '" class="btn-fechamento-abrir input-bg border text-xs font-bold px-3 py-2 rounded-xl">Abrir</button>' +
                         '<button type="button" data-id="' + escapeHtml(f.id) + '" class="btn-fechamento-excluir input-bg border text-xs font-bold px-3 py-2 rounded-xl" style="color:#dc2626"><i class="fa-solid fa-trash-can"></i></button></div>' +
                         '</div></article>';
-                }).join('');
+                }).join('') + paginaFechamentos.rodape;
         }
 
         // ---------- CLIQUES (botões criados dinamicamente) ----------
@@ -559,6 +568,12 @@
             if (relatorioCarregadoChave !== chave) {
                 if (abaAtual === 'relatorios' && auth.currentUser) { carregarRelatorio(false); return; }
                 conteudo.innerHTML = secaoRelatorio('Relatório', vazioRelatorio('Abra esta aba logado para carregar o relatório do período.'));
+                return;
+            }
+            if (abaAtual === 'relatorios' && auth.currentUser &&
+                (!dadosSobDemandaCarregados.compras || !dadosSobDemandaCarregados.fornecedores)) {
+                garantirFornecedores(); garantirCompras();
+                conteudo.innerHTML = secaoRelatorio('Relatório', vazioRelatorio('Carregando compras e fornecedores...'));
                 return;
             }
             var r = calcularRelatorioGestao({

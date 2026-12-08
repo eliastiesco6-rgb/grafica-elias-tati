@@ -34,17 +34,38 @@
             escutarFiados();
             escutarPedidos();
             escutarContas();
-            escutarFechamentos();
             escutarClientes();
-            escutarFornecedores();
-            escutarCompras();
             escutarCatalogo();
-            escutarOrcamentos();
+            // Passo 48: orçamentos, fornecedores, compras e fechamentos só
+            // começam sob demanda (ativarEscutasDaAba), não na abertura.
             escutarMetas();
             escutarLixeira();
             escutarAuditoria();
             escutarMovimentacoesEstoque();
             escutarConfiguracaoBackup();
+            ativarEscutasDaAba(abaAtual);
+        }
+
+        // Passo 48: escutas sob demanda. Cada uma começa uma única vez por
+        // login; trocar de aba e voltar não duplica o listener.
+        function garantirEscutaSobDemanda(chave, iniciar) {
+            if (!auth.currentUser || escutasSobDemandaIniciadas[chave]) return false;
+            escutasSobDemandaIniciadas[chave] = true;
+            try { iniciar(); } catch (err) {
+                escutasSobDemandaIniciadas[chave] = false;
+                throw err;
+            }
+            return true;
+        }
+        function garantirOrcamentos() { return garantirEscutaSobDemanda('orcamentos', escutarOrcamentos); }
+        function garantirFornecedores() { return garantirEscutaSobDemanda('fornecedores', escutarFornecedores); }
+        function garantirCompras() { return garantirEscutaSobDemanda('compras', escutarCompras); }
+        function garantirFechamentos() { return garantirEscutaSobDemanda('fechamentos', escutarFechamentos); }
+        function ativarEscutasDaAba(aba) {
+            if (!auth.currentUser) return;
+            if (aba === 'orcamentos' || aba === 'clientes') garantirOrcamentos();
+            if (aba === 'fornecedores' || aba === 'relatorios') { garantirFornecedores(); garantirCompras(); }
+            if (aba === 'caixa') garantirFechamentos();
         }
 
         function pararEscutas() {
@@ -81,6 +102,9 @@
             erroMetasPasso42 = '';
             erroLixeiraPasso42 = '';
             erroAuditoriaPasso42 = '';
+            Object.keys(escutasSobDemandaIniciadas).forEach(function (chave) { escutasSobDemandaIniciadas[chave] = false; });
+            Object.keys(dadosSobDemandaCarregados).forEach(function (chave) { dadosSobDemandaCarregados[chave] = false; });
+            resetarPaginacaoListas();
         }
 
         function escutarPedidos() {
@@ -114,6 +138,7 @@
             unsubs.orcamentos = db.collection('orcamentos').onSnapshot(function (snap) {
                 errosMostrados.delete('orcamentos');
                 orcamentos = snap.docs.map(function (d) { return Object.assign({ id: d.id }, d.data()); });
+                dadosSobDemandaCarregados.orcamentos = true;
                 renderOrcamentos();
                 renderClientes();
             }, tratarErro('orcamentos'));
@@ -285,9 +310,10 @@
                 if ((a.status === 'pago') !== (b.status === 'pago')) return a.status === 'pago' ? 1 : -1;
                 return String(a.vencimento).localeCompare(String(b.vencimento));
             });
+            var paginaContas = paginarLista('contas', lista, filtro + '|' + busca);
             listaEl.innerHTML = lista.length === 0
                 ? '<div class="py-8 text-center text-subtle text-xs italic">Nenhuma conta neste filtro.</div>'
-                : lista.map(function (c) {
+                : paginaContas.itens.map(function (c) {
                     var receber = c.tipo === 'receber';
                     return '<article class="input-bg border rounded-2xl p-3 mb-2"><div class="flex flex-wrap justify-between gap-2">' +
                         '<div class="min-w-0"><div class="font-black text-sm break-words">' + (receber ? '↘ A receber · ' : '↗ A pagar · ') + escapeHtml(c.descricao) + '</div>' +
@@ -299,7 +325,7 @@
                         '<button type="button" data-id="' + escapeHtml(c.id) + '" class="btn-conta-editar input-bg border text-xs font-bold px-3 py-2 rounded-xl"><i class="fa-solid fa-pen"></i> Editar</button>' +
                         '<button type="button" data-id="' + escapeHtml(c.id) + '" class="btn-conta-excluir input-bg border text-xs font-bold px-3 py-2 rounded-xl" style="color:#dc2626"><i class="fa-solid fa-trash-can"></i></button>' +
                         '</div></article>';
-                }).join('');
+                }).join('') + paginaContas.rodape;
         }
 
         // ---------- CLIENTES ----------
@@ -391,10 +417,13 @@
                 alvo.innerHTML = '<p class="text-sm text-subtle py-4 text-center">' + (clientes.length ? 'Nenhum cliente encontrado.' : 'Nenhum cliente cadastrado ainda.') + '</p>';
                 return;
             }
-            alvo.innerHTML = lista.map(function (c) {
+            var paginaClientes = paginarLista('clientes', lista, termo);
+            alvo.innerHTML = paginaClientes.itens.map(function (c) {
                 var historico = historicoCliente(c.nome);
                 var whatsapp = telefoneWhatsApp(c.telefone);
-                var resumo = historico.pedidos + ' pedido(s) · ' + historico.orcamentos + ' orçamento(s) · ' + historico.fiados + ' fiado(s)';
+                var resumo = historico.pedidos + ' pedido(s) · ' +
+                    (dadosSobDemandaCarregados.orcamentos ? historico.orcamentos + ' orçamento(s)' : 'orçamentos carregando...') +
+                    ' · ' + historico.fiados + ' fiado(s)';
                 if (historico.saldoFiado > 0) resumo += ' · saldo fiado ' + formatarReais(historico.saldoFiado);
                 return '<div class="flex flex-wrap items-center gap-3 py-3 border-b border-subtle last:border-b-0">' +
                     '<div class="flex-1 min-w-[180px]">' +
@@ -408,7 +437,7 @@
                         '<button type="button" onclick="excluirCliente(\'' + c.id + '\')" class="input-bg border text-xs font-bold px-3 py-2 rounded-xl text-red-500">Excluir</button>' +
                     '</div>' +
                 '</div>';
-            }).join('');
+            }).join('') + paginaClientes.rodape;
         }
         function limparFormularioCliente() {
             editandoClienteId = null;

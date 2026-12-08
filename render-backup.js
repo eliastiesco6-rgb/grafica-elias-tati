@@ -852,7 +852,8 @@
                 return;
             }
 
-            alvo.innerHTML = lista.map(function (v) {
+            var paginaVendas = paginarLista('vendas', lista, mesSelecionado() + '|' + termoBusca);
+            alvo.innerHTML = paginaVendas.itens.map(function (v) {
                 var detalheFiado = v.pagamento === 'fiado'
                     ? ' · ' + escapeHtml(v.cliente || 'Sem cliente') + ' · ' + parcelasPagasFiado(v) + '/' + parcelasTotalFiado(v) + ' parcela(s) paga(s)' + (saldoFiadoCent(v) > 0 ? ' · falta ' + formatarReais(saldoFiadoCent(v)) : ' · quitado')
                     : '';
@@ -863,7 +864,7 @@
                     formatarDataHora(v.data) + ' · ' + escapeHtml(nomePagamento(v.pagamento)) + detalheFiado,
                     '<span class="accent-text">' + formatarReais(toCentavos(v.valor)) + '</span>',
                     v.id, 'btn-editar-venda', botoesRecibo);
-            }).join('');
+            }).join('') + paginaVendas.rodape;
         }
 
         function renderSaidas() {
@@ -887,12 +888,13 @@
                 return;
             }
 
-            alvo.innerHTML = lista.map(function (s) {
+            var paginaSaidas = paginarLista('saidas', lista, mesSelecionado() + '|' + termoBuscaS);
+            alvo.innerHTML = paginaSaidas.itens.map(function (s) {
                 return itemLista('btn-excluir-saida',
                     escapeHtml(s.obs),
                     formatarDataHora(s.data) + ' · ' + escapeHtml(nomeCategoria(s.categoria)) + ' · ' + (s.forma === 'dinheiro' ? 'do caixa' : 'Pix/Cartão/Conta'),
                     '<span style="color:#dc2626">- ' + formatarReais(toCentavos(s.valor)) + '</span>',
                     s.id, 'btn-editar-saida');
-            }).join('');
+            }).join('') + paginaSaidas.rodape;
         }
 

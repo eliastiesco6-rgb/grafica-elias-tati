@@ -76,6 +76,7 @@
                 errosMostrados.delete('fornecedores');
                 fornecedores = snap.docs.map(function (d) { return Object.assign({ id: d.id }, d.data()); })
                     .sort(function (a, b) { return String(a.nome || '').localeCompare(String(b.nome || ''), 'pt-BR'); });
+                dadosSobDemandaCarregados.fornecedores = true;
                 renderFornecedores();
                 atualizarAutocompleteFornecedores();
                 atualizarUltimoPrecoCompra();
@@ -87,6 +88,7 @@
             unsubs.compras = db.collection('compras').onSnapshot(function (snap) {
                 errosMostrados.delete('compras');
                 compras = snap.docs.map(function (d) { return Object.assign({ id: d.id }, d.data()); });
+                dadosSobDemandaCarregados.compras = true;
                 renderCompras();
                 renderFornecedores();
                 atualizarUltimoPrecoCompra();
@@ -134,16 +136,23 @@
                 return !termo || normalizarBusca((f.nome || '') + ' ' + (f.telefone || '') + ' ' + (f.materiais || '') + ' ' + (f.obs || '')).indexOf(termo) >= 0;
             });
             var qtd = document.getElementById('qtdFornecedores');
-            if (qtd) qtd.textContent = fornecedores.length + ' fornecedor(es)';
+            if (qtd) qtd.textContent = dadosSobDemandaCarregados.fornecedores ? fornecedores.length + ' fornecedor(es)' : 'Carregando fornecedores...';
+            if (!dadosSobDemandaCarregados.fornecedores) {
+                alvo.innerHTML = '<p class="text-sm text-subtle py-4 text-center">Carregando fornecedores...</p>';
+                return;
+            }
             if (!lista.length) {
                 alvo.innerHTML = '<p class="text-sm text-subtle py-4 text-center">' + (fornecedores.length ? 'Nenhum fornecedor encontrado.' : 'Nenhum fornecedor cadastrado ainda.') + '</p>';
                 return;
             }
-            alvo.innerHTML = lista.map(function (f) {
+            var paginaFornecedores = paginarLista('fornecedores', lista, termo);
+            alvo.innerHTML = paginaFornecedores.itens.map(function (f) {
                 var historico = comprasDoFornecedor(f);
                 var total = historico.reduce(function (acc, c) { return acc + toCentavos(c.valorTotal); }, 0);
                 var ultima = historico[0];
-                var resumo = historico.length + ' compra(s) · total ' + formatarReais(total);
+                var resumo = dadosSobDemandaCarregados.compras
+                    ? historico.length + ' compra(s) · total ' + formatarReais(total)
+                    : 'compras carregando...';
                 if (ultima) resumo += ' · última: ' + ultima.material + ' em ' + formatarEntrega(ultima.dataCompra) + ' · ' + formatarReais(toCentavos(ultima.valorTotal)) + ' (' + formatarReais(precoUnitarioCompraCent(ultima)) + '/un.)';
                 var whatsapp = telefoneWhatsApp(f.telefone);
                 return '<div class="flex flex-wrap items-center gap-3 py-3 border-b border-subtle last:border-b-0 min-w-0">' +
@@ -156,7 +165,7 @@
                         '<button type="button" data-id="' + escapeHtml(f.id) + '" class="btn-fornecedor-editar input-bg border text-xs font-bold px-3 py-2 rounded-xl">Editar</button>' +
                         '<button type="button" data-id="' + escapeHtml(f.id) + '" class="btn-fornecedor-excluir input-bg border text-xs font-bold px-3 py-2 rounded-xl text-red-500">Excluir</button>' +
                     '</div></div>';
-            }).join('');
+            }).join('') + paginaFornecedores.rodape;
         }
         function limparFormularioFornecedor() {
             editandoFornecedorId = null;
@@ -170,6 +179,7 @@
         }
         function salvarFornecedor(event) {
             event.preventDefault();
+            if (!dadosSobDemandaCarregados.fornecedores) { alert('Aguarde os fornecedores carregarem antes de salvar.'); return; }
             var nome = document.getElementById('fornecedorNome').value.trim();
             var telefone = somenteDigitos(document.getElementById('fornecedorTelefone').value);
             var materiais = document.getElementById('fornecedorMateriais').value.trim();
@@ -260,6 +270,11 @@
             var fornecedorEl = document.getElementById('compraFornecedor');
             var materialEl = document.getElementById('compraMaterial');
             if (!fornecedorEl || !materialEl) { alvo.textContent = ''; return; }
+            if ((!dadosSobDemandaCarregados.compras || !dadosSobDemandaCarregados.fornecedores) &&
+                fornecedorEl.value.trim() && materialEl.value.trim()) {
+                alvo.textContent = 'Carregando compras para conferir o último preço...';
+                return;
+            }
             var ultima = ultimaCompraParecida(fornecedorEl.value, materialEl.value, editandoCompraId);
             alvo.textContent = ultima
                 ? 'Último preço deste material neste fornecedor: ' + formatarReais(toCentavos(ultima.valorTotal)) + ' por ' + formatarQuantidadeCompra(ultima.quantidade) + ' (' + formatarReais(precoUnitarioCompraCent(ultima)) + '/un.) em ' + formatarEntrega(ultima.dataCompra) + '.'
@@ -307,6 +322,7 @@
         }
         function salvarCompra(event) {
             event.preventDefault();
+            if (!dadosSobDemandaCarregados.fornecedores || !dadosSobDemandaCarregados.compras) { alert('Aguarde fornecedores e compras carregarem antes de salvar.'); return; }
             var fornecedorNome = document.getElementById('compraFornecedor').value.trim();
             var material = document.getElementById('compraMaterial').value.trim();
             var quantidade = parseValor(document.getElementById('compraQuantidade').value);
@@ -426,12 +442,19 @@
                 return String(b.dataCompra || '').localeCompare(String(a.dataCompra || '')) || String(b.criado || '').localeCompare(String(a.criado || ''));
             });
             var resumo = document.getElementById('resumoCompras');
-            if (resumo) resumo.textContent = lista.length + ' compra(s) · ' + formatarReais(lista.reduce(function (acc, c) { return acc + toCentavos(c.valorTotal); }, 0));
+            if (resumo) resumo.textContent = dadosSobDemandaCarregados.compras
+                ? lista.length + ' compra(s) · ' + formatarReais(lista.reduce(function (acc, c) { return acc + toCentavos(c.valorTotal); }, 0))
+                : 'Carregando compras...';
+            if (!dadosSobDemandaCarregados.compras) {
+                alvo.innerHTML = '<p class="text-sm text-subtle py-4 text-center">Carregando compras...</p>';
+                return;
+            }
             if (!lista.length) {
                 alvo.innerHTML = '<p class="text-sm text-subtle py-4 text-center">' + (compras.length ? 'Nenhuma compra encontrada.' : 'Nenhuma compra registrada ainda.') + '</p>';
                 return;
             }
-            alvo.innerHTML = lista.map(function (c) {
+            var paginaCompras = paginarLista('compras', lista, termo);
+            alvo.innerHTML = paginaCompras.itens.map(function (c) {
                 var item = c.itemCatalogoId ? itemCatalogoPorId(c.itemCatalogoId) : null;
                 var vinculos = [];
                 if (c.saidaId) vinculos.push('saída vinculada');
@@ -447,7 +470,7 @@
                         '<button type="button" data-id="' + escapeHtml(c.id) + '" class="btn-compra-editar input-bg border text-xs font-bold px-3 py-2 rounded-xl"><i class="fa-solid fa-pen"></i> Editar</button>' +
                         '<button type="button" data-id="' + escapeHtml(c.id) + '" class="btn-compra-excluir input-bg border text-xs font-bold px-3 py-2 rounded-xl" style="color:#dc2626"><i class="fa-solid fa-trash-can"></i> Excluir</button>' +
                     '</div></article>';
-            }).join('');
+            }).join('') + paginaCompras.rodape;
         }
 
         function nomeStatusPedido(status) {
@@ -503,7 +526,8 @@
                 alvo.innerHTML = '<div class="py-8 text-center text-subtle text-xs italic">' + (termoBuscaP ? 'Nenhum pedido encontrado para essa busca.' : 'Nenhum pedido registado.') + '</div>';
                 return;
             }
-            alvo.innerHTML = lista.map(function (p) {
+            var paginaPedidos = paginarLista('pedidos', lista, termoBuscaP);
+            alvo.innerHTML = paginaPedidos.itens.map(function (p) {
                 var botoes = '';
                 if (p.status === 'pendente') botoes += '<button type="button" data-id="' + escapeHtml(p.id) + '" class="btn-pedido-etapa no-print input-bg border text-xs font-bold px-3 py-1.5 rounded-lg">Avançar etapa</button>';
                 if (p.status === 'pendente') botoes += '<button type="button" data-id="' + escapeHtml(p.id) + '" class="btn-pedido-pronto no-print accent-bg text-white text-xs font-bold px-3 py-1.5 rounded-lg">Pronto</button>';
@@ -527,7 +551,7 @@
                     '<div class="font-mono font-bold text-sm whitespace-nowrap shrink-0">' + formatarReais(toCentavos(p.valor)) + '</div>' +
                     '<div class="lista-item-botoes flex min-w-0 max-w-full flex-1 flex-wrap items-center justify-end gap-1">' + botoes + '</div>' +
                     '</div></div>';
-            }).join('');
+            }).join('') + paginaPedidos.rodape;
         }
         function registrarPedido(event) {
             event.preventDefault();
@@ -742,8 +766,20 @@
             var termoBuscaF = buscaFiadosTxt.trim().toLowerCase();
             if (termoBuscaF) { nomes = nomes.filter(function (n) { return n.toLowerCase().indexOf(termoBuscaF) !== -1; }); }
             if (nomes.length === 0) { alvo.innerHTML = '<div class="py-8 text-center text-subtle text-xs italic">Nenhum fiado encontrado para essa busca.</div>'; return; }
+            // Passo 48: pagina as vendas fiadas (não só os grupos), mantendo
+            // saldo e contagem de cada cliente calculados sobre todas as vendas.
+            var vendasOrdenadasFiado = [];
+            nomes.forEach(function (nome) {
+                porCliente[nome].slice().sort(function (a, b) { return new Date(b.data) - new Date(a.data); })
+                    .forEach(function (v) { vendasOrdenadasFiado.push(v); });
+            });
+            var paginaFiados = paginarLista('fiados', vendasOrdenadasFiado, termoBuscaF);
+            var visiveisFiado = {};
+            paginaFiados.itens.forEach(function (v) { visiveisFiado[v.id] = true; });
             alvo.innerHTML = nomes.map(function (nome) {
-                var lista = porCliente[nome].slice().sort(function (a, b) { return new Date(b.data) - new Date(a.data); });
+                var listaCompleta = porCliente[nome].slice().sort(function (a, b) { return new Date(b.data) - new Date(a.data); });
+                var lista = listaCompleta.filter(function (v) { return visiveisFiado[v.id]; });
+                if (!lista.length) return '';
                 var itens = lista.map(function (v) {
                     var totalParcelas = parcelasTotalFiado(v);
                     var pagas = parcelasPagasFiado(v);
@@ -761,10 +797,10 @@
                         '<button type="button" data-id="' + escapeHtml(v.id) + '" class="btn-fiado-parcelas no-print text-subtle text-[11px] font-bold px-2 py-1" title="Alterar número de parcelas">Parcelas: ' + totalParcelas + 'x</button>' +
                         '</div></div></div>';
                 }).join('');
-                var saldoCliente = lista.reduce(function (acc, v) { return acc + saldoFiadoCent(v); }, 0);
+                var saldoCliente = listaCompleta.reduce(function (acc, v) { return acc + saldoFiadoCent(v); }, 0);
                 var botaoWhatsFiado = linkWhatsAppCliente(nome, 'Olá, ' + nome + '! Passando para lembrar do saldo em aberto na Gráfica e Papelaria Elias & Tati: ' + formatarReais(saldoCliente) + '. Quando puder, me chama por aqui para combinarmos o pagamento. Obrigado!', 'Cobrar');
-                return '<div class="py-2"><div class="flex flex-wrap justify-between items-center gap-2"><span class="font-bold text-sm">' + escapeHtml(nome) + '</span><span class="flex items-center gap-2"><span class="font-mono font-bold text-sm">' + formatarReais(saldoCliente) + ' · ' + lista.length + ' venda(s)</span>' + botaoWhatsFiado + '</span></div>' + itens + '</div>';
-            }).join('');
+                return '<div class="py-2"><div class="flex flex-wrap justify-between items-center gap-2"><span class="font-bold text-sm">' + escapeHtml(nome) + '</span><span class="flex items-center gap-2"><span class="font-mono font-bold text-sm">' + formatarReais(saldoCliente) + ' · ' + listaCompleta.length + ' venda(s)</span>' + botaoWhatsFiado + '</span></div>' + itens + '</div>';
+            }).join('') + paginaFiados.rodape;
         }
         function marcarFiadoPago(id) {
             var v = fiados.find(function (x) { return x.id === id; });

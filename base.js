@@ -143,6 +143,12 @@
         const errosMostrados = new Set();
         let toastRef = null;
         let toastTimer = null;
+        // Passo 48: paginação visual e escutas sob demanda (só estado de tela)
+        const ITENS_POR_PAGINA_LISTA = 50;
+        const limitesListas = {};
+        const assinaturasListas = {};
+        const escutasSobDemandaIniciadas = { orcamentos: false, fornecedores: false, compras: false, fechamentos: false };
+        const dadosSobDemandaCarregados = { orcamentos: false, fornecedores: false, compras: false, fechamentos: false };
 
         // ---------- UTILITÁRIOS ----------
         function escapeHtml(texto) {
@@ -174,6 +180,49 @@
 
         function somaCent(lista) {
             return lista.reduce(function (acc, v) { return acc + toCentavos(v.valor); }, 0);
+        }
+
+        // Passo 48: desenha no máximo 50 itens por vez. A lista recebida já vem
+        // filtrada/buscada sobre TODOS os registros carregados; totais e resumos
+        // continuam sendo calculados fora daqui, sobre a lista completa.
+        // Mudar busca/filtro/mês muda a assinatura e volta para os primeiros 50.
+        function paginarLista(chave, lista, assinatura) {
+            var assinaturaAtual = String(assinatura == null ? '' : assinatura);
+            if (assinaturasListas[chave] !== assinaturaAtual) {
+                assinaturasListas[chave] = assinaturaAtual;
+                limitesListas[chave] = ITENS_POR_PAGINA_LISTA;
+            }
+            if (!limitesListas[chave]) limitesListas[chave] = ITENS_POR_PAGINA_LISTA;
+            var total = lista.length;
+            var mostrando = Math.min(limitesListas[chave], total);
+            var rodape = '';
+            if (total > ITENS_POR_PAGINA_LISTA) {
+                rodape = '<div class="no-print flex flex-wrap items-center justify-center gap-3 py-3 text-xs font-bold text-subtle" style="grid-column:1/-1">' +
+                    '<span>Mostrando ' + mostrando + ' de ' + total + '</span>' +
+                    (mostrando < total
+                        ? '<button type="button" onclick="mostrarMaisLista(\'' + chave + '\')" class="input-bg border text-xs font-bold px-3 py-2 rounded-xl">Mostrar mais</button>'
+                        : '') +
+                    '</div>';
+            }
+            return { itens: lista.slice(0, mostrando), total: total, mostrando: mostrando, rodape: rodape };
+        }
+        function mostrarMaisLista(chave) {
+            limitesListas[chave] = (limitesListas[chave] || ITENS_POR_PAGINA_LISTA) + ITENS_POR_PAGINA_LISTA;
+            if (chave === 'vendas') renderEntradas();
+            else if (chave === 'saidas') renderSaidas();
+            else if (chave === 'pedidos') renderPedidos();
+            else if (chave === 'orcamentos') renderOrcamentos();
+            else if (chave === 'contas') renderContas();
+            else if (chave === 'clientes') renderClientes();
+            else if (chave === 'fornecedores') renderFornecedores();
+            else if (chave === 'compras') renderCompras();
+            else if (chave === 'fechamentos') renderFechamentos();
+            else if (chave === 'catalogo') renderCatalogo();
+            else if (chave === 'fiados') renderFiados();
+        }
+        function resetarPaginacaoListas() {
+            Object.keys(limitesListas).forEach(function (chave) { delete limitesListas[chave]; });
+            Object.keys(assinaturasListas).forEach(function (chave) { delete assinaturasListas[chave]; });
         }
 
         // ---------- FIADO POR RECEBIMENTO / PARCELAS ----------
@@ -432,6 +481,7 @@
             document.getElementById('tituloPagina').textContent = PAGINAS[aba];
             try { localStorage.setItem('grafica_aba', aba); } catch (e) {}
             if (!semFechar) fecharMenu();
+            ativarEscutasDaAba(aba);
             if (aba === 'ajustes') iniciarMedicaoTaxaAtualizacao();
             else pararMedicaoTaxaAtualizacao();
             if (aba === 'balcao') renderBalcao();
