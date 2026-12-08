@@ -124,6 +124,9 @@
         let vendasMetaMes = [];
         let lixeira = [];
         let auditoria = [];
+        // Passo 45: histórico de movimentações de estoque
+        let movimentacoesEstoque = [];
+        let erroMovimentacoesEstoque = '';
         let erroMetasPasso42 = '';
         let erroLixeiraPasso42 = '';
         let erroAuditoriaPasso42 = '';
@@ -515,6 +518,7 @@
             escutarMetas();
             escutarLixeira();
             escutarAuditoria();
+            escutarMovimentacoesEstoque();
         }
 
         function pararEscutas() {
@@ -543,6 +547,8 @@
             vendasMetaMes = [];
             lixeira = [];
             auditoria = [];
+            movimentacoesEstoque = [];
+            erroMovimentacoesEstoque = '';
             erroMetasPasso42 = '';
             erroLixeiraPasso42 = '';
             erroAuditoriaPasso42 = '';
@@ -1170,7 +1176,7 @@
             var atual = select.value;
             var itens = catalogo.filter(function (item) { return item.controlarEstoque && !estoqueCompartilhadoIdItem(item); });
             select.innerHTML = '<option value="">Selecione o item com estoque controlado</option>' + itens.map(function (item) {
-                return '<option value="' + escapeHtml(item.id) + '">' + escapeHtml(item.nome || '') + ' · estoque ' + estoqueAtualItem(item) + '</option>';
+                return '<option value="' + escapeHtml(item.id) + '">' + escapeHtml(item.nome || '') + ' · ' + escapeHtml(textoEstoqueItem(item)) + '</option>';
             }).join('');
             if (itens.some(function (item) { return item.id === atual; })) select.value = atual;
         }
@@ -1230,7 +1236,7 @@
                 autor: (auth.currentUser && auth.currentUser.email) || ''
             };
         }
-        function aplicarDeltasEstoqueCompra(batch, deltas) {
+        function aplicarDeltasEstoqueCompra(batch, deltas, origem, referenciaId, descricao) {
             var porPrincipal = {};
             Object.keys(deltas).forEach(function (itemId) {
                 var item = itemEstoqueCompartilhado(itemCatalogoPorId(itemId));
@@ -1240,10 +1246,7 @@
             });
             Object.keys(porPrincipal).forEach(function (itemId) {
                 var entrada = porPrincipal[itemId];
-                if (!entrada.delta) return;
-                batch.update(db.collection('catalogo').doc(itemId), {
-                    estoqueAtual: Math.max(0, estoqueAtualItem(entrada.item) + entrada.delta)
-                });
+                adicionarMovimentacaoEstoqueBatch(batch, entrada.item, entrada.delta, origem, referenciaId, descricao);
             });
         }
         function salvarCompra(event) {
@@ -1304,7 +1307,8 @@
             if (dados.estoqueAplicado && dados.itemCatalogoId) {
                 deltas[dados.itemCatalogoId] = (deltas[dados.itemCatalogoId] || 0) + dados.estoqueQuantidade;
             }
-            aplicarDeltasEstoqueCompra(batch, deltas);
+            aplicarDeltasEstoqueCompra(batch, deltas, existente ? 'compra-edicao' : 'compra', compraRef.id,
+                (existente ? 'Edição de compra: ' : 'Compra: ') + dados.material + ' — ' + dados.fornecedor);
             var editando = !!editandoCompraId;
             batch.commit().then(function () {
                 limparFormularioCompra();
@@ -1348,7 +1352,8 @@
                     }
                     var deltas = {};
                     if (c.estoqueAplicado && c.itemCatalogoId) deltas[c.itemCatalogoId] = -Math.max(0, Math.floor(Number(c.estoqueQuantidade) || 0));
-                    aplicarDeltasEstoqueCompra(batch, deltas);
+                    aplicarDeltasEstoqueCompra(batch, deltas, 'compra-exclusao', c.id,
+                        'Exclusão de compra: ' + c.material + ' — ' + c.fornecedor);
                 });
             }).then(function () {
                 if (editandoCompraId === id) limparFormularioCompra();
@@ -1608,12 +1613,17 @@
             var p = pedidos.find(function (x) { return x.id === id; });
             if (!p) return;
             if (novoStatus === 'entregue') { entregarPedido(id); return; }
+            if (novoStatus === 'cancelado' && (p.status === 'entregue' || p.status === 'cancelado')) return;
             var dadosStatus = { status: novoStatus };
             if (novoStatus === 'pronto') dadosStatus.etapa = 'pronto';
             if (novoStatus === 'pendente' && p.etapa === 'pronto') dadosStatus.etapa = 'acabamento';
-            var antes = novoStatus === 'cancelado' ? devolverEstoquePedido(p) : Promise.resolve();
-            if (novoStatus === 'cancelado') dadosStatus.estoqueDevolvido = true;
-            antes.then(function () { return db.collection('pedidos').doc(id).update(dadosStatus); })
+            var batch = db.batch();
+            if (novoStatus === 'cancelado') {
+                dadosStatus.estoqueDevolvido = true;
+                adicionarDevolucaoEstoquePedidoBatch(batch, p, 'Pedido cancelado: ' + p.cliente + ' — ' + p.obs);
+            }
+            batch.update(db.collection('pedidos').doc(id), dadosStatus);
+            batch.commit()
                 .catch(function (err) { alert('Erro ao atualizar o pedido: ' + err.message); });
         }
 
@@ -1635,13 +1645,7 @@
             if (devolverEstoque) snapshotPedido.estoqueDevolvido = true;
             excluirRegistroComLixeira('pedidos', snapshotPedido, function (batch) {
                 if (!devolverEstoque) return;
-                agregarBaixasEstoque(p.estoqueBaixado.map(function (baixa) {
-                    return { item: itemCatalogoPorId(baixa.catalogoId), quantidade: baixa.quantidade };
-                })).forEach(function (baixa) {
-                    batch.update(db.collection('catalogo').doc(baixa.catalogoId), {
-                        estoqueAtual: estoqueAtualItem(baixa.item) + baixa.quantidade
-                    });
-                });
+                adicionarDevolucaoEstoquePedidoBatch(batch, p, 'Pedido excluído: ' + p.cliente + ' — ' + p.obs);
             }).catch(function (err) { alert('Erro ao excluir o pedido: ' + err.message); });
         }
 
@@ -2017,11 +2021,14 @@
             var q = qtd;
             var donoEstoqueRapido = origem === 'catalogo' ? itemEstoqueCompartilhado(p) : null;
             if (donoEstoqueRapido && estoqueAtualItem(donoEstoqueRapido) < q &&
-                !confirm('Estoque insuficiente de "' + p.nome + '": tem ' + estoqueAtualItem(donoEstoqueRapido) + ' e a venda é de ' + q + '. Registrar mesmo assim e deixar o estoque em zero?')) return;
+                !confirm('Estoque insuficiente de "' + p.nome + '": tem ' + estoqueAtualItem(donoEstoqueRapido) + ' disponível' +
+                    (faltaEstoqueItem(donoEstoqueRapido) ? ' e já faltam ' + faltaEstoqueItem(donoEstoqueRapido) + ' no controle' : '') +
+                    ', e a venda é de ' + q + '. Registrar mesmo assim? O disponível fica em zero e a falta fica registrada no controle até a próxima entrada cobrir.')) return;
             var centavos = origem === 'catalogo' ? calcularItemOrcamento(p, q).total : toCentavos(p.preco) * q;
             var obs = q > 1 ? (q + 'x ' + p.nome) : p.nome;
             var ref = db.collection('vendas').doc();
-            ref.set({
+            var batchVenda = db.batch();
+            batchVenda.set(ref, {
                 valor: centavos / 100,
                 obs: obs,
                 pagamento: pagamentoSelecionado,
@@ -2031,20 +2038,23 @@
                 quitado: false,
                 data: new Date().toISOString(),
                 autor: (auth.currentUser && auth.currentUser.email) || ''
-            }).then(function () {
-                if (donoEstoqueRapido) {
-                    return db.collection('catalogo').doc(donoEstoqueRapido.id).update({ estoqueAtual: Math.max(0, estoqueAtualItem(donoEstoqueRapido) - q) });
-                }
-            }).catch(function (err) {
+            });
+            if (donoEstoqueRapido) {
+                adicionarMovimentacaoEstoqueBatch(batchVenda, donoEstoqueRapido, -q, 'venda-rapida', ref.id, 'Venda rápida: ' + obs);
+            }
+            batchVenda.commit().catch(function (err) {
                 alert('Erro ao guardar na nuvem: ' + err.message);
             });
             mostrarToast('✓ ' + obs + ' · ' + formatarReais(centavos) + ' · ' + nomePagamento(pagamentoSelecionado), function () {
-                ref.delete().then(function () {
-                    if (donoEstoqueRapido) {
-                        var atual = itemEstoqueCompartilhado(itemCatalogoPorId(p.id) || p) || itemCatalogoPorId(donoEstoqueRapido.id);
-                        if (atual) return db.collection('catalogo').doc(atual.id).update({ estoqueAtual: estoqueAtualItem(atual) + q });
+                var desfazer = db.batch();
+                desfazer.delete(ref);
+                if (donoEstoqueRapido) {
+                    var atual = itemEstoqueCompartilhado(itemCatalogoPorId(p.id) || p) || itemCatalogoPorId(donoEstoqueRapido.id);
+                    if (atual && atual.controlarEstoque && !estoqueCompartilhadoIdItem(atual)) {
+                        adicionarMovimentacaoEstoqueBatch(desfazer, atual, q, 'desfazer-venda-rapida', ref.id, 'Desfazer venda rápida: ' + obs);
                     }
-                }).catch(function (err) { alert('Erro ao desfazer: ' + err.message); });
+                }
+                desfazer.commit().catch(function (err) { alert('Erro ao desfazer: ' + err.message); });
             });
             qtd = 1;
             document.getElementById('qtdValor').textContent = '1x';
@@ -2289,9 +2299,82 @@
         function dependentesEstoque(id) {
             return catalogo.filter(function (item) { return estoqueCompartilhadoIdItem(item) === id; });
         }
-        function estoqueAtualItem(item, lista) {
+        // Passo 45: o saldo interno pode ficar negativo (falta no controle).
+        // estoqueSaldoItem é o saldo bruto; estoqueAtualItem é o disponível
+        // mostrado na tela (nunca abaixo de zero) e faltaEstoqueItem é o
+        // déficit que as próximas entradas cobrem primeiro.
+        function estoqueSaldoItem(item, lista) {
             var dono = itemEstoqueCompartilhado(item, lista);
-            return dono ? Math.max(0, Math.floor(Number(dono.estoqueAtual) || 0)) : 0;
+            return dono ? Math.floor(Number(dono.estoqueAtual) || 0) : 0;
+        }
+        function estoqueAtualItem(item, lista) {
+            return Math.max(0, estoqueSaldoItem(item, lista));
+        }
+        function faltaEstoqueItem(item, lista) {
+            return Math.max(0, -estoqueSaldoItem(item, lista));
+        }
+        var ORIGENS_MOVIMENTACAO_ESTOQUE = ['venda-rapida', 'desfazer-venda-rapida', 'balcao', 'desfazer-balcao',
+            'orcamento-pedido', 'devolver-pedido', 'compra', 'compra-edicao', 'compra-exclusao',
+            'compra-restauracao', 'pedido-restauracao', 'ajuste-manual', 'cadastro', 'ajuste-cadastro'];
+        function nomeOrigemMovimentacaoEstoque(origem) {
+            return {
+                'venda-rapida': 'Venda rápida',
+                'desfazer-venda-rapida': 'Desfazer venda rápida',
+                'balcao': 'Balcão',
+                'desfazer-balcao': 'Desfazer balcão',
+                'orcamento-pedido': 'Orçamento virou pedido',
+                'devolver-pedido': 'Devolução de pedido',
+                'compra': 'Compra',
+                'compra-edicao': 'Edição de compra',
+                'compra-exclusao': 'Exclusão de compra',
+                'compra-restauracao': 'Compra restaurada',
+                'pedido-restauracao': 'Pedido restaurado',
+                'ajuste-manual': 'Ajuste manual',
+                'cadastro': 'Cadastro',
+                'ajuste-cadastro': 'Ajuste no cadastro'
+            }[origem] || origem || 'Movimentação';
+        }
+        // Única porta de alteração operacional de saldo: increment atômico no
+        // item principal + registro do histórico, sempre no mesmo batch da
+        // operação principal. Delta zero nunca gera movimentação.
+        function adicionarMovimentacaoEstoqueBatch(batch, dono, delta, origem, referenciaId, descricao) {
+            var deltaInteiro = Math.trunc(Number(delta) || 0);
+            if (!batch || !dono || !dono.id || !deltaInteiro) return false;
+            if (ORIGENS_MOVIMENTACAO_ESTOQUE.indexOf(origem) === -1) return false;
+            batch.update(db.collection('catalogo').doc(dono.id), {
+                estoqueAtual: firebase.firestore.FieldValue.increment(deltaInteiro)
+            });
+            batch.set(db.collection('movimentacoesEstoque').doc(), {
+                catalogoId: String(dono.id).slice(0, 128),
+                itemNome: String(dono.nome || 'Item do catálogo').slice(0, 100),
+                delta: deltaInteiro,
+                saldoConhecidoAntes: Math.floor(Number(dono.estoqueAtual) || 0),
+                origem: origem,
+                referenciaId: String(referenciaId || '').slice(0, 128),
+                descricao: String(descricao || '').slice(0, 300),
+                autor: autorAtualEmail().slice(0, 200),
+                criado: new Date().toISOString()
+            });
+            return true;
+        }
+        // Só o registro do histórico, para o cadastro inicial (o item nasce
+        // com o saldo inicial gravado no próprio documento, no mesmo batch).
+        function adicionarRegistroMovimentacaoEstoqueBatch(batch, dono, delta, origem, referenciaId, descricao, saldoConhecidoAntes) {
+            var deltaInteiro = Math.trunc(Number(delta) || 0);
+            if (!batch || !dono || !dono.id || !deltaInteiro) return false;
+            if (ORIGENS_MOVIMENTACAO_ESTOQUE.indexOf(origem) === -1) return false;
+            batch.set(db.collection('movimentacoesEstoque').doc(), {
+                catalogoId: String(dono.id).slice(0, 128),
+                itemNome: String(dono.nome || 'Item do catálogo').slice(0, 100),
+                delta: deltaInteiro,
+                saldoConhecidoAntes: Math.floor(Number(saldoConhecidoAntes) || 0),
+                origem: origem,
+                referenciaId: String(referenciaId || '').slice(0, 128),
+                descricao: String(descricao || '').slice(0, 300),
+                autor: autorAtualEmail().slice(0, 200),
+                criado: new Date().toISOString()
+            });
+            return true;
         }
         function estoqueMinimoItem(item, lista) {
             var dono = itemEstoqueCompartilhado(item, lista);
@@ -2304,8 +2387,10 @@
             if (compartilhadoId && !dono) return '⚠️ Estoque compartilhado indisponível: o item principal não foi encontrado ou não controla estoque';
             if (!dono) return 'Estoque não controlado';
             var atual = estoqueAtualItem(item, lista);
+            var falta = faltaEstoqueItem(item, lista);
             var minimo = estoqueMinimoItem(item, lista);
             var prefixo = compartilhadoId ? 'Estoque compartilhado com ' + (dono.nome || 'item principal') : 'Estoque';
+            if (falta > 0) return '⚠️ ' + prefixo + ' zerado · faltam ' + falta + ' no controle · mínimo ' + minimo;
             if (atual <= 0) return '⚠️ ' + prefixo + ' zerado · mínimo ' + minimo;
             if (atual <= minimo) return '⚠️ ' + prefixo + ' baixo: ' + atual + ' · mínimo ' + minimo;
             return prefixo + ': ' + atual + ' · mínimo ' + minimo;
@@ -2332,7 +2417,9 @@
             return agregarBaixasEstoque(entradas)
                 .filter(function (baixa) { return estoqueAtualItem(baixa.item) < baixa.quantidade; })
                 .map(function (baixa) {
-                    return baixa.item.nome + ' (tem ' + estoqueAtualItem(baixa.item) + ', precisa ' + baixa.quantidade + ')';
+                    var falta = faltaEstoqueItem(baixa.item);
+                    return baixa.item.nome + ' (tem ' + estoqueAtualItem(baixa.item) + ' disponível' +
+                        (falta ? ', já faltam ' + falta + ' no controle' : '') + ', precisa ' + baixa.quantidade + ')';
                 });
         }
         function atualizarOpcoesEstoqueCompartilhado(selecionado) {
@@ -2343,7 +2430,7 @@
                 return item.controlarEstoque && !estoqueCompartilhadoIdItem(item) && item.id !== editandoCatalogoId;
             });
             var html = '<option value="">Nenhum — estoque próprio ou sem controle</option>' + principais.map(function (item) {
-                return '<option value="' + escapeHtml(item.id) + '">' + escapeHtml(item.nome || '') + ' · estoque ' + estoqueAtualItem(item) + '</option>';
+                return '<option value="' + escapeHtml(item.id) + '">' + escapeHtml(item.nome || '') + ' · ' + escapeHtml(textoEstoqueItem(item)) + '</option>';
             }).join('');
             if (atual && !principais.some(function (item) { return item.id === atual; })) {
                 html += '<option value="' + escapeHtml(atual) + '">Item principal indisponível — escolha outro ou nenhum</option>';
@@ -2377,37 +2464,41 @@
             var resposta = prompt('Quantidade de ' + rotulo + ' de estoque para "' + nomeEstoque + '":', '1');
             if (resposta === null) return;
             var qtd = Math.floor(Number(String(resposta).replace(',', '.')));
-            if (!isFinite(qtd) || qtd <= 0) { alert('Informe uma quantidade maior que zero.'); return; }
-            var novo = Math.max(0, estoqueAtualItem(dono) + sinal * qtd);
-            db.collection('catalogo').doc(dono.id).update({ estoqueAtual: novo })
-                .then(function () { mostrarToast('Estoque de ' + dono.nome + ': ' + novo + '.'); })
+            if (!isFinite(qtd) || qtd <= 0 || qtd > 1000000) { alert('Informe uma quantidade entre 1 e 1.000.000.'); return; }
+            if (sinal < 0 && estoqueAtualItem(dono) < qtd &&
+                !confirm('Estoque insuficiente de "' + nomeEstoque + '": tem ' + estoqueAtualItem(dono) + ' disponível' +
+                    (faltaEstoqueItem(dono) ? ' e já faltam ' + faltaEstoqueItem(dono) + ' no controle' : '') +
+                    ', e a saída é de ' + qtd + '. Registrar mesmo assim? O disponível fica em zero e a falta fica registrada até a próxima entrada cobrir.')) return;
+            var batch = db.batch();
+            adicionarMovimentacaoEstoqueBatch(batch, dono, sinal * qtd, 'ajuste-manual', item.id,
+                (sinal > 0 ? 'Entrada manual: ' : 'Saída manual: ') + nomeEstoque);
+            var saldoPrevisto = estoqueSaldoItem(dono) + sinal * qtd;
+            batch.commit()
+                .then(function () {
+                    mostrarToast(saldoPrevisto < 0
+                        ? 'Estoque de ' + dono.nome + ': 0 disponível · faltam ' + (-saldoPrevisto) + ' no controle.'
+                        : 'Estoque de ' + dono.nome + ': ' + saldoPrevisto + ' disponível.');
+                })
                 .catch(function (err) { alert('Erro ao ajustar estoque: ' + err.message); });
         }
-        function baixarEstoqueOrcamento(orcamento) {
-            var baixas = agregarBaixasEstoque((orcamento.itens || []).map(function (i) {
+        function baixasEstoqueOrcamento(orcamento) {
+            return agregarBaixasEstoque((orcamento.itens || []).map(function (i) {
                 return { item: itemCatalogoPorId(i.catalogoId), quantidade: i.quantidade };
             }));
-            var operacoes = baixas.map(function (baixa) {
-                return db.collection('catalogo').doc(baixa.catalogoId).update({
-                    estoqueAtual: Math.max(0, estoqueAtualItem(baixa.item) - baixa.quantidade)
-                });
-            });
-            return Promise.all(operacoes).then(function () {
-                return baixas.map(function (baixa) { return { catalogoId: baixa.catalogoId, quantidade: baixa.quantidade }; });
-            });
         }
-        function devolverEstoquePedido(pedido) {
+        // Devolução da baixa de um pedido aberto, no batch de quem chama
+        // (cancelar/excluir). Não devolve duas vezes: respeita estoqueDevolvido.
+        function adicionarDevolucaoEstoquePedidoBatch(batch, pedido, descricao) {
             if (!pedido || pedido.estoqueDevolvido || !Array.isArray(pedido.estoqueBaixado) || !pedido.estoqueBaixado.length) {
-                return Promise.resolve();
+                return [];
             }
-            var operacoes = agregarBaixasEstoque(pedido.estoqueBaixado.map(function (baixa) {
+            var baixas = agregarBaixasEstoque(pedido.estoqueBaixado.map(function (baixa) {
                 return { item: itemCatalogoPorId(baixa.catalogoId), quantidade: baixa.quantidade };
-            })).map(function (baixa) {
-                return db.collection('catalogo').doc(baixa.catalogoId).update({
-                    estoqueAtual: estoqueAtualItem(baixa.item) + baixa.quantidade
-                });
+            }));
+            baixas.forEach(function (baixa) {
+                adicionarMovimentacaoEstoqueBatch(batch, baixa.item, baixa.quantidade, 'devolver-pedido', pedido.id, descricao);
             });
-            return Promise.all(operacoes);
+            return baixas;
         }
         function limparFormularioCatalogo() {
             editandoCatalogoId = null;
@@ -2440,7 +2531,8 @@
             var descontos = lerDescontosFormulario();
             if (!nome || !isFinite(preco) || preco <= 0) { alert('Informe o nome e um preço válido.'); return; }
             if (descontos === null) { alert('Confira os descontos por quantidade: informe quantidade e percentual de 0 a 100.'); return; }
-            if (estoqueAtual < 0 || estoqueMinimo < 0) { alert('Estoque atual e mínimo não podem ser negativos.'); return; }
+            if (estoqueAtual < -1000000 || estoqueAtual > 1000000) { alert('Estoque atual precisa ficar entre -1.000.000 e 1.000.000. Valor negativo significa falta no controle.'); return; }
+            if (estoqueMinimo < 0 || estoqueMinimo > 1000000) { alert('Estoque mínimo precisa ficar entre 0 e 1.000.000.'); return; }
             var duplicado = catalogo.some(function (p) {
                 return p.id !== editandoCatalogoId && normalizarBusca(p.nome) === normalizarBusca(nome);
             });
@@ -2474,16 +2566,40 @@
                 descontosQuantidade: descontos,
                 produtoRapido: produtoRapido,
                 controlarEstoque: controlarEstoque,
-                estoqueAtual: controlarEstoque ? estoqueAtual : 0,
                 estoqueMinimo: controlarEstoque ? estoqueMinimo : 0,
                 estoqueCompartilhadoId: estoqueCompartilhadoId,
                 criado: existente && existente.criado ? existente.criado : new Date().toISOString(),
                 autor: (auth.currentUser && auth.currentUser.email) || ''
             };
-            var operacao = editandoCatalogoId
-                ? db.collection('catalogo').doc(editandoCatalogoId).update(dados)
-                : db.collection('catalogo').add(dados);
-            operacao.then(function () {
+            var batch = db.batch();
+            if (existente) {
+                // Edição: o saldo só muda por increment da diferença para o
+                // valor informado (ligar/desligar controle ou virar opção
+                // compartilhada zera o saldo próprio). Sem diferença, o campo
+                // nem é gravado, preservando o saldo do servidor.
+                var saldoAntes = Math.floor(Number(existente.estoqueAtual) || 0);
+                var saldoDestino = controlarEstoque ? estoqueAtual : 0;
+                var deltaCadastro = saldoDestino - saldoAntes;
+                if (deltaCadastro) dados.estoqueAtual = firebase.firestore.FieldValue.increment(deltaCadastro);
+                batch.update(db.collection('catalogo').doc(editandoCatalogoId), dados);
+                if (deltaCadastro) {
+                    adicionarRegistroMovimentacaoEstoqueBatch(batch,
+                        { id: editandoCatalogoId, nome: nome }, deltaCadastro, 'ajuste-cadastro', editandoCatalogoId,
+                        'Ajuste de saldo no cadastro: ' + nome, saldoAntes);
+                }
+            } else {
+                // Cadastro novo: o item nasce com o saldo inicial (pode ser
+                // negativo = falta) e o histórico entra no mesmo batch.
+                var refNovo = db.collection('catalogo').doc();
+                dados.estoqueAtual = controlarEstoque ? estoqueAtual : 0;
+                batch.set(refNovo, dados);
+                if (controlarEstoque && estoqueAtual) {
+                    adicionarRegistroMovimentacaoEstoqueBatch(batch,
+                        { id: refNovo.id, nome: nome }, estoqueAtual, 'cadastro', refNovo.id,
+                        'Estoque inicial no cadastro: ' + nome, 0);
+                }
+            }
+            batch.commit().then(function () {
                 alert((existente ? 'Item atualizado. ' : 'Item cadastrado. ') + 'Código de barras: ' + codigo);
                 limparFormularioCatalogo();
             }).catch(function (err) { alert('Erro ao salvar no catálogo: ' + err.message); });
@@ -2498,7 +2614,7 @@
             document.getElementById('catalogoPreco').value = Number(item.preco || 0).toFixed(2).replace('.', ',');
             document.getElementById('catalogoProdutoRapido').checked = !!item.produtoRapido;
             document.getElementById('catalogoControlarEstoque').checked = !!item.controlarEstoque;
-            document.getElementById('catalogoEstoqueAtual').value = item.controlarEstoque && !estoqueCompartilhadoIdItem(item) ? estoqueAtualItem(item) : '';
+            document.getElementById('catalogoEstoqueAtual').value = item.controlarEstoque && !estoqueCompartilhadoIdItem(item) ? estoqueSaldoItem(item) : '';
             document.getElementById('catalogoEstoqueMinimo').value = item.controlarEstoque && !estoqueCompartilhadoIdItem(item) ? estoqueMinimoItem(item) : '';
             atualizarOpcoesEstoqueCompartilhado(estoqueCompartilhadoIdItem(item));
             document.getElementById('descontosQuantidade').innerHTML = '';
@@ -2768,9 +2884,12 @@
             var faltas = faltasEstoqueAgregadas((o.itens || []).map(function (i) {
                 return { item: itemCatalogoPorId(i.catalogoId), quantidade: i.quantidade };
             }));
-            var avisoEstoque = faltas.length ? '\n\n⚠️ Estoque insuficiente: ' + faltas.join(', ') + '. A baixa deixará esses itens em zero.' : '';
+            var avisoEstoque = faltas.length ? '\n\n⚠️ Estoque insuficiente: ' + faltas.join(', ') + '. O disponível ficará em zero e a falta ficará registrada no controle até a próxima entrada cobrir.' : '';
             if (!confirm('Transformar o orçamento de ' + o.cliente + ' (' + formatarReais(toCentavos(o.total)) + ') em pedido pendente?' + avisoEstoque)) return;
-            db.collection('pedidos').add({
+            var pedidoRef = db.collection('pedidos').doc();
+            var baixas = baixasEstoqueOrcamento(o);
+            var batch = db.batch();
+            batch.set(pedidoRef, {
                 cliente: o.cliente,
                 obs: descricao || 'Pedido do orçamento aprovado',
                 valor: Math.round(Number(o.total) * 100) / 100,
@@ -2786,15 +2905,19 @@
                 sinalVendaId: '',
                 vendaId: '',
                 orcamentoId: o.id,
+                estoqueBaixado: baixas.map(function (baixa) {
+                    return { catalogoId: baixa.catalogoId, quantidade: baixa.quantidade };
+                }),
+                estoqueDevolvido: false,
                 data: new Date().toISOString(),
                 autor: (auth.currentUser && auth.currentUser.email) || ''
-            }).then(function (ref) {
-                return baixarEstoqueOrcamento(o).then(function (baixas) {
-                    return db.collection('pedidos').doc(ref.id).update({ estoqueBaixado: baixas, estoqueDevolvido: false });
-                }).then(function () {
-                    return db.collection('orcamentos').doc(o.id).update({ pedidoId: ref.id });
-                });
-            }).then(function () {
+            });
+            baixas.forEach(function (baixa) {
+                adicionarMovimentacaoEstoqueBatch(batch, baixa.item, -baixa.quantidade, 'orcamento-pedido', pedidoRef.id,
+                    'Orçamento aprovado virou pedido: ' + o.cliente);
+            });
+            batch.update(db.collection('orcamentos').doc(o.id), { pedidoId: pedidoRef.id });
+            batch.commit().then(function () {
                 mostrarToast('Orçamento virou pedido.');
                 trocarAba('pedidos');
             }).catch(function (err) { alert('Erro ao transformar orçamento em pedido: ' + err.message); });
@@ -3155,7 +3278,7 @@
             if (isNaN(d)) return '';
             return pad(d.getDate()) + '/' + pad(d.getMonth() + 1) + '/' + d.getFullYear();
         }
-        var COLECOES_BACKUP = ['vendas', 'saidas', 'produtos', 'pedidos', 'contas', 'fechamentos', 'clientes', 'fornecedores', 'compras', 'catalogo', 'orcamentos', 'metas', 'auditoria', 'lixeira'];
+        var COLECOES_BACKUP = ['vendas', 'saidas', 'produtos', 'pedidos', 'contas', 'fechamentos', 'clientes', 'fornecedores', 'compras', 'catalogo', 'orcamentos', 'movimentacoesEstoque', 'metas', 'auditoria', 'lixeira'];
         var backupParaRestaurar = null;
         function obterDadosBackup() {
             return Promise.all(COLECOES_BACKUP.map(function (c) { return db.collection(c).get(); })).then(function (snaps) {
@@ -3178,7 +3301,7 @@
             setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
         }
         function resumoBackup(dados) {
-            return dados.vendas.length + ' venda(s), ' + dados.saidas.length + ' saída(s), ' + dados.produtos.length + ' produto(s), ' + dados.pedidos.length + ' pedido(s), ' + (dados.contas ? dados.contas.length : 0) + ' conta(s), ' + (dados.fechamentos ? dados.fechamentos.length : 0) + ' fechamento(s), ' + dados.clientes.length + ' cliente(s), ' + (dados.fornecedores ? dados.fornecedores.length : 0) + ' fornecedor(es), ' + (dados.compras ? dados.compras.length : 0) + ' compra(s), ' + dados.catalogo.length + ' item(ns) do catálogo, ' + dados.orcamentos.length + ' orçamento(s), ' + (dados.metas ? dados.metas.length : 0) + ' meta(s), ' + (dados.auditoria ? dados.auditoria.length : 0) + ' evento(s) de auditoria, ' + (dados.lixeira ? dados.lixeira.length : 0) + ' item(ns) na lixeira';
+            return dados.vendas.length + ' venda(s), ' + dados.saidas.length + ' saída(s), ' + dados.produtos.length + ' produto(s), ' + dados.pedidos.length + ' pedido(s), ' + (dados.contas ? dados.contas.length : 0) + ' conta(s), ' + (dados.fechamentos ? dados.fechamentos.length : 0) + ' fechamento(s), ' + dados.clientes.length + ' cliente(s), ' + (dados.fornecedores ? dados.fornecedores.length : 0) + ' fornecedor(es), ' + (dados.compras ? dados.compras.length : 0) + ' compra(s), ' + dados.catalogo.length + ' item(ns) do catálogo, ' + dados.orcamentos.length + ' orçamento(s), ' + (dados.movimentacoesEstoque ? dados.movimentacoesEstoque.length : 0) + ' movimentação(ões) de estoque, ' + (dados.metas ? dados.metas.length : 0) + ' meta(s), ' + (dados.auditoria ? dados.auditoria.length : 0) + ' evento(s) de auditoria, ' + (dados.lixeira ? dados.lixeira.length : 0) + ' item(ns) na lixeira';
         }
         function baixarBackupCompleto(btn) {
             if (btn) { btn.disabled = true; btn.textContent = 'A preparar backup...'; }
@@ -3372,8 +3495,9 @@
                             d.estoqueMinimo = 0;
                         } else {
                             d.controlarEstoque = d.controlarEstoque === true;
-                            d.estoqueAtual = d.controlarEstoque ? Math.max(0, Math.floor(numeroBackup(d.estoqueAtual) || 0)) : 0;
-                            d.estoqueMinimo = d.controlarEstoque ? Math.max(0, Math.floor(numeroBackup(d.estoqueMinimo) || 0)) : 0;
+                            d.estoqueAtual = d.controlarEstoque ? Math.floor(numeroBackup(d.estoqueAtual) || 0) : 0;
+                            d.estoqueMinimo = d.controlarEstoque ? Math.floor(numeroBackup(d.estoqueMinimo) || 0) : 0;
+                            if (d.estoqueAtual < -1000000 || d.estoqueAtual > 1000000 || d.estoqueMinimo < 0 || d.estoqueMinimo > 1000000) erros.push('catalogo[' + indice + '] tem estoque fora do limite.');
                         }
                         d.criado = dataBackup(d.criado, agora);
                         d.autor = typeof d.autor === 'string' ? d.autor : autorAtual;
@@ -3393,6 +3517,27 @@
                         d.status = ['aberto','aprovado','recusado'].indexOf(d.status) !== -1 ? d.status : 'aberto';
                         d.autor = typeof d.autor === 'string' ? d.autor : autorAtual;
                         if (!textoValidoBackup(d.cliente, 100, true) || !Array.isArray(d.itens) || !d.itens.length || d.itens.length > 100 || !numeroValidoBackup(d.subtotal, true) || !numeroValidoBackup(d.descontoTotal, true) || !numeroValidoBackup(d.total, true) || d.obs.length > 500 || typeof d.data !== 'string') erros.push('orcamentos[' + indice + '] está incompleto ou inválido.');
+                    } else if (colecao === 'movimentacoesEstoque') {
+                        var deltaMov = numeroBackup(d.delta);
+                        var saldoMov = numeroBackup(d.saldoConhecidoAntes);
+                        d = {
+                            catalogoId: textoBackup(d.catalogoId, 128, ''),
+                            itemNome: textoBackup(d.itemNome, 100, ''),
+                            delta: deltaMov,
+                            saldoConhecidoAntes: saldoMov,
+                            origem: textoBackup(d.origem, 50, ''),
+                            referenciaId: textoBackup(d.referenciaId, 128, ''),
+                            descricao: textoBackup(d.descricao, 300, ''),
+                            autor: typeof d.autor === 'string' ? d.autor.slice(0, 200) : autorAtual,
+                            criado: typeof d.criado === 'string' ? d.criado : ''
+                        };
+                        if (!d.catalogoId || d.catalogoId.indexOf('/') !== -1 || !textoValidoBackup(d.itemNome, 100, true) ||
+                            !Number.isInteger(d.delta) || d.delta === 0 || Math.abs(d.delta) > 2000000 ||
+                            !Number.isInteger(d.saldoConhecidoAntes) || Math.abs(d.saldoConhecidoAntes) > 1000000 ||
+                            ORIGENS_MOVIMENTACAO_ESTOQUE.indexOf(d.origem) === -1 ||
+                            d.referenciaId.indexOf('/') !== -1 || !d.criado || isNaN(new Date(d.criado))) {
+                            erros.push('movimentacoesEstoque[' + indice + '] está incompleta ou inválida.');
+                        }
                     } else if (colecao === 'metas') {
                         var mesMeta = typeof d.mes === 'string' && /^\d{4}-\d{2}$/.test(d.mes) ? d.mes : (/^\d{4}-\d{2}$/.test(id) ? id : '');
                         d = {
@@ -4181,16 +4326,19 @@
             });
             var estoqueAlertas = (dados.catalogo || []).filter(function (item) {
                 if (!item || !item.controlarEstoque || estoqueCompartilhadoIdItem(item)) return false;
-                var atual = Math.max(0, Math.floor(Number(item.estoqueAtual) || 0));
+                var saldo = Math.floor(Number(item.estoqueAtual) || 0);
                 var minimo = Math.max(0, Math.floor(Number(item.estoqueMinimo) || 0));
-                return atual <= minimo;
+                return Math.max(0, saldo) <= minimo;
             }).map(function (item) {
+                var saldo = Math.floor(Number(item.estoqueAtual) || 0);
                 return {
                     nome: item.nome || 'Sem nome',
-                    atual: Math.max(0, Math.floor(Number(item.estoqueAtual) || 0)),
+                    saldo: saldo,
+                    atual: Math.max(0, saldo),
+                    falta: Math.max(0, -saldo),
                     minimo: Math.max(0, Math.floor(Number(item.estoqueMinimo) || 0))
                 };
-            }).sort(function (a, b) { return a.atual - b.atual || String(a.nome).localeCompare(String(b.nome), 'pt-BR'); });
+            }).sort(function (a, b) { return a.saldo - b.saldo || String(a.nome).localeCompare(String(b.nome), 'pt-BR'); });
             var comprasPeriodo = (dados.compras || []).filter(function (c) {
                 return c && chaveDataValidaRelatorio(c.dataCompra) && c.dataCompra >= periodo.inicio && c.dataCompra <= periodo.fim;
             });
@@ -4364,7 +4512,8 @@
             var estoqueHtml = r.estoqueAlertas.length === 0
                 ? vazioRelatorio('Nenhum item controlado com estoque baixo ou zerado.')
                 : r.estoqueAlertas.map(function (item) {
-                    return linhaRelatorioTexto(item.nome, item.atual + ' un.', (item.atual <= 0 ? 'Estoque zerado' : 'Estoque baixo') + ' · mínimo ' + item.minimo);
+                    return linhaRelatorioTexto(item.nome, item.atual + ' un. disponível',
+                        (item.falta > 0 ? 'Estoque zerado · faltam ' + item.falta + ' no controle' : (item.atual <= 0 ? 'Estoque zerado' : 'Estoque baixo')) + ' · mínimo ' + item.minimo);
                 }).join('');
             var comprasHtml = (r.comprasQtd === 0
                 ? vazioRelatorio('Nenhuma compra registrada neste período.')
@@ -4645,7 +4794,7 @@
             var faltasBalcao = faltasEstoqueAgregadas(linhas.filter(function (l) { return l.origem === 'catalogo'; })
                 .map(function (l) { return { item: l.item, quantidade: l.calc.quantidade }; }));
             if (faltasBalcao.length && !confirm('Estoque insuficiente em: ' + faltasBalcao.join('; ') +
-                '. Registrar mesmo assim e deixar esses estoques em zero?')) return;
+                '. Registrar mesmo assim? O disponível fica em zero e a falta fica registrada no controle até a próxima entrada cobrir.')) return;
 
             var agora = new Date().toISOString();
             var autor = (auth.currentUser && auth.currentUser.email) || '';
@@ -4671,9 +4820,8 @@
                 }
             });
             baixasEstoque.forEach(function (baixa) {
-                batch.update(db.collection('catalogo').doc(baixa.catalogoId), {
-                    estoqueAtual: Math.max(0, estoqueAtualItem(baixa.item) - baixa.quantidade)
-                });
+                adicionarMovimentacaoEstoqueBatch(batch, baixa.item, -baixa.quantidade, 'balcao',
+                    refsVendas.length ? refsVendas[0].id : '', 'Venda no balcão');
             });
             var totalCent = totais.totalCent;
             var pagamentoNome = nomePagamento(pagamentoBalcao);
@@ -4688,9 +4836,8 @@
                 baixasEstoque.forEach(function (baixa) {
                     var atual = itemEstoqueCompartilhado(itemCatalogoPorId(baixa.catalogoId));
                     if (atual) {
-                        desfazer.update(db.collection('catalogo').doc(atual.id), {
-                            estoqueAtual: estoqueAtualItem(atual) + baixa.quantidade
-                        });
+                        adicionarMovimentacaoEstoqueBatch(desfazer, atual, baixa.quantidade, 'desfazer-balcao',
+                            refsVendas.length ? refsVendas[0].id : '', 'Desfazer venda no balcão');
                     }
                 });
                 desfazer.commit().catch(function (err) { alert('Erro ao desfazer a venda do balcão: ' + err.message); });
@@ -5311,6 +5458,39 @@
                 renderAuditoria();
             }, tratarErroPasso42('auditoria', function (e) { erroAuditoriaPasso42 = e; }, renderAuditoria));
         }
+        function escutarMovimentacoesEstoque() {
+            cancelar('movimentacoesEstoque');
+            unsubs.movimentacoesEstoque = db.collection('movimentacoesEstoque').orderBy('criado', 'desc').limit(100).onSnapshot(function (snap) {
+                erroMovimentacoesEstoque = '';
+                movimentacoesEstoque = snap.docs.map(function (d) { return Object.assign({ id: d.id }, d.data()); });
+                renderHistoricoEstoque();
+            }, tratarErroPasso42('movimentacoesEstoque', function (e) { erroMovimentacoesEstoque = e; }, renderHistoricoEstoque));
+        }
+        function renderHistoricoEstoque() {
+            var alvo = document.getElementById('listaHistoricoEstoque');
+            if (!alvo) return;
+            if (erroMovimentacoesEstoque) {
+                alvo.innerHTML = '<p class="text-sm text-subtle break-words">' + escapeHtml(erroMovimentacoesEstoque) + '</p>';
+                return;
+            }
+            if (!movimentacoesEstoque.length) {
+                alvo.innerHTML = '<p class="text-sm text-subtle text-center py-3">Nenhuma movimentação de estoque ainda. Vendas, compras e ajustes vão aparecer aqui.</p>';
+                return;
+            }
+            alvo.innerHTML = movimentacoesEstoque.slice(0, 50).map(function (mov) {
+                var delta = Math.trunc(Number(mov.delta) || 0);
+                return '<article class="input-bg border rounded-2xl p-3 min-w-0">' +
+                    '<div class="flex flex-wrap items-baseline justify-between gap-2 min-w-0">' +
+                    '<div class="font-black text-sm break-words min-w-0">' + escapeHtml(mov.itemNome || 'Item do catálogo') + '</div>' +
+                    '<div class="font-mono font-black whitespace-nowrap" style="color:' + (delta < 0 ? '#dc2626' : '#16a34a') + '">' +
+                    (delta > 0 ? '+' : '−') + Math.abs(delta) + '</div></div>' +
+                    '<div class="text-xs mt-1 break-words">' + escapeHtml(nomeOrigemMovimentacaoEstoque(mov.origem)) +
+                    (mov.descricao ? ' · ' + escapeHtml(mov.descricao) : '') + '</div>' +
+                    '<div class="text-[11px] text-subtle font-bold mt-1 break-words">' + escapeHtml(formatarDataHora(mov.criado)) +
+                    (mov.autor ? ' · ' + escapeHtml(mov.autor) : '') +
+                    (mov.referenciaId ? ' · ref. ' + escapeHtml(mov.referenciaId) : '') + '</div></article>';
+            }).join('');
+        }
         function renderLixeira() {
             var alvo = document.getElementById('listaLixeira');
             if (!alvo) return;
@@ -5414,9 +5594,10 @@
                     var itemEstoque = itemEstoqueCompartilhado(itemCatalogoPorId(dadosPrincipal.itemCatalogoId));
                     if (itemEstoque) {
                         dadosPrincipal.itemCatalogoId = itemEstoque.id;
-                        batch.update(db.collection('catalogo').doc(itemEstoque.id), {
-                            estoqueAtual: estoqueAtualItem(itemEstoque) + Math.max(0, Math.floor(Number(dadosPrincipal.estoqueQuantidade) || 0))
-                        });
+                        adicionarMovimentacaoEstoqueBatch(batch, itemEstoque,
+                            Math.max(0, Math.floor(Number(dadosPrincipal.estoqueQuantidade) || 0)),
+                            'compra-restauracao', item.idOriginal,
+                            'Compra restaurada da lixeira: ' + dadosPrincipal.material + ' — ' + dadosPrincipal.fornecedor);
                     } else {
                         if (!confirm('O item de estoque desta compra não existe mais ou não é controlado. Restaurar a compra sem reaplicar a entrada no estoque?')) throw new Error('restauração cancelada');
                         dadosPrincipal.estoqueAplicado = false;
@@ -5438,9 +5619,9 @@
                         if (!confirm('Algum item de estoque deste pedido não existe mais ou não é controlado. Restaurar o pedido sem baixar o estoque de novo?')) throw new Error('restauração cancelada');
                     } else {
                         baixasRestaurar.forEach(function (baixa) {
-                            batch.update(db.collection('catalogo').doc(baixa.catalogoId), {
-                                estoqueAtual: Math.max(0, estoqueAtualItem(baixa.item) - baixa.quantidade)
-                            });
+                            adicionarMovimentacaoEstoqueBatch(batch, baixa.item, -baixa.quantidade,
+                                'pedido-restauracao', item.idOriginal,
+                                'Pedido restaurado da lixeira: ' + dadosPrincipal.cliente + ' — ' + dadosPrincipal.obs);
                         });
                         dadosPrincipal.estoqueBaixado = baixasRestaurar.map(function (baixa) {
                             return { catalogoId: baixa.catalogoId, quantidade: baixa.quantidade };
@@ -5548,7 +5729,7 @@
             }
             if (tipo === 'catalogo') {
                 return {
-                    cabecalho: ['Nome', 'Descrição', 'Tipo', 'Preço (R$)', 'Código de barras', 'Produto rápido', 'Controla estoque', 'Estoque compartilhado com', 'Estoque atual', 'Estoque mínimo', 'Descontos por quantidade'],
+                    cabecalho: ['Nome', 'Descrição', 'Tipo', 'Preço (R$)', 'Código de barras', 'Produto rápido', 'Controla estoque', 'Estoque compartilhado com', 'Estoque disponível', 'Falta no controle', 'Estoque mínimo', 'Descontos por quantidade'],
                     linhas: catalogo.slice().sort(function (a, b) { return String(a.nome || '').localeCompare(String(b.nome || ''), 'pt-BR'); }).map(function (item) {
                         var descontos = descontosDoItem(item).map(function (d) { return d.quantidadeMinima + '+ un.: ' + d.percentual + '%'; }).join(' | ');
                         var dono = itemEstoqueCompartilhado(item);
@@ -5557,7 +5738,7 @@
                             : '';
                         return [item.nome || '', item.descricao || '', nomeTipoCatalogo(item.tipo), Number(item.preco) || 0, item.codigoBarras || '',
                             !!item.produtoRapido, usaEstoqueItem(item), compartilhadoCom,
-                            dono ? estoqueAtualItem(item) : '', dono ? estoqueMinimoItem(item) : '', descontos];
+                            dono ? estoqueAtualItem(item) : '', dono ? faltaEstoqueItem(item) : '', dono ? estoqueMinimoItem(item) : '', descontos];
                     })
                 };
             }

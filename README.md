@@ -51,7 +51,11 @@ e sincronizam com a nuvem quando a conexão volta.
   aprovado em pedido com um toque.
 - **Catálogo:** aba separada para cadastrar produtos e serviços com preço,
   descrição, código de barras interno gerado pelo app, impressão de
-  etiquetas e descontos especiais por quantidade.
+  etiquetas, descontos especiais por quantidade, estoque controlado
+  (inclusive compartilhado entre opções, como preto e branco/colorido) e
+  **Histórico de estoque** com as últimas movimentações de saldo. Se vender
+  mais do que tem, o disponível fica em zero e a falta fica registrada no
+  controle (saldo interno negativo) até a próxima entrada cobrir.
 - **Calculadoras:** custo e margem real para impressão por página, foto por
   tamanho, banner por m², adesivo, caneca, camiseta e aproveitamento de
   folha (com rotação opcional). Considera material por unidade, m² ou folha,
@@ -92,7 +96,7 @@ e sincronizam com a nuvem quando a conexão volta.
   e fechamento de caixa, com autor e data.
 - **Ajustes:** temas azul/roxo/preto, opção para ativar ou desativar as
   animações, taxa de atualização atual do aparelho, instalação do app,
-  versão visível (Passo 42), lixeira/auditoria e backup completo em JSON.
+  versão visível (Passo 45), lixeira/auditoria e backup completo em JSON.
 
 ## Visual e animações
 
@@ -158,12 +162,13 @@ desligadas.
 ## Segurança
 
 - Só as contas autorizadas da gráfica entram no app. As regras do
-  Firestore liberam as coleções `vendas`, `saidas`, `produtos`, `pedidos`,
+  Firestore liberam as 15 coleções `vendas`, `saidas`, `produtos`, `pedidos`,
   `contas`, `fechamentos`, `clientes`, `fornecedores`, `compras`, `catalogo`,
-  `orcamentos`, `metas`, `auditoria` e `lixeira` apenas para essas contas,
-  validam os campos principais e bloqueiam qualquer outra coleção. As regras
-  novas de metas/auditoria/lixeira precisam ser publicadas no Firebase antes
-  de usar essas funções.
+  `orcamentos`, `movimentacoesEstoque`, `metas`, `auditoria` e `lixeira`
+  apenas para essas contas, validam os campos principais e bloqueiam qualquer
+  outra coleção. Ao publicar uma versão que cria coleção nova (como o Passo 45,
+  com `movimentacoesEstoque`), publique primeiro as regras novas no Firebase
+  e só depois o app, para o histórico de estoque não ser barrado.
 - As regras ficam no Firebase Console (Firestore Database > Regras),
   não neste repositório. Depois de mudar as regras, clique em Publicar.
 - Nunca coloque senhas, chaves ou UIDs neste repositório — ele é público.
@@ -172,11 +177,13 @@ desligadas.
 
 - **GitHub:** Code > Download ZIP, de tempos em tempos.
 - **Dados:** use o backup completo em JSON nos Ajustes e guarde o arquivo.
-  Ele inclui vendas, saídas, produtos, pedidos, contas, fechamentos, clientes,
-  fornecedores, compras, catálogo, orçamentos, metas, auditoria e lixeira.
-  Backups antigos sem as três coleções novas continuam aceitos; ao restaurar
-  um deles, metas/auditoria/lixeira atuais são substituídas por listas vazias
-  (e um evento da restauração é registrado na auditoria).
+  Ele inclui as 15 coleções: vendas, saídas, produtos, pedidos, contas,
+  fechamentos, clientes, fornecedores, compras, catálogo, orçamentos,
+  movimentações de estoque, metas, auditoria e lixeira.
+  Backups antigos sem movimentações de estoque/metas/auditoria/lixeira
+  continuam aceitos; ao restaurar um deles, essas coleções atuais são
+  substituídas por listas vazias (e um evento da restauração é registrado
+  na auditoria).
 
 ## Atualizações recentes
 
@@ -299,6 +306,20 @@ desligadas.
   só vez, e o item principal não pode ser excluído, deixar de controlar
   estoque nem compartilhar o estoque de outro enquanto houver opções ligadas
   a ele.
+- **Passo 45:** estoque protegido. Toda mudança de saldo (venda rápida e
+  desfazer, balcão e desfazer, orçamento aprovado virando pedido, cancelar/
+  excluir pedido, compra criar/editar/excluir, restaurar compra/pedido da
+  lixeira, ajuste manual e ajuste no cadastro) usa incremento atômico no
+  item principal e grava a movimentação no mesmo lote da operação, na nova
+  coleção `movimentacoesEstoque`. A aba Catálogo mostra o **Histórico de
+  estoque** recente (data/hora, item, +/− quantidade, origem, descrição e
+  autor). Vender sem saldo não esconde o problema: o disponível fica em zero
+  e a tela avisa “faltam N no controle” até uma entrada cobrir a falta;
+  relatórios e CSV mostram disponível e falta. O backup JSON passa a incluir
+  as movimentações (15 coleções) e backups antigos sem elas continuam
+  aceitos. **Antes de publicar o app do Passo 45, publique as regras novas
+  do Firestore** (coleção `movimentacoesEstoque` e validação reforçada do
+  catálogo), senão as movimentações serão barradas.
 
 ## Revisão final do Passo 42
 
