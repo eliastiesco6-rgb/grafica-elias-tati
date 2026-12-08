@@ -732,6 +732,7 @@
                 <button type="button" data-aba="saidas"  onclick="trocarAba('saidas')"  class="nav-item"><i class="fa-solid fa-arrow-trend-down"></i> Saídas</button>
                 <button type="button" data-aba="fiados"  onclick="trocarAba('fiados')"  class="nav-item"><i class="fa-solid fa-handshake"></i> Fiados</button>
                 <button type="button" data-aba="pedidos" onclick="trocarAba('pedidos')" class="nav-item"><i class="fa-solid fa-clipboard-list"></i> Pedidos</button>
+                <button type="button" data-aba="clientes" onclick="trocarAba('clientes')" class="nav-item"><i class="fa-solid fa-users"></i> Clientes</button>
                 <button type="button" data-aba="orcamentos" onclick="trocarAba('orcamentos')" class="nav-item"><i class="fa-solid fa-file-invoice-dollar"></i> Orçamentos</button>
                 <button type="button" data-aba="catalogo" onclick="trocarAba('catalogo')" class="nav-item"><i class="fa-solid fa-boxes-stacked"></i> Catálogo</button>
                 <button type="button" data-aba="caixa"   onclick="trocarAba('caixa')"   class="nav-item"><i class="fa-solid fa-calculator"></i> Caixa do dia</button>
@@ -761,6 +762,7 @@
 
         <!-- CONTEÚDO -->
         <main id="conteudo">
+            <datalist id="listaClientesAutocomplete"></datalist>
             <div class="pagina-largura space-y-5">
 
                 <div id="avisoOffline" class="hidden-app no-print px-4 py-2 rounded-xl bg-amber-500 text-black text-xs font-bold text-center">
@@ -917,7 +919,7 @@
                                     <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
                                         <div class="sm:col-span-2">
                                             <label class="block text-xs font-bold text-subtle mb-1">Cliente (fiado)</label>
-                                            <input type="text" id="clienteInput" placeholder="Ex: Maria Silva" autocomplete="off"
+                                            <input type="text" id="clienteInput" placeholder="Ex: Maria Silva" autocomplete="off" list="listaClientesAutocomplete"
                                                 class="w-full input-bg accent-ring border rounded-xl px-3.5 py-2 text-sm focus:outline-none focus:ring-2">
                                         </div>
                                         <div>
@@ -1085,7 +1087,7 @@
                         <form id="pedidoForm" onsubmit="registrarPedido(event)" class="grid grid-cols-1 sm:grid-cols-3 gap-3">
                             <div class="sm:col-span-2">
                                 <label class="block text-xs font-bold text-subtle mb-1">Cliente</label>
-                                <input type="text" id="pedidoCliente" placeholder="Ex: Maria Silva" required autocomplete="off"
+                                <input type="text" id="pedidoCliente" placeholder="Ex: Maria Silva" required autocomplete="off" list="listaClientesAutocomplete"
                                     class="w-full input-bg accent-ring border rounded-xl px-3.5 py-2 text-sm focus:outline-none focus:ring-2">
                             </div>
                             <div>
@@ -1136,6 +1138,50 @@
                 </div>
 
 
+                <!-- ============ PÁGINA: CLIENTES ============ -->
+                <div id="aba-clientes" class="hidden-app space-y-5">
+                    <div class="hidden md:block">
+                        <h2 class="text-2xl font-black tracking-tight">Clientes</h2>
+                        <p class="text-xs text-subtle font-medium">Cadastro com telefone/WhatsApp para preencher pedidos, orçamentos e fiados mais rápido</p>
+                    </div>
+
+                    <section class="no-print card-bg p-5 rounded-2xl shadow-sm border space-y-4">
+                        <div>
+                            <h3 class="text-sm font-black">Cadastrar cliente</h3>
+                            <p class="text-xs text-subtle mt-1">O telefone é opcional. Se informar, o botão WhatsApp abre a conversa sem texto pronto.</p>
+                        </div>
+                        <form id="formCliente" onsubmit="salvarCliente(event)" class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                            <label class="block">
+                                <span class="block text-xs font-bold text-subtle mb-1.5">Nome</span>
+                                <input type="text" id="clienteNome" required maxlength="100" placeholder="Ex: Maria Silva" autocomplete="off" class="w-full input-bg border rounded-xl px-3 py-2 text-sm">
+                            </label>
+                            <label class="block">
+                                <span class="block text-xs font-bold text-subtle mb-1.5">Telefone / WhatsApp</span>
+                                <input type="tel" id="clienteTelefone" maxlength="20" placeholder="Ex: (85) 99999-9999" autocomplete="off" class="w-full input-bg border rounded-xl px-3 py-2 text-sm">
+                            </label>
+                            <label class="block">
+                                <span class="block text-xs font-bold text-subtle mb-1.5">Observações</span>
+                                <input type="text" id="clienteObs" maxlength="300" placeholder="Ex: prefere retirar à tarde" autocomplete="off" class="w-full input-bg border rounded-xl px-3 py-2 text-sm">
+                            </label>
+                            <div class="sm:col-span-3 flex flex-wrap gap-2">
+                                <button type="submit" id="btnSalvarCliente" class="accent-bg text-white text-sm font-bold px-4 py-2.5 rounded-xl flex items-center gap-2">
+                                    <i class="fa-solid fa-user-plus"></i> Salvar cliente
+                                </button>
+                                <button type="button" id="btnCancelarCliente" onclick="limparFormularioCliente()" class="hidden-app input-bg border text-sm font-bold px-4 py-2.5 rounded-xl">Cancelar edição</button>
+                            </div>
+                        </form>
+                    </section>
+
+                    <section class="card-bg p-5 rounded-2xl shadow-sm border space-y-3">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <h3 class="text-sm font-black">Clientes cadastrados</h3>
+                            <span class="text-xs font-mono font-semibold text-subtle" id="qtdClientes"></span>
+                        </div>
+                        <input type="search" id="buscaClientes" class="no-print input-bg border rounded-xl px-3 py-2 text-sm w-full" placeholder="Buscar por nome, telefone ou observação..." oninput="buscaClientesTxt = this.value; renderClientes();">
+                        <div id="listaClientes"></div>
+                    </section>
+                </div>
+
                 <!-- ============ PÁGINA: ORÇAMENTOS ============ -->
                 <div id="aba-orcamentos" class="hidden-app space-y-5">
                     <div class="hidden md:block">
@@ -1151,7 +1197,7 @@
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                             <label class="block">
                                 <span class="block text-xs font-bold text-subtle mb-1.5">Cliente</span>
-                                <input type="text" id="orcamentoCliente" placeholder="Nome do cliente" class="w-full input-bg border rounded-xl px-3 py-2 text-sm">
+                                <input type="text" id="orcamentoCliente" placeholder="Nome do cliente" autocomplete="off" list="listaClientesAutocomplete" class="w-full input-bg border rounded-xl px-3 py-2 text-sm">
                             </label>
                             <label class="block">
                                 <span class="block text-xs font-bold text-subtle mb-1.5">Validade</span>
@@ -1323,7 +1369,7 @@
 
                     <section class="card-bg p-5 rounded-2xl shadow-sm border space-y-3">
                         <h3 class="text-sm font-bold">Backup</h3>
-                        <p class="text-xs text-subtle">Baixa tudo de uma vez: vendas, saídas, produtos, pedidos, catálogo e orçamentos. Guarde o arquivo num lugar seguro (Drive, computador ou pen drive).</p>
+                        <p class="text-xs text-subtle">Baixa tudo de uma vez: vendas, saídas, produtos, pedidos, clientes, catálogo e orçamentos. Guarde o arquivo num lugar seguro (Drive, computador ou pen drive).</p>
                         <button type="button" onclick="baixarBackupCompleto(this)" class="accent-bg text-white px-4 py-2.5 rounded-xl text-sm font-bold flex items-center gap-2">
                             <i class="fa-solid fa-cloud-arrow-down"></i> Baixar backup completo (JSON)
                         </button>
@@ -1417,6 +1463,6 @@
         </div>
     </div>
 
-    <script src="./app.js?v=30"></script>
+    <script src="./app.js?v=31"></script>
 </body>
 </html>

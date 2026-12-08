@@ -1,6 +1,6 @@
 # Gráfica e Papelaria Elias & Tati
 
-Aplicativo web (PWA) para controlar vendas, saídas, fiados, pedidos,
+Aplicativo web (PWA) para controlar vendas, saídas, fiados, pedidos, clientes,
 orçamentos, catálogo e o caixa da Gráfica e Papelaria Elias & Tati.
 
 **Abrir o app:** https://eliastiesco6-rgb.github.io/grafica-elias-tati/
@@ -27,6 +27,9 @@ e sincronizam com a nuvem quando a conexão volta.
   pagamento na entrega (se for Fiado, também o número de parcelas).
   Status: Pendente → Pronto → Entregue. Ao marcar Entregue, o pedido vira
   venda automaticamente (se for Fiado, entra na lista de Fiados).
+- **Clientes:** cadastro com nome, telefone/WhatsApp e observações, busca,
+  histórico resumido de pedidos/orçamentos/fiados e preenchimento automático
+  do nome em fiado, pedido e orçamento.
 - **Orçamentos:** aba separada para montar e salvar orçamentos por cliente,
   com busca por nome, descrição ou código de barras, scanner pela câmera,
   validade, observações, status e impressão do orçamento.
@@ -82,7 +85,7 @@ desligadas.
 ## Como usar
 
 1. Abra o app e entre com o e-mail e a senha da gráfica.
-2. Use o menu: Início, Vendas, Saídas, Fiados, Pedidos, Orçamentos,
+2. Use o menu: Início, Vendas, Saídas, Fiados, Pedidos, Clientes, Orçamentos,
    Catálogo, Caixa do dia e Ajustes. No celular, o menu abre pelos
    três tracinhos no topo.
 3. Para instalar no celular como aplicativo, abra Ajustes e toque em
@@ -107,7 +110,7 @@ desligadas.
 ## Segurança
 
 - Só as contas autorizadas da gráfica entram no app. As regras do
-  Firestore liberam as coleções `vendas`, `saidas`, `produtos`, `pedidos`,
+  Firestore liberam as coleções `vendas`, `saidas`, `produtos`, `pedidos`, `clientes`,
   `catalogo` e `orcamentos` apenas para essas contas, validam os campos
   principais e bloqueiam qualquer outra coleção.
 - As regras ficam no Firebase Console (Firestore Database > Regras),
@@ -118,7 +121,7 @@ desligadas.
 
 - **GitHub:** Code > Download ZIP, de tempos em tempos.
 - **Dados:** use o backup completo em JSON nos Ajustes e guarde o arquivo.
-  Ele inclui vendas, saídas, produtos, pedidos, catálogo e orçamentos.
+  Ele inclui vendas, saídas, produtos, pedidos, clientes, catálogo e orçamentos.
 
 ## Atualizações recentes
 
@@ -148,3 +151,6 @@ desligadas.
   A barra de cima e os botões mudam na hora; a barra inferior do
   Android pode levar até a próxima atualização do app instalado pelo
   Chrome (app fechado, carregando e no Wi-Fi) ou uma reinstalação.
+
+- **Passo 30:** aba Clientes com telefone/WhatsApp, busca, histórico resumido
+  e preenchimento automático em fiado, pedido e orçamento.

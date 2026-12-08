@@ -71,6 +71,7 @@
             saidas:  'Saídas',
             fiados:  'Fiados',
             pedidos: 'Pedidos',
+            clientes: 'Clientes',
             orcamentos: 'Orçamentos',
             catalogo: 'Catálogo',
             caixa:   'Caixa do dia',
@@ -85,6 +86,9 @@
         let fiados = [];
         let vendasFiadoTodas = [];
         let pedidos = [];
+        let clientes = [];
+        var editandoClienteId = null;
+        var buscaClientesTxt = '';
         let catalogo = [];
         let orcamentos = [];
         let itensOrcamento = [];
@@ -458,6 +462,7 @@
             escutarProdutos();
             escutarFiados();
             escutarPedidos();
+            escutarClientes();
             escutarCatalogo();
             escutarOrcamentos();
         }
@@ -471,6 +476,7 @@
             fiados = [];
             vendasFiadoTodas = [];
             pedidos = [];
+            clientes = [];
             catalogo = [];
             orcamentos = [];
             itensOrcamento = [];
@@ -482,6 +488,7 @@
                 errosMostrados.delete('pedidos');
                 pedidos = snap.docs.map(function (d) { return Object.assign({ id: d.id }, d.data()); });
                 renderPedidos();
+                renderClientes();
             }, tratarErro('pedidos'));
         }
 
@@ -501,7 +508,146 @@
                 errosMostrados.delete('orcamentos');
                 orcamentos = snap.docs.map(function (d) { return Object.assign({ id: d.id }, d.data()); });
                 renderOrcamentos();
+                renderClientes();
             }, tratarErro('orcamentos'));
+        }
+
+        // ---------- CLIENTES ----------
+        function escutarClientes() {
+            cancelar('clientes');
+            unsubs.clientes = db.collection('clientes').onSnapshot(function (snap) {
+                errosMostrados.delete('clientes');
+                clientes = snap.docs.map(function (d) { return Object.assign({ id: d.id }, d.data()); })
+                    .sort(function (a, b) { return String(a.nome || '').localeCompare(String(b.nome || ''), 'pt-BR'); });
+                renderClientes();
+                atualizarAutocompleteClientes();
+            }, tratarErro('clientes'));
+        }
+        function somenteDigitos(texto) { return String(texto || '').replace(/\D/g, ''); }
+        function telefoneWhatsApp(telefone) {
+            var digitos = somenteDigitos(telefone);
+            if (digitos.length === 10 || digitos.length === 11) digitos = '55' + digitos;
+            return digitos;
+        }
+        function formatarTelefone(telefone) {
+            var d = somenteDigitos(telefone);
+            if (d.length === 13 && d.indexOf('55') === 0) d = d.slice(2);
+            if (d.length === 11) return '(' + d.slice(0, 2) + ') ' + d.slice(2, 7) + '-' + d.slice(7);
+            if (d.length === 10) return '(' + d.slice(0, 2) + ') ' + d.slice(2, 6) + '-' + d.slice(6);
+            return String(telefone || '');
+        }
+        function atualizarAutocompleteClientes() {
+            var lista = document.getElementById('listaClientesAutocomplete');
+            if (!lista) return;
+            lista.innerHTML = clientes.map(function (c) {
+                var detalhe = c.telefone ? formatarTelefone(c.telefone) : '';
+                return '<option value="' + escapeHtml(c.nome || '') + '"' + (detalhe ? ' label="' + escapeHtml(detalhe) + '"' : '') + '></option>';
+            }).join('');
+        }
+        function clientePorNome(nome) {
+            var alvo = normalizarBusca(nome || '');
+            return clientes.find(function (c) { return normalizarBusca(c.nome || '') === alvo; }) || null;
+        }
+        function historicoCliente(nome) {
+            var alvo = normalizarBusca(nome || '');
+            var pedidosCliente = pedidos.filter(function (p) { return normalizarBusca(p.cliente || '') === alvo; });
+            var orcamentosCliente = orcamentos.filter(function (o) { return normalizarBusca(o.cliente || '') === alvo; });
+            var fiadosCliente = vendasFiadoTodas.filter(function (v) { return normalizarBusca(v.cliente || '') === alvo; });
+            var saldoFiado = fiadosCliente.reduce(function (acc, v) { return acc + saldoFiadoCent(v); }, 0);
+            return { pedidos: pedidosCliente.length, orcamentos: orcamentosCliente.length, fiados: fiadosCliente.length, saldoFiado: saldoFiado };
+        }
+        function renderClientes() {
+            var alvo = document.getElementById('listaClientes');
+            if (!alvo) return;
+            var termo = normalizarBusca(buscaClientesTxt || '');
+            var lista = clientes.filter(function (c) {
+                if (!termo) return true;
+                return normalizarBusca((c.nome || '') + ' ' + (c.telefone || '') + ' ' + (c.obs || '')).indexOf(termo) >= 0;
+            });
+            var qtd = document.getElementById('qtdClientes');
+            if (qtd) qtd.textContent = clientes.length + ' cliente(s)';
+            if (!lista.length) {
+                alvo.innerHTML = '<p class="text-sm text-subtle py-4 text-center">' + (clientes.length ? 'Nenhum cliente encontrado.' : 'Nenhum cliente cadastrado ainda.') + '</p>';
+                return;
+            }
+            alvo.innerHTML = lista.map(function (c) {
+                var historico = historicoCliente(c.nome);
+                var whatsapp = telefoneWhatsApp(c.telefone);
+                var resumo = historico.pedidos + ' pedido(s) · ' + historico.orcamentos + ' orçamento(s) · ' + historico.fiados + ' fiado(s)';
+                if (historico.saldoFiado > 0) resumo += ' · saldo fiado ' + formatarReais(historico.saldoFiado);
+                return '<div class="flex flex-wrap items-center gap-3 py-3 border-b border-subtle last:border-b-0">' +
+                    '<div class="flex-1 min-w-[180px]">' +
+                        '<div class="text-sm font-black">' + escapeHtml(c.nome || '') + '</div>' +
+                        '<div class="text-xs text-subtle mt-0.5">' + escapeHtml(c.telefone ? formatarTelefone(c.telefone) : 'Sem telefone') + (c.obs ? ' · ' + escapeHtml(c.obs) : '') + '</div>' +
+                        '<div class="text-[11px] text-subtle mt-1">' + escapeHtml(resumo) + '</div>' +
+                    '</div>' +
+                    '<div class="flex flex-wrap gap-2">' +
+                        (whatsapp ? '<a href="https://wa.me/' + whatsapp + '" target="_blank" rel="noopener" class="bg-emerald-600 text-white text-xs font-bold px-3 py-2 rounded-xl"><i class="fa-brands fa-whatsapp"></i> WhatsApp</a>' : '') +
+                        '<button type="button" onclick="editarCliente(\'' + c.id + '\')" class="input-bg border text-xs font-bold px-3 py-2 rounded-xl">Editar</button>' +
+                        '<button type="button" onclick="excluirCliente(\'' + c.id + '\')" class="input-bg border text-xs font-bold px-3 py-2 rounded-xl text-red-500">Excluir</button>' +
+                    '</div>' +
+                '</div>';
+            }).join('');
+        }
+        function limparFormularioCliente() {
+            editandoClienteId = null;
+            ['clienteNome', 'clienteTelefone', 'clienteObs'].forEach(function (id) {
+                var el = document.getElementById(id); if (el) el.value = '';
+            });
+            var btn = document.getElementById('btnSalvarCliente');
+            if (btn) btn.innerHTML = '<i class="fa-solid fa-user-plus"></i> Salvar cliente';
+            var cancelarBtn = document.getElementById('btnCancelarCliente');
+            if (cancelarBtn) cancelarBtn.classList.add('hidden-app');
+        }
+        function salvarCliente(event) {
+            event.preventDefault();
+            var nome = document.getElementById('clienteNome').value.trim();
+            var telefone = somenteDigitos(document.getElementById('clienteTelefone').value);
+            var obs = document.getElementById('clienteObs').value.trim();
+            if (!nome) { alert('Informe o nome do cliente.'); return; }
+            if (telefone && telefone.length !== 10 && telefone.length !== 11 && telefone.length !== 12 && telefone.length !== 13) {
+                alert('Confira o telefone: informe DDD + número.'); return;
+            }
+            var duplicado = clientes.find(function (c) {
+                return c.id !== editandoClienteId && normalizarBusca(c.nome || '') === normalizarBusca(nome);
+            });
+            if (duplicado) { alert('Já existe um cliente com esse nome. Edite o cadastro existente.'); return; }
+            var dados = {
+                nome: nome,
+                telefone: telefone,
+                obs: obs,
+                criado: editandoClienteId ? ((clientes.find(function (c) { return c.id === editandoClienteId; }) || {}).criado || new Date().toISOString()) : new Date().toISOString(),
+                autor: auth.currentUser ? (auth.currentUser.email || '') : ''
+            };
+            var editando = !!editandoClienteId;
+            var operacao = editandoClienteId
+                ? db.collection('clientes').doc(editandoClienteId).update(dados)
+                : db.collection('clientes').add(dados);
+            operacao.then(function () {
+                limparFormularioCliente();
+                mostrarToast(editando ? 'Cliente atualizado.' : 'Cliente salvo.');
+            }).catch(function (err) { alert('Erro ao salvar cliente: ' + err.message); });
+        }
+        function editarCliente(id) {
+            var c = clientes.find(function (item) { return item.id === id; });
+            if (!c) return;
+            editandoClienteId = id;
+            document.getElementById('clienteNome').value = c.nome || '';
+            document.getElementById('clienteTelefone').value = c.telefone ? formatarTelefone(c.telefone) : '';
+            document.getElementById('clienteObs').value = c.obs || '';
+            document.getElementById('btnSalvarCliente').innerHTML = '<i class="fa-solid fa-floppy-disk"></i> Salvar alterações';
+            document.getElementById('btnCancelarCliente').classList.remove('hidden-app');
+            document.getElementById('clienteNome').focus();
+            window.scrollTo(0, 0);
+        }
+        function excluirCliente(id) {
+            var c = clientes.find(function (item) { return item.id === id; });
+            if (!c) return;
+            if (!confirm('Excluir o cadastro de ' + c.nome + '? Pedidos, orçamentos e fiados antigos não serão apagados.')) return;
+            db.collection('clientes').doc(id).delete().then(function () {
+                if (editandoClienteId === id) limparFormularioCliente();
+                mostrarToast('Cliente excluído.');
+            }).catch(function (err) { alert('Erro ao excluir cliente: ' + err.message); });
         }
         function nomeStatusPedido(status) {
             return { pendente: 'Pendente', pronto: 'Pronto', entregue: 'Entregue', cancelado: 'Cancelado' }[status] || status || 'Pendente';
@@ -650,6 +796,7 @@
             }, tratarErro('vendas'));
         }
         function renderFiados() {
+            if (clientes.length) renderClientes();
             var alvo = document.getElementById('listaFiados');
             if (!alvo) return;
             var total = fiados.reduce(function (acc, v) { return acc + saldoFiadoCent(v); }, 0);
@@ -1765,7 +1912,7 @@
         }
         function baixarBackupCompleto(btn) {
             if (btn) { btn.disabled = true; btn.textContent = 'A preparar backup...'; }
-            var colecoes = ['vendas', 'saidas', 'produtos', 'pedidos', 'catalogo', 'orcamentos'];
+            var colecoes = ['vendas', 'saidas', 'produtos', 'pedidos', 'clientes', 'catalogo', 'orcamentos'];
             var promessas = colecoes.map(function (c) { return db.collection(c).get(); });
             Promise.all(promessas).then(function (snaps) {
                 var dados = { app: 'Gráfica e Papelaria Elias & Tati', exportadoEm: new Date().toISOString() };
@@ -1782,7 +1929,7 @@
                 a.click();
                 document.body.removeChild(a);
                 setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
-                alert('Backup completo baixado: ' + dados.vendas.length + ' venda(s), ' + dados.saidas.length + ' saída(s), ' + dados.produtos.length + ' produto(s), ' + dados.pedidos.length + ' pedido(s), ' + dados.catalogo.length + ' item(ns) do catálogo, ' + dados.orcamentos.length + ' orçamento(s). Guarde o arquivo num lugar seguro.');
+                alert('Backup completo baixado: ' + dados.vendas.length + ' venda(s), ' + dados.saidas.length + ' saída(s), ' + dados.produtos.length + ' produto(s), ' + dados.pedidos.length + ' pedido(s), ' + dados.clientes.length + ' cliente(s), ' + dados.catalogo.length + ' item(ns) do catálogo, ' + dados.orcamentos.length + ' orçamento(s). Guarde o arquivo num lugar seguro.');
             }).catch(function (err) {
                 alert('Erro ao baixar o backup: ' + err.message);
             }).finally(function () {
