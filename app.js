@@ -709,6 +709,7 @@
                     .sort(function (a, b) { return String(a.nome || '').localeCompare(String(b.nome || ''), 'pt-BR'); });
                 renderClientes();
                 atualizarAutocompleteClientes();
+                rerenderizarDependentesClientes();
             }, tratarErro('clientes'));
         }
         function somenteDigitos(texto) { return String(texto || '').replace(/\D/g, ''); }
@@ -732,9 +733,27 @@
                 return '<option value="' + escapeHtml(c.nome || '') + '"' + (detalhe ? ' label="' + escapeHtml(detalhe) + '"' : '') + '></option>';
             }).join('');
         }
+        function normalizarNomeCliente(nome) {
+            return normalizarBusca(nome || '').replace(/\s+/g, ' ').trim();
+        }
         function clientePorNome(nome) {
-            var alvo = normalizarBusca(nome || '');
-            return clientes.find(function (c) { return normalizarBusca(c.nome || '') === alvo; }) || null;
+            var alvo = normalizarNomeCliente(nome);
+            if (!alvo) return null;
+            var encontrados = clientes.filter(function (c) {
+                return normalizarNomeCliente(c.nome) === alvo;
+            });
+            // Só usa o telefone quando o nome completo identifica um único
+            // cliente; nunca tenta adivinhar por nome parcial/ambíguo.
+            return encontrados.length === 1 ? encontrados[0] : null;
+        }
+        function rerenderizarDependentesClientes() {
+            // Pedidos/vendas/orçamentos/fiados podem ter sido desenhados antes
+            // de a coleção de clientes chegar. Sem redesenhar, o botão de
+            // recibo/WhatsApp ficava com o link genérico de compartilhamento.
+            if (document.getElementById('listaPedidos') && typeof renderPedidos === 'function') renderPedidos();
+            if (document.getElementById('listaVendas') && typeof renderEntradas === 'function') renderEntradas();
+            if (document.getElementById('listaOrcamentos') && typeof renderOrcamentos === 'function') renderOrcamentos();
+            if (document.getElementById('listaFiados') && typeof renderFiados === 'function') renderFiados();
         }
 
         function linkWhatsAppCliente(nome, texto, rotulo) {
@@ -914,15 +933,15 @@
                 botoes += '<button type="button" data-id="' + escapeHtml(p.id) + '" class="btn-pedido-recibo no-print input-bg border text-xs font-bold px-3 py-1.5 rounded-lg" title="Imprimir recibo"><i class="fa-solid fa-receipt"></i> Recibo</button>';
                 botoes += linkWhatsAppRecibo(p.cliente, textoReciboPedido(p));
                 botoes += '<button type="button" data-id="' + escapeHtml(p.id) + '" class="btn-pedido-del no-print text-subtle hover:text-red-500 p-2" title="Excluir pedido" aria-label="Excluir"><i class="fa-solid fa-trash-can"></i></button>';
-                return '<div class="flex flex-col gap-2 py-3 border-b border-subtle sm:flex-row sm:items-center sm:gap-3">' +
+                return '<div class="lista-item-card flex flex-col gap-2 py-3 border-b border-subtle sm:flex-row sm:items-center sm:gap-3">' +
                     '<div class="min-w-0 w-full flex-1">' +
                     '<div class="font-semibold text-sm break-words">' + escapeHtml(p.cliente) + ' — ' + escapeHtml(p.obs) + '</div>' +
                     '<div class="text-[11px] text-subtle font-mono mt-0.5 break-words">' + nomeStatusPedido(p.status) + ' · ' + nomeEtapaPedido(p.etapa) + ' · Prioridade: ' + nomePrioridadePedido(p.prioridade) + ' · Entrega: ' + escapeHtml(formatarEntrega(p.entrega)) + (p.horaEntrega ? ' às ' + escapeHtml(p.horaEntrega) : '') + ' · ' + escapeHtml(nomePagamento(p.pagamento)) + (p.pagamento === 'fiado' ? ' em ' + parcelasTotalFiado({ parcelasTotal: p.parcelasFiado }) + 'x' : '') + ' · ' + dataCSV(p.data) + '</div>' +
                     (sinalPedidoCent(p) > 0 ? '<div class="text-[11px] font-bold mt-1">Sinal: ' + formatarReais(sinalPedidoCent(p)) + ' · Restante: ' + formatarReais(restantePedidoCent(p)) + '</div>' : '') +
                     '</div>' +
-                    '<div class="flex w-full items-center justify-between gap-2 sm:w-auto sm:justify-end">' +
-                    '<div class="font-mono font-bold text-sm whitespace-nowrap">' + formatarReais(toCentavos(p.valor)) + '</div>' +
-                    '<div class="flex flex-wrap items-center justify-end gap-1 shrink-0">' + botoes + '</div>' +
+                    '<div class="lista-item-acoes flex w-full min-w-0 max-w-full flex-wrap items-center justify-between gap-2 sm:w-auto sm:flex-nowrap sm:justify-end">' +
+                    '<div class="font-mono font-bold text-sm whitespace-nowrap shrink-0">' + formatarReais(toCentavos(p.valor)) + '</div>' +
+                    '<div class="lista-item-botoes flex min-w-0 max-w-full flex-1 flex-wrap items-center justify-end gap-1">' + botoes + '</div>' +
                     '</div></div>';
             }).join('');
         }
@@ -1136,7 +1155,7 @@
                     var pagas = parcelasPagasFiado(v);
                     var saldo = saldoFiadoCent(v);
                     var proxima = proximaParcelaFiadoCent(v);
-                    return '<div class="flex flex-col gap-2 py-3 border-b border-subtle sm:flex-row sm:items-center sm:gap-3">' +
+                    return '<div class="lista-item-card flex flex-col gap-2 py-3 border-b border-subtle sm:flex-row sm:items-center sm:gap-3">' +
                         '<div class="min-w-0 w-full flex-1">' +
                         '<div class="font-semibold text-sm break-words">' + escapeHtml(v.obs) + '</div>' +
                         '<div class="text-[11px] text-subtle font-mono mt-0.5 break-words">' + dataCSV(v.data) + ' · venda de ' + formatarReais(toCentavos(v.valor)) + ' · ' + pagas + '/' + totalParcelas + ' parcela(s) paga(s)</div>' +
@@ -2929,14 +2948,14 @@
         // Histórico em lista (cabe no celular, sem rolagem lateral)
         function itemLista(cls, titulo, detalhe, valorHtml, id, editCls, botoesExtras) {
             var btnEditar = editCls ? '<button type="button" data-id="' + escapeHtml(id) + '" class="' + editCls + ' no-print text-subtle hover:text-blue-600 p-2" title="Editar" aria-label="Editar"><i class="fa-solid fa-pen"></i></button>' : '';
-            return '<div class="flex flex-col gap-2 py-3 border-b border-subtle sm:flex-row sm:items-center sm:gap-3">' +
+            return '<div class="lista-item-card flex flex-col gap-2 py-3 border-b border-subtle sm:flex-row sm:items-center sm:gap-3">' +
                 '<div class="min-w-0 w-full flex-1">' +
                     '<div class="font-semibold text-sm break-words">' + titulo + '</div>' +
                     '<div class="text-[11px] text-subtle font-mono mt-0.5 break-words">' + detalhe + '</div>' +
                 '</div>' +
-                '<div class="flex w-full items-center justify-between gap-2 sm:w-auto sm:justify-end">' +
-                '<div class="font-mono font-bold text-sm whitespace-nowrap">' + valorHtml + '</div>' +
-                '<div class="flex flex-wrap items-center justify-end gap-1 shrink-0">' + (botoesExtras || '') + btnEditar +
+                '<div class="lista-item-acoes flex w-full min-w-0 max-w-full flex-wrap items-center justify-between gap-2 sm:w-auto sm:flex-nowrap sm:justify-end">' +
+                '<div class="font-mono font-bold text-sm whitespace-nowrap shrink-0">' + valorHtml + '</div>' +
+                '<div class="lista-item-botoes flex min-w-0 max-w-full flex-1 flex-wrap items-center justify-end gap-1">' + (botoesExtras || '') + btnEditar +
                 '<button type="button" data-id="' + escapeHtml(id) + '" class="' + cls + ' no-print text-subtle hover:text-red-500 p-2 -mr-2" title="Excluir" aria-label="Excluir"><i class="fa-solid fa-trash-can"></i></button>' +
                 '</div></div></div>';
         }

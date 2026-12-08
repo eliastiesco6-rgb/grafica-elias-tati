@@ -200,3 +200,7 @@ desligadas.
   banner por m², adesivo, caneca, camiseta e aproveitamento de folha,
   incluindo material, tempo, entrega, desconto, taxa do cartão e preço
   sugerido; valores salvos apenas no aparelho.
+- **Correção do Passo 39:** botões de pedidos e das listas de vendas/saídas
+  quebram dentro do cartão no celular, sem estourar a tela; quando os
+  clientes carregam ou são atualizados, pedidos, vendas, orçamentos e fiados
+  são redesenhados para o recibo/WhatsApp reconhecer o telefone cadastrado.

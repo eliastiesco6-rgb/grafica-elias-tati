@@ -677,6 +677,18 @@
             #telaApp #sidebar { transform: translate3d(-100%, 0, 0) !important; }
             #telaApp #sidebar.aberto { transform: translate3d(0, 0, 0) !important; }
         }
+
+        /* Correção do Passo 39: ações das listas sempre dentro do cartão.
+           O container pode encolher e os botões quebram para a linha seguinte
+           no celular, sem esconder nenhuma ação. */
+        .lista-item-card { min-width: 0; max-width: 100%; overflow-x: hidden; }
+        .lista-item-acoes { flex: 1 1 auto; min-width: 0; max-width: 100%; }
+        .lista-item-botoes { flex: 1 1 auto; min-width: 0; max-width: 100%; }
+        .lista-item-botoes > button, .lista-item-botoes > a { max-width: 100%; }
+        @media (max-width: 639px) {
+            .lista-item-acoes { flex-wrap: wrap; }
+            .lista-item-botoes { flex-basis: 12rem; }
+        }
     </style>
 </head>
 <body class="theme-bg-marinho theme-accent-azul min-h-screen font-sans transition-colors duration-200">
@@ -1751,6 +1763,6 @@
         </div>
     </div>
 
-    <script src="./app.js?v=42"></script>
+    <script src="./app.js?v=43"></script>
 </body>
 </html>
