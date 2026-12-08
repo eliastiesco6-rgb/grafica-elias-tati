@@ -286,6 +286,7 @@ desligadas.
   backup substitui todas as coleções, Elias/Tati também podem atualizar/apagar
   auditoria e lixeira pelas regras; não é uma trilha imutável contra as contas
   autorizadas.
+- **Passo 43:** atalho de Orçamentos na aba Início, junto aos demais atalhos.
 
 ## Revisão final do Passo 42
 
