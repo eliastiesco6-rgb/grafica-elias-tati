@@ -71,6 +71,7 @@
             saidas:  'Saídas',
             fiados:  'Fiados',
             pedidos: 'Pedidos',
+            contas: 'Contas',
             clientes: 'Clientes',
             orcamentos: 'Orçamentos',
             catalogo: 'Catálogo',
@@ -87,6 +88,8 @@
         let vendasFiadoTodas = [];
         let pedidos = [];
         let clientes = [];
+        let contas = [];
+        var editandoContaId = null;
         var editandoClienteId = null;
         var buscaClientesTxt = '';
         let catalogo = [];
@@ -301,9 +304,12 @@
             document.getElementById('caixaData').value = diaCaixa;
             try { document.getElementById('caixaFundo').value = localStorage.getItem('grafica_fundo') || ''; } catch (e) {}
 
-            document.getElementById('saidaCategoria').innerHTML = CATEGORIAS_SAIDA.map(function (c) {
+            var opcoesCategorias = CATEGORIAS_SAIDA.map(function (c) {
                 return '<option value="' + c.id + '">' + escapeHtml(c.nome) + '</option>';
             }).join('');
+            document.getElementById('saidaCategoria').innerHTML = opcoesCategorias;
+            document.getElementById('contaCategoria').innerHTML = opcoesCategorias;
+            document.getElementById('contaVencimento').value = chaveData(hoje);
 
             atualizarAvisoOffline();
             montarBotoesPagamento();
@@ -462,6 +468,7 @@
             escutarProdutos();
             escutarFiados();
             escutarPedidos();
+            escutarContas();
             escutarClientes();
             escutarCatalogo();
             escutarOrcamentos();
@@ -476,6 +483,7 @@
             fiados = [];
             vendasFiadoTodas = [];
             pedidos = [];
+            contas = [];
             clientes = [];
             catalogo = [];
             orcamentos = [];
@@ -511,6 +519,180 @@
                 renderOrcamentos();
                 renderClientes();
             }, tratarErro('orcamentos'));
+        }
+
+
+        // ---------- CONTAS A PAGAR / RECEBER ----------
+        function escutarContas() {
+            cancelar('contas');
+            unsubs.contas = db.collection('contas').onSnapshot(function (snap) {
+                errosMostrados.delete('contas');
+                contas = snap.docs.map(function (d) { return Object.assign({ id: d.id }, d.data()); });
+                renderContas();
+            }, tratarErro('contas'));
+        }
+        function contaPorId(id) { return contas.find(function (c) { return c.id === id; }); }
+        function diasParaVencimento(conta) {
+            var hoje = new Date(); hoje.setHours(0,0,0,0);
+            var p = String(conta.vencimento || '').split('-').map(Number);
+            if (!p[0] || !p[1] || !p[2]) return 9999;
+            return Math.round((new Date(p[0], p[1]-1, p[2]) - hoje) / 86400000);
+        }
+        function textoVencimentoConta(conta) {
+            if (conta.status === 'pago') return conta.tipo === 'receber' ? 'Recebido' : 'Pago';
+            var dias = diasParaVencimento(conta);
+            var data = String(conta.vencimento || '').split('-').reverse().join('/');
+            if (dias < 0) return '⚠️ Vencida há ' + Math.abs(dias) + ' dia(s) · ' + data;
+            if (dias === 0) return '⚠️ Vence hoje · ' + data;
+            if (dias === 1) return 'Vence amanhã · ' + data;
+            return 'Vence em ' + dias + ' dia(s) · ' + data;
+        }
+        function limparFormularioConta() {
+            editandoContaId = null;
+            document.getElementById('contaTipo').value = 'pagar';
+            document.getElementById('contaDescricao').value = '';
+            document.getElementById('contaPessoa').value = '';
+            document.getElementById('contaValor').value = '';
+            document.getElementById('contaVencimento').value = chaveData(new Date());
+            document.getElementById('contaCategoria').value = 'outros';
+            document.getElementById('contaForma').value = 'pix';
+            document.getElementById('contaObs').value = '';
+            document.getElementById('btnSalvarConta').innerHTML = '<i class="fa-solid fa-calendar-plus"></i> Salvar conta';
+            document.getElementById('btnCancelarConta').classList.add('hidden-app');
+        }
+        function salvarConta(event) {
+            event.preventDefault();
+            var valor = parseValor(document.getElementById('contaValor').value);
+            var descricao = document.getElementById('contaDescricao').value.trim();
+            var vencimento = document.getElementById('contaVencimento').value;
+            if (!descricao || !isFinite(valor) || valor <= 0 || !vencimento) { alert('Informe descrição, valor válido e vencimento.'); return; }
+            var existente = editandoContaId ? contaPorId(editandoContaId) : null;
+            var dados = {
+                tipo: document.getElementById('contaTipo').value === 'receber' ? 'receber' : 'pagar',
+                descricao: descricao,
+                pessoa: document.getElementById('contaPessoa').value.trim(),
+                valor: Math.round(valor * 100) / 100,
+                vencimento: vencimento,
+                categoria: document.getElementById('contaCategoria').value || 'outros',
+                formaPagamento: document.getElementById('contaForma').value || 'pix',
+                obs: document.getElementById('contaObs').value.trim(),
+                status: existente && existente.status === 'pago' ? 'pago' : 'pendente',
+                pagoEm: existente && existente.pagoEm ? existente.pagoEm : '',
+                lancamentoId: existente && existente.lancamentoId ? existente.lancamentoId : '',
+                criado: existente && existente.criado ? existente.criado : new Date().toISOString(),
+                autor: (auth.currentUser && auth.currentUser.email) || ''
+            };
+            var operacao = editandoContaId
+                ? db.collection('contas').doc(editandoContaId).update(dados)
+                : db.collection('contas').add(dados);
+            operacao.then(function () {
+                if (dados.status === 'pago' && dados.lancamentoId) return atualizarLancamentoConta(dados);
+            }).then(function () {
+                mostrarToast(existente ? 'Conta atualizada.' : 'Conta salva.');
+                limparFormularioConta();
+            }).catch(function (err) { alert('Erro ao salvar a conta: ' + err.message); });
+        }
+        function dadosLancamentoConta(conta) {
+            if (conta.tipo === 'receber') {
+                return { valor: conta.valor, obs: conta.descricao.slice(0,200), pagamento: conta.formaPagamento || 'pix', cliente: conta.pessoa || '', parcelasTotal: 1, pagamentosFiado: [], quitado: false, data: conta.pagoEm || new Date().toISOString(), autor: (auth.currentUser && auth.currentUser.email) || '' };
+            }
+            return { valor: conta.valor, obs: conta.descricao.slice(0,200), categoria: conta.categoria || 'outros', forma: conta.formaPagamento === 'dinheiro' ? 'dinheiro' : 'outro', data: conta.pagoEm || new Date().toISOString(), autor: (auth.currentUser && auth.currentUser.email) || '' };
+        }
+        function atualizarLancamentoConta(conta) {
+            var colecao = conta.tipo === 'receber' ? 'vendas' : 'saidas';
+            return db.collection(colecao).doc(conta.lancamentoId).update(dadosLancamentoConta(conta));
+        }
+        function alternarPagamentoConta(id) {
+            var conta = contaPorId(id);
+            if (!conta) return;
+            if (conta.status === 'pago') {
+                if (!confirm('Desfazer a baixa de "' + conta.descricao + '"? O lançamento em ' + (conta.tipo === 'receber' ? 'Vendas' : 'Saídas') + ' será removido.')) return;
+                var colecao = conta.tipo === 'receber' ? 'vendas' : 'saidas';
+                var remover = conta.lancamentoId ? db.collection(colecao).doc(conta.lancamentoId).delete() : Promise.resolve();
+                remover.then(function () {
+                    return db.collection('contas').doc(id).update({ status: 'pendente', pagoEm: '', lancamentoId: '' });
+                }).catch(function (err) { alert('Erro ao desfazer a baixa: ' + err.message); });
+                return;
+            }
+            var dados = Object.assign({}, conta, { status: 'pago', pagoEm: new Date().toISOString() });
+            var destino = conta.tipo === 'receber' ? 'vendas' : 'saidas';
+            db.collection(destino).add(dadosLancamentoConta(dados)).then(function (ref) {
+                return db.collection('contas').doc(id).update({ status: 'pago', pagoEm: dados.pagoEm, lancamentoId: ref.id });
+            }).then(function () {
+                mostrarToast(conta.tipo === 'receber' ? 'Conta recebida e lançada em Vendas.' : 'Conta paga e lançada em Saídas.');
+            }).catch(function (err) { alert('Erro ao dar baixa na conta: ' + err.message); });
+        }
+        function editarConta(id) {
+            var conta = contaPorId(id);
+            if (!conta) return;
+            editandoContaId = id;
+            document.getElementById('contaTipo').value = conta.tipo || 'pagar';
+            document.getElementById('contaDescricao').value = conta.descricao || '';
+            document.getElementById('contaPessoa').value = conta.pessoa || '';
+            document.getElementById('contaValor').value = Number(conta.valor || 0).toFixed(2).replace('.', ',');
+            document.getElementById('contaVencimento').value = conta.vencimento || chaveData(new Date());
+            document.getElementById('contaCategoria').value = conta.categoria || 'outros';
+            document.getElementById('contaForma').value = conta.formaPagamento || 'pix';
+            document.getElementById('contaObs').value = conta.obs || '';
+            document.getElementById('btnSalvarConta').innerHTML = '<i class="fa-solid fa-check"></i> Salvar alterações';
+            document.getElementById('btnCancelarConta').classList.remove('hidden-app');
+            trocarAba('contas');
+            document.getElementById('formConta').scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+        function excluirConta(id) {
+            var conta = contaPorId(id);
+            if (!conta) return;
+            if (!confirm('Excluir a conta "' + conta.descricao + '"?' + (conta.status === 'pago' ? ' O lançamento vinculado também será removido.' : ''))) return;
+            var colecao = conta.tipo === 'receber' ? 'vendas' : 'saidas';
+            var remover = conta.status === 'pago' && conta.lancamentoId ? db.collection(colecao).doc(conta.lancamentoId).delete() : Promise.resolve();
+            remover.then(function () { return db.collection('contas').doc(id).delete(); })
+                .catch(function (err) { alert('Erro ao excluir a conta: ' + err.message); });
+        }
+        function renderContas() {
+            var listaEl = document.getElementById('listaContas');
+            if (!listaEl) return;
+            var pendentes = contas.filter(function (c) { return c.status !== 'pago'; });
+            var vencidas = pendentes.filter(function (c) { return diasParaVencimento(c) < 0; });
+            var hoje = pendentes.filter(function (c) { return diasParaVencimento(c) === 0; });
+            var sete = pendentes.filter(function (c) { var d = diasParaVencimento(c); return d >= 0 && d <= 7; });
+            var totalPagar = somaCent(pendentes.filter(function (c) { return c.tipo !== 'receber'; }));
+            var totalReceber = somaCent(pendentes.filter(function (c) { return c.tipo === 'receber'; }));
+            document.getElementById('resumoContas').textContent = 'A pagar ' + formatarReais(totalPagar) + ' · A receber ' + formatarReais(totalReceber);
+            var alerta = document.getElementById('alertaContas');
+            if (alerta) {
+                var mostrar = vencidas.length || hoje.length;
+                alerta.classList.toggle('hidden-app', !mostrar);
+                alerta.innerHTML = mostrar ? '<div class="flex flex-wrap items-center justify-between gap-2"><div><div class="text-sm font-black">⚠️ Contas precisando de atenção</div><div class="text-xs text-subtle mt-1">' + vencidas.length + ' vencida(s) · ' + hoje.length + ' vencendo hoje · ' + sete.length + ' nos próximos 7 dias</div></div><button type="button" onclick="trocarAba(\'contas\')" class="accent-bg text-white text-xs font-bold px-3 py-2 rounded-xl">Ver contas</button></div>' : '';
+            }
+            var filtro = document.getElementById('filtroContas').value;
+            var busca = normalizarBusca(document.getElementById('buscaContas').value);
+            var lista = contas.filter(function (c) {
+                var dias = diasParaVencimento(c);
+                if (filtro === 'pendentes' && c.status === 'pago') return false;
+                if (filtro === 'pagas' && c.status !== 'pago') return false;
+                if (filtro === 'vencidas' && (c.status === 'pago' || dias >= 0)) return false;
+                if (filtro === 'hoje' && (c.status === 'pago' || dias !== 0)) return false;
+                if (filtro === '7dias' && (c.status === 'pago' || dias < 0 || dias > 7)) return false;
+                return !busca || normalizarBusca(c.descricao).indexOf(busca) !== -1 || normalizarBusca(c.pessoa).indexOf(busca) !== -1;
+            }).sort(function (a,b) {
+                if ((a.status === 'pago') !== (b.status === 'pago')) return a.status === 'pago' ? 1 : -1;
+                return String(a.vencimento).localeCompare(String(b.vencimento));
+            });
+            listaEl.innerHTML = lista.length === 0
+                ? '<div class="py-8 text-center text-subtle text-xs italic">Nenhuma conta neste filtro.</div>'
+                : lista.map(function (c) {
+                    var receber = c.tipo === 'receber';
+                    return '<article class="input-bg border rounded-2xl p-3 mb-2"><div class="flex flex-wrap justify-between gap-2">' +
+                        '<div class="min-w-0"><div class="font-black text-sm break-words">' + (receber ? '↘ A receber · ' : '↗ A pagar · ') + escapeHtml(c.descricao) + '</div>' +
+                        '<div class="text-[11px] text-subtle font-bold mt-0.5">' + escapeHtml(textoVencimentoConta(c)) + (c.pessoa ? ' · ' + escapeHtml(c.pessoa) : '') + ' · ' + escapeHtml(nomePagamento(c.formaPagamento)) + '</div>' +
+                        (c.obs ? '<div class="text-xs text-subtle mt-1 break-words">' + escapeHtml(c.obs) + '</div>' : '') + '</div>' +
+                        '<div class="font-mono font-black" style="color:' + (receber ? '' : '#dc2626') + '">' + formatarReais(toCentavos(c.valor)) + '</div></div>' +
+                        '<div class="flex flex-wrap gap-2 mt-3">' +
+                        '<button type="button" data-id="' + escapeHtml(c.id) + '" class="btn-conta-baixa accent-bg text-white text-xs font-bold px-3 py-2 rounded-xl">' + (c.status === 'pago' ? 'Desfazer baixa' : (receber ? 'Marcar recebido' : 'Marcar pago')) + '</button>' +
+                        '<button type="button" data-id="' + escapeHtml(c.id) + '" class="btn-conta-editar input-bg border text-xs font-bold px-3 py-2 rounded-xl"><i class="fa-solid fa-pen"></i> Editar</button>' +
+                        '<button type="button" data-id="' + escapeHtml(c.id) + '" class="btn-conta-excluir input-bg border text-xs font-bold px-3 py-2 rounded-xl" style="color:#dc2626"><i class="fa-solid fa-trash-can"></i></button>' +
+                        '</div></article>';
+                }).join('');
         }
 
         // ---------- CLIENTES ----------
@@ -2211,7 +2393,7 @@
             if (isNaN(d)) return '';
             return pad(d.getDate()) + '/' + pad(d.getMonth() + 1) + '/' + d.getFullYear();
         }
-        var COLECOES_BACKUP = ['vendas', 'saidas', 'produtos', 'pedidos', 'clientes', 'catalogo', 'orcamentos'];
+        var COLECOES_BACKUP = ['vendas', 'saidas', 'produtos', 'pedidos', 'contas', 'clientes', 'catalogo', 'orcamentos'];
         var backupParaRestaurar = null;
         function obterDadosBackup() {
             return Promise.all(COLECOES_BACKUP.map(function (c) { return db.collection(c).get(); })).then(function (snaps) {
@@ -2234,7 +2416,7 @@
             setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
         }
         function resumoBackup(dados) {
-            return dados.vendas.length + ' venda(s), ' + dados.saidas.length + ' saída(s), ' + dados.produtos.length + ' produto(s), ' + dados.pedidos.length + ' pedido(s), ' + dados.clientes.length + ' cliente(s), ' + dados.catalogo.length + ' item(ns) do catálogo, ' + dados.orcamentos.length + ' orçamento(s)';
+            return dados.vendas.length + ' venda(s), ' + dados.saidas.length + ' saída(s), ' + dados.produtos.length + ' produto(s), ' + dados.pedidos.length + ' pedido(s), ' + (dados.contas ? dados.contas.length : 0) + ' conta(s), ' + dados.clientes.length + ' cliente(s), ' + dados.catalogo.length + ' item(ns) do catálogo, ' + dados.orcamentos.length + ' orçamento(s)';
         }
         function baixarBackupCompleto(btn) {
             if (btn) { btn.disabled = true; btn.textContent = 'A preparar backup...'; }
@@ -2340,6 +2522,23 @@
                         d.vendaId = typeof d.vendaId === 'string' ? d.vendaId : '';
                         d.autor = typeof d.autor === 'string' ? d.autor : autorAtual;
                         if (!textoValidoBackup(d.cliente, 100, true) || !textoValidoBackup(d.obs, 200, true) || !numeroValidoBackup(d.valor) || typeof d.data !== 'string' || ['pendente','pronto','entregue','cancelado'].indexOf(d.status) === -1 || ['pix','dinheiro','cartao','fiado'].indexOf(d.pagamento) === -1) erros.push('pedidos[' + indice + '] está incompleto ou inválido.');
+                    } else if (colecao === 'contas') {
+                        d.tipo = chaveBackup(d.tipo).indexOf('receb') !== -1 ? 'receber' : 'pagar';
+                        d.descricao = textoBackup(d.descricao || d.obs, 200, 'Conta restaurada');
+                        d.pessoa = textoBackup(d.pessoa || d.cliente, 100, '');
+                        d.valor = numeroBackup(d.valor);
+                        d.vencimento = typeof d.vencimento === 'string' && d.vencimento ? d.vencimento.slice(0,10) : chaveData(new Date());
+                        var categoriaConta = chaveBackup(d.categoria);
+                        d.categoria = ['material','contas','pessoal','manutencao','outros'].indexOf(categoriaConta) !== -1 ? categoriaConta : 'outros';
+                        d.formaPagamento = pagamentoBackup(d.formaPagamento || d.pagamento);
+                        if (d.formaPagamento === 'fiado') d.formaPagamento = 'pix';
+                        d.obs = textoBackup(d.obs, 300, '');
+                        d.status = chaveBackup(d.status) === 'pago' ? 'pago' : 'pendente';
+                        d.pagoEm = typeof d.pagoEm === 'string' ? d.pagoEm : '';
+                        d.lancamentoId = typeof d.lancamentoId === 'string' ? d.lancamentoId : '';
+                        d.criado = dataBackup(d.criado, agora);
+                        d.autor = typeof d.autor === 'string' ? d.autor : autorAtual;
+                        if (!numeroValidoBackup(d.valor)) erros.push('contas[' + indice + '] está incompleta ou inválida.');
                     } else if (colecao === 'clientes') {
                         d.nome = textoBackup(d.nome, 100, 'Cliente restaurado');
                         d.telefone = textoBackup(d.telefone, 13, '');
@@ -2830,6 +3029,12 @@
             if (b) { ajustarEstoqueCatalogo(b.dataset.id, 1); return; }
             b = e.target.closest('.btn-estoque-saida');
             if (b) { ajustarEstoqueCatalogo(b.dataset.id, -1); return; }
+            b = e.target.closest('.btn-conta-baixa');
+            if (b) { alternarPagamentoConta(b.dataset.id); return; }
+            b = e.target.closest('.btn-conta-editar');
+            if (b) { editarConta(b.dataset.id); return; }
+            b = e.target.closest('.btn-conta-excluir');
+            if (b) { excluirConta(b.dataset.id); return; }
             b = e.target.closest('.btn-catalogo-rapido');
             if (b) {
                 var itemRapido = itemCatalogoPorId(b.dataset.id);

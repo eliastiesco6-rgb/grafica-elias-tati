@@ -732,6 +732,7 @@
                 <button type="button" data-aba="saidas"  onclick="trocarAba('saidas')"  class="nav-item"><i class="fa-solid fa-arrow-trend-down"></i> Saídas</button>
                 <button type="button" data-aba="fiados"  onclick="trocarAba('fiados')"  class="nav-item"><i class="fa-solid fa-handshake"></i> Fiados</button>
                 <button type="button" data-aba="pedidos" onclick="trocarAba('pedidos')" class="nav-item"><i class="fa-solid fa-clipboard-list"></i> Pedidos</button>
+                <button type="button" data-aba="contas" onclick="trocarAba('contas')" class="nav-item"><i class="fa-solid fa-calendar-check"></i> Contas</button>
                 <button type="button" data-aba="clientes" onclick="trocarAba('clientes')" class="nav-item"><i class="fa-solid fa-users"></i> Clientes</button>
                 <button type="button" data-aba="orcamentos" onclick="trocarAba('orcamentos')" class="nav-item"><i class="fa-solid fa-file-invoice-dollar"></i> Orçamentos</button>
                 <button type="button" data-aba="catalogo" onclick="trocarAba('catalogo')" class="nav-item"><i class="fa-solid fa-boxes-stacked"></i> Catálogo</button>
@@ -829,6 +830,8 @@
                             </button>
                         </div>
                     </section>
+
+                    <section id="alertaContas" class="hidden-app card-bg p-5 rounded-2xl shadow-sm border space-y-2"></section>
 
                     <section class="no-print grid grid-cols-1 sm:grid-cols-3 gap-3">
                         <button type="button" onclick="trocarAba('vendas')" class="accent-bg text-white rounded-2xl py-4 text-sm font-bold flex items-center justify-center gap-2 shadow">
@@ -1175,6 +1178,56 @@
                 </div>
 
 
+
+                <!-- ============ PÁGINA: CONTAS ============ -->
+                <div id="aba-contas" class="hidden-app space-y-5">
+                    <div class="hidden md:block">
+                        <h2 class="text-2xl font-black tracking-tight">Contas</h2>
+                        <p class="text-xs text-subtle font-medium">Contas a pagar e a receber, com vencimento e alerta</p>
+                    </div>
+                    <section class="no-print card-bg p-5 rounded-2xl shadow-sm border space-y-4">
+                        <div>
+                            <h3 class="text-sm font-black">Nova conta</h3>
+                            <p class="text-xs text-subtle mt-1">Ao marcar como paga/recebida, o app lança automaticamente em Saídas ou Vendas.</p>
+                        </div>
+                        <form id="formConta" onsubmit="salvarConta(event)" class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                            <label class="block"><span class="block text-xs font-bold text-subtle mb-1.5">Tipo</span>
+                                <select id="contaTipo" class="w-full input-bg border rounded-xl px-3 py-2 text-sm"><option value="pagar">A pagar</option><option value="receber">A receber</option></select></label>
+                            <label class="block sm:col-span-2"><span class="block text-xs font-bold text-subtle mb-1.5">Descrição</span>
+                                <input type="text" id="contaDescricao" required maxlength="200" placeholder="Ex: Conta de luz / Saldo do cliente" class="w-full input-bg border rounded-xl px-3 py-2 text-sm"></label>
+                            <label class="block"><span class="block text-xs font-bold text-subtle mb-1.5">Cliente / fornecedor</span>
+                                <input type="text" id="contaPessoa" maxlength="100" list="listaClientesAutocomplete" placeholder="Opcional" class="w-full input-bg border rounded-xl px-3 py-2 text-sm"></label>
+                            <label class="block"><span class="block text-xs font-bold text-subtle mb-1.5">Valor (R$)</span>
+                                <input type="text" id="contaValor" required inputmode="decimal" placeholder="0,00" class="w-full input-bg border rounded-xl px-3 py-2 text-sm font-mono"></label>
+                            <label class="block"><span class="block text-xs font-bold text-subtle mb-1.5">Vencimento</span>
+                                <input type="date" id="contaVencimento" required class="w-full input-bg border rounded-xl px-3 py-2 text-sm"></label>
+                            <label class="block"><span class="block text-xs font-bold text-subtle mb-1.5">Categoria (se for pagar)</span>
+                                <select id="contaCategoria" class="w-full input-bg border rounded-xl px-3 py-2 text-sm"></select></label>
+                            <label class="block"><span class="block text-xs font-bold text-subtle mb-1.5">Forma de pagamento</span>
+                                <select id="contaForma" class="w-full input-bg border rounded-xl px-3 py-2 text-sm"><option value="pix">Pix</option><option value="dinheiro">Dinheiro</option><option value="cartao">Cartão</option></select></label>
+                            <label class="block"><span class="block text-xs font-bold text-subtle mb-1.5">Observações</span>
+                                <input type="text" id="contaObs" maxlength="300" placeholder="Opcional" class="w-full input-bg border rounded-xl px-3 py-2 text-sm"></label>
+                            <div class="sm:col-span-3 flex flex-wrap gap-2">
+                                <button type="submit" id="btnSalvarConta" class="accent-bg text-white text-sm font-bold px-4 py-2.5 rounded-xl"><i class="fa-solid fa-calendar-plus"></i> Salvar conta</button>
+                                <button type="button" id="btnCancelarConta" onclick="limparFormularioConta()" class="hidden-app input-bg border text-sm font-bold px-4 py-2.5 rounded-xl">Cancelar edição</button>
+                            </div>
+                        </form>
+                    </section>
+                    <section class="card-bg p-5 rounded-2xl shadow-sm border space-y-3">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <h3 class="text-sm font-black">Contas cadastradas</h3>
+                            <span class="text-xs font-mono font-semibold text-subtle" id="resumoContas"></span>
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                            <select id="filtroContas" onchange="renderContas()" class="input-bg border rounded-xl px-3 py-2 text-sm">
+                                <option value="pendentes">Pendentes</option><option value="vencidas">Vencidas</option><option value="hoje">Vencem hoje</option><option value="7dias">Próximos 7 dias</option><option value="pagas">Pagas/recebidas</option><option value="todas">Todas</option>
+                            </select>
+                            <input type="search" id="buscaContas" oninput="renderContas()" placeholder="Buscar por descrição ou pessoa..." class="input-bg border rounded-xl px-3 py-2 text-sm">
+                        </div>
+                        <div id="listaContas"></div>
+                    </section>
+                </div>
+
                 <!-- ============ PÁGINA: CLIENTES ============ -->
                 <div id="aba-clientes" class="hidden-app space-y-5">
                     <div class="hidden md:block">
@@ -1427,7 +1480,7 @@
 
                     <section class="card-bg p-5 rounded-2xl shadow-sm border space-y-3">
                         <h3 class="text-sm font-bold">Backup</h3>
-                        <p class="text-xs text-subtle">Baixa tudo de uma vez: vendas, saídas, produtos, pedidos, clientes, catálogo e orçamentos. Guarde o arquivo num lugar seguro (Drive, computador ou pen drive).</p>
+                        <p class="text-xs text-subtle">Baixa tudo de uma vez: vendas, saídas, produtos, pedidos, contas, clientes, catálogo e orçamentos. Guarde o arquivo num lugar seguro (Drive, computador ou pen drive).</p>
                         <button type="button" onclick="baixarBackupCompleto(this)" class="accent-bg text-white px-4 py-2.5 rounded-xl text-sm font-bold flex items-center gap-2">
                             <i class="fa-solid fa-cloud-arrow-down"></i> Baixar backup completo (JSON)
                         </button>
@@ -1530,6 +1583,6 @@
         </div>
     </div>
 
-    <script src="./app.js?v=38"></script>
+    <script src="./app.js?v=39"></script>
 </body>
 </html>

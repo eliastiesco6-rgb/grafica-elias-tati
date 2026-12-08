@@ -176,3 +176,7 @@ desligadas.
   catálogo pode ser marcado como rápido, novo botão rápido entra no catálogo,
   venda rápida aplica desconto por quantidade e baixa estoque controlado, e
   produtos rápidos antigos continuam aparecendo até serem migrados ao editar.
+
+- **Passo 36:** aba Contas para contas a pagar/receber com vencimento,
+  filtros, alerta no Início para vencidas/hoje e baixa automática lançando em
+  Saídas ou Vendas; contas entram no backup JSON.
