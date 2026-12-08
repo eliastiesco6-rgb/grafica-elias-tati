@@ -159,3 +159,7 @@ desligadas.
 
 - **Passo 31:** orçamento aprovado vira pedido com um toque; botões de
   WhatsApp para enviar orçamento, avisar pedido pronto e lembrar saldo de fiado.
+
+- **Passo 32:** pedidos de produção com etapa, prioridade, hora de entrega,
+  sinal já recebido e restante; o sinal entra como venda e a entrega registra
+  somente o restante.

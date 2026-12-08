@@ -1119,6 +1119,42 @@
                                     class="w-full input-bg accent-ring border rounded-xl px-3.5 py-2 text-sm focus:outline-none focus:ring-2 font-mono font-bold">
                                 <p class="text-[11px] text-subtle mt-1">Cada parcela entra no mês em que for paga.</p>
                             </div>
+                            <div>
+                                <label class="block text-xs font-bold text-subtle mb-1">Prioridade</label>
+                                <select id="pedidoPrioridade" class="w-full input-bg accent-ring border rounded-xl px-3.5 py-2 text-sm focus:outline-none focus:ring-2">
+                                    <option value="normal">Normal</option>
+                                    <option value="alta">Alta</option>
+                                    <option value="urgente">Urgente</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-subtle mb-1">Etapa de produção</label>
+                                <select id="pedidoEtapa" class="w-full input-bg accent-ring border rounded-xl px-3.5 py-2 text-sm focus:outline-none focus:ring-2">
+                                    <option value="aguardando">Aguardando início</option>
+                                    <option value="arte">Arte / aprovação</option>
+                                    <option value="producao">Em produção</option>
+                                    <option value="acabamento">Acabamento</option>
+                                    <option value="pronto">Pronto</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-subtle mb-1">Hora da entrega</label>
+                                <input type="time" id="pedidoHora" class="w-full input-bg accent-ring border rounded-xl px-3.5 py-2 text-sm focus:outline-none focus:ring-2">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-subtle mb-1">Sinal já recebido (R$)</label>
+                                <input type="text" inputmode="decimal" id="pedidoSinal" placeholder="0,00" autocomplete="off"
+                                    class="w-full input-bg accent-ring border rounded-xl px-3.5 py-2 text-sm focus:outline-none focus:ring-2 font-mono font-bold">
+                                <p class="text-[11px] text-subtle mt-1">O sinal entra como venda no dia em que você salvar.</p>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-subtle mb-1">Pagamento do sinal</label>
+                                <select id="pedidoSinalPagamento" class="w-full input-bg accent-ring border rounded-xl px-3.5 py-2 text-sm focus:outline-none focus:ring-2">
+                                    <option value="pix">Pix</option>
+                                    <option value="dinheiro">Dinheiro</option>
+                                    <option value="cartao">Cartão</option>
+                                </select>
+                            </div>
                             <div class="sm:col-span-2 flex items-end">
                                 <button type="submit" id="btnSalvarPedido" class="w-full sm:w-auto bg-slate-900 hover:bg-slate-800 text-white text-sm font-bold px-6 py-2.5 rounded-xl transition-all shadow flex items-center justify-center gap-2">
                                     <span>Adicionar Pedido</span>
@@ -1463,6 +1499,6 @@
         </div>
     </div>
 
-    <script src="./app.js?v=33"></script>
+    <script src="./app.js?v=34"></script>
 </body>
 </html>

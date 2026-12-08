@@ -669,6 +669,24 @@
             if (p.length !== 3) return String(entrega);
             return p[2] + '/' + p[1] + '/' + p[0];
         }
+
+        function nomeEtapaPedido(etapa) {
+            return { aguardando: 'Aguardando início', arte: 'Arte / aprovação', producao: 'Em produção', acabamento: 'Acabamento', pronto: 'Pronto' }[etapa] || 'Aguardando início';
+        }
+        function nomePrioridadePedido(prioridade) {
+            return { normal: 'Normal', alta: 'Alta', urgente: 'Urgente' }[prioridade] || 'Normal';
+        }
+        function sinalPedidoCent(p) {
+            return Math.min(toCentavos(p.valor), Math.max(0, toCentavos(p.sinal || 0)));
+        }
+        function restantePedidoCent(p) {
+            return Math.max(0, toCentavos(p.valor) - sinalPedidoCent(p));
+        }
+        function proximaEtapaPedido(etapa) {
+            var ordem = ['aguardando', 'arte', 'producao', 'acabamento', 'pronto'];
+            var i = ordem.indexOf(etapa || 'aguardando');
+            return ordem[Math.min(ordem.length - 1, (i < 0 ? 0 : i) + 1)];
+        }
         function renderPedidos() {
             var alvo = document.getElementById('listaPedidos');
             if (!alvo) return;
@@ -677,20 +695,27 @@
                 var oa = ordem[a.status] == null ? 9 : ordem[a.status];
                 var ob = ordem[b.status] == null ? 9 : ordem[b.status];
                 if (oa !== ob) return oa - ob;
-                var ea = a.entrega || '9999', eb = b.entrega || '9999';
+                var prioridades = { urgente: 0, alta: 1, normal: 2 };
+                var pa = prioridades[a.prioridade] == null ? 2 : prioridades[a.prioridade];
+                var pb = prioridades[b.prioridade] == null ? 2 : prioridades[b.prioridade];
+                if (pa !== pb) return pa - pb;
+                var ea = (a.entrega || '9999') + ' ' + (a.horaEntrega || '99:99');
+                var eb = (b.entrega || '9999') + ' ' + (b.horaEntrega || '99:99');
                 if (ea !== eb) return ea < eb ? -1 : 1;
                 return new Date(b.data) - new Date(a.data);
             });
             var termoBuscaP = buscaPedidosTxt.trim().toLowerCase();
             if (termoBuscaP) { lista = lista.filter(function (p) { return contemBusca((p.cliente || '') + ' ' + (p.obs || ''), termoBuscaP); }); }
             var abertos = pedidos.filter(function (p) { return p.status === 'pendente' || p.status === 'pronto'; });
-            document.getElementById('resumoPedidos').textContent = abertos.length + ' aberto(s) · ' + formatarReais(somaCent(abertos));
+            var faltaReceber = abertos.reduce(function (acc, p) { return acc + restantePedidoCent(p); }, 0);
+            document.getElementById('resumoPedidos').textContent = abertos.length + ' aberto(s) · ' + formatarReais(somaCent(abertos)) + ' · falta receber ' + formatarReais(faltaReceber);
             if (lista.length === 0) {
                 alvo.innerHTML = '<div class="py-8 text-center text-subtle text-xs italic">' + (termoBuscaP ? 'Nenhum pedido encontrado para essa busca.' : 'Nenhum pedido registado.') + '</div>';
                 return;
             }
             alvo.innerHTML = lista.map(function (p) {
                 var botoes = '';
+                if (p.status === 'pendente') botoes += '<button type="button" data-id="' + escapeHtml(p.id) + '" class="btn-pedido-etapa no-print input-bg border text-xs font-bold px-3 py-1.5 rounded-lg">Avançar etapa</button>';
                 if (p.status === 'pendente') botoes += '<button type="button" data-id="' + escapeHtml(p.id) + '" class="btn-pedido-pronto no-print accent-bg text-white text-xs font-bold px-3 py-1.5 rounded-lg">Pronto</button>';
                 if (p.status === 'pronto') botoes += '<button type="button" data-id="' + escapeHtml(p.id) + '" class="btn-pedido-entregue no-print accent-bg text-white text-xs font-bold px-3 py-1.5 rounded-lg">Entregue</button>';
                 if (p.status === 'pronto') botoes += linkWhatsAppCliente(p.cliente, 'Seu pedido ficou pronto! Pode passar para retirar. Obrigado pela preferência!', 'Avisar');
@@ -702,7 +727,8 @@
                 return '<div class="flex flex-col gap-2 py-3 border-b border-subtle sm:flex-row sm:items-center sm:gap-3">' +
                     '<div class="min-w-0 w-full flex-1">' +
                     '<div class="font-semibold text-sm break-words">' + escapeHtml(p.cliente) + ' — ' + escapeHtml(p.obs) + '</div>' +
-                    '<div class="text-[11px] text-subtle font-mono mt-0.5 break-words">' + nomeStatusPedido(p.status) + ' · Entrega: ' + escapeHtml(formatarEntrega(p.entrega)) + ' · ' + escapeHtml(nomePagamento(p.pagamento)) + (p.pagamento === 'fiado' ? ' em ' + parcelasTotalFiado({ parcelasTotal: p.parcelasFiado }) + 'x' : '') + ' · ' + dataCSV(p.data) + '</div>' +
+                    '<div class="text-[11px] text-subtle font-mono mt-0.5 break-words">' + nomeStatusPedido(p.status) + ' · ' + nomeEtapaPedido(p.etapa) + ' · Prioridade: ' + nomePrioridadePedido(p.prioridade) + ' · Entrega: ' + escapeHtml(formatarEntrega(p.entrega)) + (p.horaEntrega ? ' às ' + escapeHtml(p.horaEntrega) : '') + ' · ' + escapeHtml(nomePagamento(p.pagamento)) + (p.pagamento === 'fiado' ? ' em ' + parcelasTotalFiado({ parcelasTotal: p.parcelasFiado }) + 'x' : '') + ' · ' + dataCSV(p.data) + '</div>' +
+                    (sinalPedidoCent(p) > 0 ? '<div class="text-[11px] font-bold mt-1">Sinal: ' + formatarReais(sinalPedidoCent(p)) + ' · Restante: ' + formatarReais(restantePedidoCent(p)) + '</div>' : '') +
                     '</div>' +
                     '<div class="flex w-full items-center justify-between gap-2 sm:w-auto sm:justify-end">' +
                     '<div class="font-mono font-bold text-sm whitespace-nowrap">' + formatarReais(toCentavos(p.valor)) + '</div>' +
@@ -718,6 +744,12 @@
             const entrega = document.getElementById('pedidoEntrega').value || '';
             const pagamento = document.getElementById('pedidoPagamento').value;
             const parcelasFiado = pagamento === 'fiado' ? lerParcelasInput('pedidoParcelas') : 1;
+            const prioridade = document.getElementById('pedidoPrioridade').value;
+            const etapa = document.getElementById('pedidoEtapa').value;
+            const horaEntrega = document.getElementById('pedidoHora').value || '';
+            const sinalTexto = document.getElementById('pedidoSinal').value.trim();
+            const sinal = sinalTexto ? parseValor(sinalTexto) : 0;
+            const sinalPagamento = document.getElementById('pedidoSinalPagamento').value;
             if (!cliente || !obs || !isFinite(valor) || valor <= 0) {
                 alert('Informe o cliente, a descrição e um valor válido (ex: 12,50).');
                 return;
@@ -726,27 +758,72 @@
                 alert('Informe as parcelas do fiado entre 1 e 60.');
                 return;
             }
+            if (!isFinite(sinal) || sinal < 0 || sinal > valor) {
+                alert('O sinal precisa ser entre R$ 0,00 e o valor total do pedido.');
+                return;
+            }
+            var dadosPedido = {
+                cliente: cliente, obs: obs, valor: Math.round(valor * 100) / 100, entrega: entrega, horaEntrega: horaEntrega,
+                pagamento: pagamento, parcelasFiado: parcelasFiado, prioridade: prioridade, etapa: etapa,
+                sinal: Math.round(sinal * 100) / 100, sinalPagamento: sinalPagamento
+            };
+            if (etapa === 'pronto') dadosPedido.status = 'pronto';
             if (editandoPedidoId) {
-                db.collection('pedidos').doc(editandoPedidoId).update({
-                    cliente: cliente, obs: obs, valor: Math.round(valor * 100) / 100, entrega: entrega, pagamento: pagamento, parcelasFiado: parcelasFiado
-                }).catch(function (err) { alert('Erro ao editar o pedido: ' + err.message); });
+                var pedidoAnterior = pedidos.find(function (x) { return x.id === editandoPedidoId; }) || {};
+                var idEditando = editandoPedidoId;
+                db.collection('pedidos').doc(idEditando).update(dadosPedido)
+                    .then(function () { return sincronizarSinalPedido(idEditando, dadosPedido, pedidoAnterior); })
+                    .catch(function (err) { alert('Erro ao editar o pedido: ' + err.message); });
                 editandoPedidoId = null;
             } else {
-                db.collection('pedidos').add({
-                    cliente: cliente, obs: obs, valor: Math.round(valor * 100) / 100,
-                    entrega: entrega, pagamento: pagamento, parcelasFiado: parcelasFiado, status: 'pendente', vendaId: '',
-                    data: new Date().toISOString(),
-                    autor: (auth.currentUser && auth.currentUser.email) || ''
-                }).catch(function (err) { alert('Erro ao guardar o pedido: ' + err.message); });
+                dadosPedido.status = etapa === 'pronto' ? 'pronto' : 'pendente';
+                dadosPedido.vendaId = '';
+                dadosPedido.sinalVendaId = '';
+                dadosPedido.data = new Date().toISOString();
+                dadosPedido.autor = (auth.currentUser && auth.currentUser.email) || '';
+                db.collection('pedidos').add(dadosPedido)
+                    .then(function (ref) { return sincronizarSinalPedido(ref.id, dadosPedido, {}); })
+                    .catch(function (err) { alert('Erro ao guardar o pedido: ' + err.message); });
             }
             document.getElementById('pedidoCliente').value = '';
             document.getElementById('pedidoObs').value = '';
             document.getElementById('pedidoValor').value = '';
             document.getElementById('pedidoEntrega').value = '';
             document.getElementById('pedidoParcelas').value = '1';
+            document.getElementById('pedidoPrioridade').value = 'normal';
+            document.getElementById('pedidoEtapa').value = 'aguardando';
+            document.getElementById('pedidoHora').value = '';
+            document.getElementById('pedidoSinal').value = '';
+            document.getElementById('pedidoSinalPagamento').value = 'pix';
             atualizarCampoPedidoParcelas();
             document.getElementById('btnSalvarPedido').innerHTML = '<span>Adicionar Pedido</span>';
             document.getElementById('pedidoCliente').focus();
+        }
+
+        function sincronizarSinalPedido(pedidoId, dados, anterior) {
+            var sinalCent = toCentavos(dados.sinal || 0);
+            var vendaId = (anterior && anterior.sinalVendaId) || '';
+            if (sinalCent <= 0) {
+                if (!vendaId) return Promise.resolve();
+                return db.collection('vendas').doc(vendaId).delete().then(function () {
+                    return db.collection('pedidos').doc(pedidoId).update({ sinalVendaId: '' });
+                });
+            }
+            var venda = {
+                valor: sinalCent / 100,
+                obs: 'Sinal: ' + dados.obs,
+                pagamento: dados.sinalPagamento || 'pix',
+                cliente: '',
+                parcelasTotal: 1,
+                pagamentosFiado: [],
+                quitado: false,
+                data: (anterior && anterior.sinalData) || new Date().toISOString(),
+                autor: (auth.currentUser && auth.currentUser.email) || ''
+            };
+            if (vendaId) return db.collection('vendas').doc(vendaId).update(venda);
+            return db.collection('vendas').add(venda).then(function (ref) {
+                return db.collection('pedidos').doc(pedidoId).update({ sinalVendaId: ref.id, sinalData: venda.data });
+            });
         }
         function iniciarEdicaoPedido(id) {
             var p = pedidos.find(function (x) { return x.id === id; });
@@ -758,6 +835,11 @@
             document.getElementById('pedidoEntrega').value = p.entrega || '';
             document.getElementById('pedidoPagamento').value = p.pagamento || 'pix';
             document.getElementById('pedidoParcelas').value = parcelasTotalFiado({ parcelasTotal: p.parcelasFiado });
+            document.getElementById('pedidoPrioridade').value = p.prioridade || 'normal';
+            document.getElementById('pedidoEtapa').value = p.etapa || (p.status === 'pronto' ? 'pronto' : 'aguardando');
+            document.getElementById('pedidoHora').value = p.horaEntrega || '';
+            document.getElementById('pedidoSinal').value = sinalPedidoCent(p) ? (sinalPedidoCent(p) / 100).toFixed(2).replace('.', ',') : '';
+            document.getElementById('pedidoSinalPagamento').value = p.sinalPagamento || 'pix';
             atualizarCampoPedidoParcelas();
             document.getElementById('btnSalvarPedido').innerHTML = '<span>Salvar edição</span>';
             document.getElementById('pedidoForm').scrollIntoView({ behavior: 'smooth' });
@@ -766,9 +848,18 @@
         function entregarPedido(id) {
             var p = pedidos.find(function (x) { return x.id === id; });
             if (!p || p.status === 'entregue') return;
-            if (!confirm('Entregar o pedido de ' + p.cliente + ' e registrar a venda de ' + formatarReais(toCentavos(p.valor)) + ' como ' + nomePagamento(p.pagamento) + '?')) return;
+            var restanteCent = restantePedidoCent(p);
+            var textoEntrega = sinalPedidoCent(p) > 0
+                ? 'Entregar o pedido de ' + p.cliente + '? Sinal já recebido: ' + formatarReais(sinalPedidoCent(p)) + '. Restante: ' + formatarReais(restanteCent) + (restanteCent > 0 ? ' como ' + nomePagamento(p.pagamento) + '.' : '.')
+                : 'Entregar o pedido de ' + p.cliente + ' e registrar a venda de ' + formatarReais(toCentavos(p.valor)) + ' como ' + nomePagamento(p.pagamento) + '?';
+            if (!confirm(textoEntrega)) return;
+            if (restanteCent <= 0) {
+                db.collection('pedidos').doc(id).update({ status: 'entregue', etapa: 'pronto', vendaId: p.sinalVendaId || '' })
+                    .catch(function (err) { alert('Erro ao entregar o pedido: ' + err.message); });
+                return;
+            }
             db.collection('vendas').add({
-                valor: Math.round(Number(p.valor) * 100) / 100,
+                valor: restanteCent / 100,
                 obs: p.obs,
                 pagamento: p.pagamento || 'pix',
                 cliente: p.pagamento === 'fiado' ? p.cliente : '',
@@ -778,15 +869,28 @@
                 data: new Date().toISOString(),
                 autor: (auth.currentUser && auth.currentUser.email) || ''
             }).then(function (ref) {
-                return db.collection('pedidos').doc(id).update({ status: 'entregue', vendaId: ref.id });
+                return db.collection('pedidos').doc(id).update({ status: 'entregue', etapa: 'pronto', vendaId: ref.id });
             }).catch(function (err) { alert('Erro ao entregar o pedido: ' + err.message); });
         }
         function avancarPedido(id, novoStatus) {
             var p = pedidos.find(function (x) { return x.id === id; });
             if (!p) return;
             if (novoStatus === 'entregue') { entregarPedido(id); return; }
-            db.collection('pedidos').doc(id).update({ status: novoStatus })
+            var dadosStatus = { status: novoStatus };
+            if (novoStatus === 'pronto') dadosStatus.etapa = 'pronto';
+            if (novoStatus === 'pendente' && p.etapa === 'pronto') dadosStatus.etapa = 'acabamento';
+            db.collection('pedidos').doc(id).update(dadosStatus)
                 .catch(function (err) { alert('Erro ao atualizar o pedido: ' + err.message); });
+        }
+
+        function avancarEtapaPedido(id) {
+            var p = pedidos.find(function (x) { return x.id === id; });
+            if (!p || p.status !== 'pendente') return;
+            var etapa = proximaEtapaPedido(p.etapa || 'aguardando');
+            var dados = { etapa: etapa };
+            if (etapa === 'pronto') dados.status = 'pronto';
+            db.collection('pedidos').doc(id).update(dados)
+                .catch(function (err) { alert('Erro ao avançar a etapa: ' + err.message); });
         }
         function excluirPedido(id) {
             var p = pedidos.find(function (x) { return x.id === id; });
@@ -1679,6 +1783,12 @@
                 pagamento: 'pix',
                 parcelasFiado: 1,
                 status: 'pendente',
+                etapa: 'aguardando',
+                prioridade: 'normal',
+                horaEntrega: '',
+                sinal: 0,
+                sinalPagamento: 'pix',
+                sinalVendaId: '',
                 vendaId: '',
                 orcamentoId: o.id,
                 data: new Date().toISOString(),
@@ -2315,7 +2425,9 @@
 
         // ---------- CLIQUES (botões criados dinamicamente) ----------
         document.addEventListener('click', function (e) {
-            let b = e.target.closest('.btn-pedido-pronto');
+            let b = e.target.closest('.btn-pedido-etapa');
+            if (b) { avancarEtapaPedido(b.dataset.id); return; }
+            b = e.target.closest('.btn-pedido-pronto');
             if (b) { avancarPedido(b.dataset.id, 'pronto'); return; }
             b = e.target.closest('.btn-pedido-entregue');
             if (b) { entregarPedido(b.dataset.id); return; }
