@@ -772,6 +772,79 @@
         .menu-grupo-seta { flex: 0 0 auto; font-size: .75rem; transition: transform .2s ease; }
         .menu-grupo-cabecalho[aria-expanded="true"] .menu-grupo-seta { transform: rotate(180deg); }
         body.sem-animacoes .menu-grupo-seta { transition: none; }
+
+        /* Passo 52: Modo Vendedor em tela cheia (overlay + Fullscreen API) */
+        .btn-modo-vendedor { min-height: 3.25rem; }
+        #modoVendedor {
+            position: fixed; inset: 0; z-index: 90; width: 100%; height: 100dvh;
+            display: flex; flex-direction: column; overflow: hidden; min-width: 0;
+        }
+        body.theme-bg-branco #modoVendedor { background: #DCEAF7; color: #142A44; }
+        body.theme-bg-preto #modoVendedor { background: #09061f; color: #ffffff; }
+        body.theme-bg-marinho #modoVendedor { background: #081426; color: #DCEAF7; }
+        body.theme-bg-preto-puro #modoVendedor { background: #000000; color: #ffffff; }
+        body.modo-vendedor-aberto { overflow: hidden; }
+        body.modo-vendedor-aberto #toast { z-index: 120; }
+        .vendedor-topo {
+            flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between;
+            gap: .75rem; padding: calc(.65rem + env(safe-area-inset-top)) 1rem .65rem;
+            border-bottom: 1px solid rgba(148,163,184,.28); min-width: 0;
+        }
+        .vendedor-layout {
+            flex: 1 1 auto; min-height: 0; min-width: 0; display: grid;
+            grid-template-columns: minmax(0, 1fr) minmax(20rem, 25rem);
+            gap: .85rem; padding: .85rem;
+        }
+        .vendedor-produtos, .vendedor-carrinho {
+            min-width: 0; min-height: 0; display: flex; flex-direction: column;
+            border-radius: 1.25rem; padding: 1rem;
+        }
+        .vendedor-busca { min-height: 3.6rem; font-size: 1.05rem !important; font-weight: 700; }
+        .vendedor-grade {
+            flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+            display: grid; grid-template-columns: repeat(auto-fill, minmax(10.5rem, 1fr));
+            gap: .65rem; align-content: start; padding-right: .15rem;
+        }
+        .vendedor-item { min-height: 6.75rem; position: relative; }
+        .vendedor-item-nome { font-size: 1rem; line-height: 1.15; }
+        .vendedor-item-preco { font-size: 1.08rem; }
+        .vendedor-item-qtd {
+            display: inline-flex; margin-top: .45rem; padding: .2rem .55rem; border-radius: 999px;
+            background: rgba(22,163,74,.18); color: #16a34a; font-weight: 900;
+        }
+        .vendedor-lista { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+        .vendedor-rodape { flex: 0 0 auto; }
+        .vendedor-pagamentos { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: .55rem; }
+        .vendedor-pagamento { min-height: 3.4rem; justify-content: center; font-size: .95rem !important; }
+        .vendedor-total { font-size: clamp(1.8rem, 4vw, 2.6rem); line-height: 1; }
+        .vendedor-finalizar { min-height: 4.25rem; font-size: 1.12rem !important; }
+        .vendedor-finalizar:disabled { opacity: .45; }
+        .vendedor-qtd-btn { width: 2.75rem !important; height: 2.75rem !important; }
+        @media (max-width: 900px) {
+            .vendedor-layout { grid-template-columns: minmax(0,1fr) minmax(17rem, 21rem); }
+            .vendedor-grade { grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr)); }
+        }
+        @media (max-width: 767px) {
+            .vendedor-topo { padding-inline: .75rem; }
+            .vendedor-layout { display: flex; flex-direction: column; gap: .55rem; padding: .55rem; }
+            .vendedor-produtos { flex: 1 1 auto; padding: .75rem; }
+            .vendedor-carrinho {
+                flex: 0 1 auto; max-height: 64dvh; padding: .75rem;
+                padding-bottom: calc(.75rem + env(safe-area-inset-bottom));
+            }
+            .vendedor-grade { grid-template-columns: repeat(2, minmax(0,1fr)); gap: .5rem; }
+            .vendedor-item { min-height: 5.9rem; padding: .75rem !important; }
+            .vendedor-lista { flex: 0 1 auto; max-height: 14dvh; min-height: 0; }
+            .vendedor-pagamentos { grid-template-columns: repeat(4, minmax(0,1fr)); gap: .4rem; }
+            .vendedor-pagamento { min-height: 3.15rem; padding-inline: .25rem !important; font-size: .82rem !important; }
+            .vendedor-pagamento i { display: none; }
+            .vendedor-total { font-size: 1.75rem; }
+            .vendedor-finalizar { min-height: 3.9rem; }
+        }
+        @media (max-width: 380px) {
+            .vendedor-item-nome { font-size: .92rem; }
+            .vendedor-item-preco { font-size: 1rem; }
+        }
     </style>
 </head>
 <body class="theme-bg-marinho theme-accent-azul min-h-screen font-sans transition-colors duration-200">
@@ -818,6 +891,12 @@
                 </div>
                 <button type="button" onclick="fecharMenu()" class="md:hidden text-subtle p-1" aria-label="Fechar menu" id="btnFecharMenu">
                     <i class="fa-solid fa-xmark text-xl"></i>
+                </button>
+            </div>
+
+            <div class="px-3 pb-2">
+                <button type="button" onclick="abrirModoVendedor()" class="btn-modo-vendedor accent-bg text-white w-full rounded-2xl px-4 py-3 text-base font-black flex items-center justify-center gap-2 shadow">
+                    <i class="fa-solid fa-cash-register" aria-hidden="true"></i> Modo Vendedor
                 </button>
             </div>
 
@@ -1111,15 +1190,20 @@
 
 <!-- ============ PÁGINA: MODO BALCÃO (Passo 41) ============ -->
                 <div id="aba-balcao" class="hidden-app space-y-5">
-                    <div class="hidden md:block">
-                        <h2 class="text-2xl font-black tracking-tight">Modo balcão</h2>
-                        <p class="text-xs text-subtle font-medium">Venda rápida com catálogo e produtos rápidos</p>
+                    <div class="flex flex-wrap items-center justify-between gap-3">
+                        <div class="hidden md:block">
+                            <h2 class="text-2xl font-black tracking-tight">Modo balcão</h2>
+                            <p class="text-xs text-subtle font-medium">Venda rápida com catálogo e produtos rápidos</p>
+                        </div>
+                        <button type="button" onclick="abrirModoVendedor()" class="btn-modo-vendedor accent-bg text-white rounded-2xl px-5 py-3 text-base font-black flex items-center justify-center gap-2 shadow ml-auto">
+                            <i class="fa-solid fa-expand" aria-hidden="true"></i> Modo Vendedor
+                        </button>
                     </div>
 
                     <section class="no-print card-bg p-5 rounded-2xl shadow-sm border space-y-3">
                         <div>
                             <label class="block text-xs font-bold text-subtle mb-1.5" for="buscaBalcao">Buscar produto ou serviço</label>
-                            <input type="search" id="buscaBalcao" placeholder="Nome, descrição ou código de barras" oninput="renderBalcao()" class="w-full input-bg border rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 accent-ring">
+                            <input type="search" id="buscaBalcao" placeholder="Nome, descrição ou código de barras" oninput="sincronizarCamposBalcao('balcao'); renderBalcao()" onkeydown="teclaBuscaBalcao(event)" class="w-full input-bg border rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 accent-ring">
                             <p class="text-[11px] text-subtle mt-1">Toque num item para adicionar ao carrinho. Produtos rápidos aparecem primeiro.</p>
                         </div>
                         <div id="gradeBalcao" class="grid grid-cols-2 sm:grid-cols-3 gap-2 min-w-0"></div>
@@ -1139,15 +1223,15 @@
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                             <div>
                                 <label class="block text-xs font-bold text-subtle mb-1" for="balcaoCliente">Cliente <span class="font-medium">(obrigatório no fiado)</span></label>
-                                <input type="text" id="balcaoCliente" list="listaClientesAutocomplete" maxlength="100" placeholder="Nome do cliente" class="w-full input-bg border rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 accent-ring">
+                                <input type="text" id="balcaoCliente" list="listaClientesAutocomplete" maxlength="100" placeholder="Nome do cliente" oninput="sincronizarCamposBalcao('balcao')" class="w-full input-bg border rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 accent-ring">
                             </div>
                             <div id="balcaoCampoParcelas" class="hidden-app">
                                 <label class="block text-xs font-bold text-subtle mb-1" for="balcaoParcelas">Parcelas do fiado (1 a 60)</label>
-                                <input type="number" id="balcaoParcelas" min="1" max="60" step="1" value="1" inputmode="numeric" class="w-full input-bg border rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 accent-ring">
+                                <input type="number" id="balcaoParcelas" min="1" max="60" step="1" value="1" inputmode="numeric" oninput="sincronizarCamposBalcao('balcao')" class="w-full input-bg border rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 accent-ring">
                             </div>
                             <div id="balcaoCampoRecebido" class="hidden-app">
                                 <label class="block text-xs font-bold text-subtle mb-1" for="balcaoRecebido">Valor recebido (R$, opcional)</label>
-                                <input type="text" id="balcaoRecebido" inputmode="decimal" placeholder="Ex: 50,00" oninput="renderBalcaoResumo()" class="w-full input-bg border rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 accent-ring">
+                                <input type="text" id="balcaoRecebido" inputmode="decimal" placeholder="Ex: 50,00" oninput="sincronizarCamposBalcao('balcao'); renderBalcaoResumo()" class="w-full input-bg border rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 accent-ring">
                             </div>
                         </div>
                         <div id="balcaoTroco" class="text-sm font-black break-words" aria-live="polite"></div>
@@ -2042,7 +2126,7 @@
                     <div class="hidden md:block">
                         <h2 class="text-2xl font-black tracking-tight">Ajustes</h2>
                         <p class="text-xs text-subtle">Aparência, instalação, conta, lixeira e auditoria</p>
-                        <p class="text-xs font-black accent-text">Versão do app: Passo 51</p>
+                        <p class="text-xs font-black accent-text">Versão do app: Passo 52</p>
                     </div>
 
                     <section class="card-bg p-5 rounded-2xl shadow-sm border space-y-4">
@@ -2207,13 +2291,84 @@
         </div>
     </div>
 
-    <script src="./base.js?v=56"></script>
-    <script src="./dados.js?v=56"></script>
-    <script src="./operacao.js?v=56"></script>
-    <script src="./vendas-catalogo.js?v=56"></script>
-    <script src="./recibos-saidas.js?v=56"></script>
-    <script src="./render-backup.js?v=56"></script>
-    <script src="./caixa-balcao.js?v=56"></script>
-    <script src="./app.js?v=56"></script>
+
+    <!-- MODO VENDEDOR: mesma venda do Balcão, em tela cheia (Passo 52) -->
+    <div id="modoVendedor" class="hidden-app no-print" role="dialog" aria-modal="true" aria-labelledby="modoVendedorTitulo">
+        <header class="vendedor-topo">
+            <div class="min-w-0">
+                <h2 id="modoVendedorTitulo" class="text-xl sm:text-2xl font-black tracking-tight truncate"><i class="fa-solid fa-cash-register accent-text" aria-hidden="true"></i> Modo Vendedor</h2>
+                <p class="text-xs text-subtle font-bold">Venda local rápida · mesmo carrinho do Balcão</p>
+            </div>
+            <button type="button" onclick="fecharModoVendedor()" class="input-bg border rounded-2xl px-5 py-3 text-base font-black flex items-center gap-2 shrink-0">
+                <i class="fa-solid fa-xmark" aria-hidden="true"></i> Sair
+            </button>
+        </header>
+
+        <div class="vendedor-layout">
+            <section class="vendedor-produtos card-bg border shadow-sm" aria-label="Produtos">
+                <label class="block text-sm font-black mb-2" for="buscaVendedor">Buscar produto ou serviço</label>
+                <input type="search" id="buscaVendedor" placeholder="Nome, descrição ou código de barras" autocomplete="off" enterkeyhint="search"
+                       oninput="sincronizarCamposBalcao('vendedor'); renderBalcao()" onkeydown="teclaBuscaBalcao(event)"
+                       class="vendedor-busca w-full input-bg border rounded-2xl px-4 py-3 focus:outline-none focus:ring-2 accent-ring">
+                <p class="text-xs text-subtle font-bold mt-2 mb-3">Toque para adicionar. Enter adiciona o código exato ou o primeiro resultado.</p>
+                <div id="gradeVendedor" class="vendedor-grade"></div>
+                <p id="avisoVendedorItens" class="text-xs text-subtle font-bold pt-2"></p>
+            </section>
+
+            <aside class="vendedor-carrinho card-bg border shadow-sm" aria-label="Carrinho e pagamento">
+                <div class="flex items-center justify-between gap-3 mb-2">
+                    <h3 class="text-lg font-black">Carrinho</h3>
+                    <span id="vendedorQtdCarrinho" class="text-xs font-black text-subtle">0 item(ns)</span>
+                </div>
+                <div id="listaVendedorItens" class="vendedor-lista min-w-0"></div>
+
+                <div class="vendedor-rodape pt-3 space-y-3">
+                    <div>
+                        <div class="text-sm font-black mb-2">Forma de pagamento</div>
+                        <div id="grupoPagamentoVendedor" class="vendedor-pagamentos"></div>
+                    </div>
+
+                    <div id="vendedorCampoCliente" class="hidden-app">
+                        <label class="block text-xs font-bold text-subtle mb-1" for="vendedorCliente">Cliente (obrigatório no fiado)</label>
+                        <input type="text" id="vendedorCliente" list="listaClientesAutocomplete" maxlength="100" placeholder="Nome do cliente"
+                               oninput="sincronizarCamposBalcao('vendedor')"
+                               class="w-full input-bg border rounded-xl px-4 py-3 text-base focus:outline-none focus:ring-2 accent-ring">
+                    </div>
+                    <div id="vendedorCampoParcelas" class="hidden-app">
+                        <label class="block text-xs font-bold text-subtle mb-1" for="vendedorParcelas">Parcelas do fiado (1 a 60)</label>
+                        <input type="number" id="vendedorParcelas" min="1" max="60" step="1" value="1" inputmode="numeric"
+                               oninput="sincronizarCamposBalcao('vendedor')"
+                               class="w-full input-bg border rounded-xl px-4 py-3 text-base focus:outline-none focus:ring-2 accent-ring">
+                    </div>
+                    <div id="vendedorCampoRecebido" class="hidden-app">
+                        <label class="block text-xs font-bold text-subtle mb-1" for="vendedorRecebido">Valor recebido (R$, opcional)</label>
+                        <input type="text" id="vendedorRecebido" inputmode="decimal" placeholder="Ex: 50,00"
+                               oninput="sincronizarCamposBalcao('vendedor'); renderBalcaoResumo()"
+                               class="w-full input-bg border rounded-xl px-4 py-3 text-base focus:outline-none focus:ring-2 accent-ring">
+                    </div>
+                    <div id="vendedorTroco" class="text-base font-black break-words" aria-live="polite"></div>
+                    <div id="vendedorTotais" class="space-y-1"></div>
+
+                    <div class="flex gap-2">
+                        <button type="button" id="btnFinalizarVendedor" onclick="finalizarModoVendedor()" class="vendedor-finalizar accent-bg text-white rounded-2xl px-5 py-4 font-black flex-1 flex items-center justify-center gap-2">
+                            <i class="fa-solid fa-check" aria-hidden="true"></i> Finalizar venda
+                        </button>
+                        <button type="button" onclick="limparBalcao()" class="input-bg border rounded-2xl px-4 py-4 text-sm font-black flex items-center justify-center gap-2" aria-label="Limpar carrinho">
+                            <i class="fa-solid fa-eraser" aria-hidden="true"></i><span class="hidden sm:inline">Limpar</span>
+                        </button>
+                    </div>
+                </div>
+            </aside>
+        </div>
+    </div>
+
+    <script src="./base.js?v=57"></script>
+    <script src="./dados.js?v=57"></script>
+    <script src="./operacao.js?v=57"></script>
+    <script src="./vendas-catalogo.js?v=57"></script>
+    <script src="./recibos-saidas.js?v=57"></script>
+    <script src="./render-backup.js?v=57"></script>
+    <script src="./caixa-balcao.js?v=57"></script>
+    <script src="./app.js?v=57"></script>
 </body>
 </html>

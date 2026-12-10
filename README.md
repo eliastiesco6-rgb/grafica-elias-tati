@@ -72,6 +72,16 @@ e sincronizam com a nuvem quando a conexão volta.
   estoque controlado, pagamento em Pix/dinheiro/cartão/fiado (com cliente e
   parcelas), valor recebido e troco em dinheiro. Ao finalizar, cada item do
   carrinho vira uma venda separada e dá para desfazer no aviso.
+- **Modo Vendedor:** botão em destaque na barra lateral e no topo do
+  Balcão que abre a mesma venda rápida em tela cheia (Fullscreen API
+  quando o navegador permite; se não permitir, uma tela fixa ocupando
+  100% do aparelho). No PC, produtos/busca ocupam a maior área e o
+  carrinho fica ao lado; no celular, busca/produtos vêm primeiro e
+  total/Finalizar ficam sempre visíveis embaixo. É o mesmo carrinho,
+  pagamento, estoque, desfazer e finalização do Balcão: sair e voltar
+  preserva o carrinho, e depois de finalizar ele fica pronto para o
+  próximo cliente. Enter na busca adiciona o código de barras exato ou
+  o primeiro resultado.
 - **Relatórios de gestão:** período do mês atual, mês anterior, últimos
   30 dias ou datas personalizadas, com entradas recebidas (fiado só no
   recebimento; sinal/restante de pedido sem dupla contagem), lucro e caixa
@@ -100,7 +110,7 @@ e sincronizam com a nuvem quando a conexão volta.
   e fechamento de caixa, com autor e data.
 - **Ajustes:** temas azul/roxo/preto, opção para ativar ou desativar as
   animações, taxa de atualização atual do aparelho, instalação do app,
-  versão visível (Passo 51), lixeira/auditoria e backup completo em JSON
+  versão visível (Passo 52), lixeira/auditoria e backup completo em JSON
   com conferência de integridade e lembrete do último backup gerado.
 
 ## Visual e animações
@@ -174,12 +184,12 @@ desligadas.
      lixeira.
 - `sw.js` — service worker: deixa o app abrir offline e mais rápido,
   guardando no cache todos os scripts acima.
-- `testes.js` — testes automáticos do Passo 51. Não é carregado pelo
+- `testes.js` — testes automáticos do Passo 52. Não é carregado pelo
   `index.html` nem entra no cache do PWA; serve só para conferir o código
   no computador, com `node testes.js`.
 - `manifest.json`, `icon-192.png`, `icon-512.png` — instalação como app.
 
-## Desempenho, crescimento e testes (Passos 47–51)
+## Desempenho, crescimento e testes (Passos 47–52)
 
 - **Paginação visual:** vendas e saídas do mês, pedidos, orçamentos
   salvos, contas, clientes, fornecedores, compras, fechamentos salvos,
@@ -211,7 +221,7 @@ desligadas.
   coleções ficarem grandes demais para carregar inteiras, o passo futuro
   é busca/consulta no servidor por período/status, sem esconder registro
   aberto ou antigo importante.
-- **Testes automáticos (Passo 51):** na raiz do repositório, rode
+- **Testes automáticos (Passo 52):** na raiz do repositório, rode
   `node testes.js`. Não precisa instalar nada; a saída mostra cada teste
   em português, a contagem de aprovados/falhados e retorna erro se algo
   falhar. Os testes carregam os oito scripts reais na ordem do
@@ -226,7 +236,10 @@ desligadas.
   (operações encadeadas, decimal, percentual, sinal, apagar/limpar,
   divisão por zero e presença/renomeação das abas) e o menu lateral do
   Passo 51 (17 abas agrupadas sem duplicar/perder, busca sem acento, grupo
-  vazio oculto, sem resultado e primeira aba do Enter).
+  vazio oculto, sem resultado e primeira aba do Enter) e o Modo Vendedor
+  do Passo 52 (botão/tela, mesmo carrinho e pagamento renderizados nas
+  duas telas, campos sincronizados, Enter por código exato/primeiro
+  resultado e estado de saída da tela cheia).
 - **Limitações restantes:** as coleções operacionais citadas acima ainda
   são carregadas inteiras porque alimentam alertas, saldos, estoque,
   autocomplete e balcão; a paginação limita o desenho da tela, não essa
@@ -499,6 +512,21 @@ desligadas.
   Para testar: atualizar (Ajustes deve mostrar Passo 51), recolher/expandir
   os dois grupos, buscar `orcamentos` e `precificacao`, limpar a busca e
   conferir no PC e no menu do celular.
+- **Passo 52:** botão **Modo Vendedor** em destaque na barra lateral e no
+  topo do Balcão, abrindo a venda local rápida em tela cheia com a mesma
+  lógica do Balcão (mesmo carrinho/estado, busca/catálogo/código,
+  quantidades, limpar, Pix/dinheiro/cartão/fiado com cliente/parcelas,
+  recebido/troco, desconto por quantidade, baixa de estoque, desfazer e
+  finalizar). Layout rápido: no PC produtos à esquerda e
+  carrinho/resumo fixo ao lado; no celular busca/produtos primeiro,
+  toques grandes e total/Finalizar sempre visíveis embaixo. Usa a
+  Fullscreen API quando disponível e, se ela for negada/indisponível,
+  mantém uma tela fixa de 100%; **Sair**/Esc fecham sem prender o estado.
+  Não cria aba nova nem altera Firebase, regras, dados, temas ou
+  manifestos. Para testar: atualizar (Ajustes deve mostrar Passo 52),
+  abrir pelo botão, adicionar itens, trocar pagamento, finalizar uma
+  venda de teste e conferir que ele permanece pronto para o próximo
+  cliente; sair e voltar deve preservar um carrinho não finalizado.
 
 ## Revisão final do Passo 42
 

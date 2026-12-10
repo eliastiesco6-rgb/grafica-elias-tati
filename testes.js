@@ -1,4 +1,4 @@
-// Testes automáticos da Gráfica e Papelaria Elias & Tati (Passo 51).
+// Testes automáticos da Gráfica e Papelaria Elias & Tati (Passo 52).
 //
 // Como rodar, na raiz do repositório:
 //   node testes.js
@@ -719,6 +719,84 @@ async function executarTestes() {
         igual(app.primeiraAbaBuscaMenu('fornecedores'), 'fornecedores', 'primeira aba em Administração');
         afirmar(html.indexOf('onkeydown="teclaBuscaMenu(event)"') !== -1,
             'campo de busca deve tratar Enter');
+    });
+
+    console.log('\nModo Vendedor em tela cheia (Passo 52)');
+    await teste('botão Modo Vendedor e tela cheia com fallback existem', function () {
+        const botoes = html.match(/onclick="abrirModoVendedor\(\)"/g) || [];
+        afirmar(botoes.length >= 2, 'botão deve estar na lateral e no Balcão');
+        afirmar(html.indexOf('id="modoVendedor"') !== -1, 'overlay do Modo Vendedor deve existir');
+        afirmar(html.indexOf('id="buscaVendedor"') !== -1, 'busca do Modo Vendedor deve existir');
+        afirmar(html.indexOf('id="btnFinalizarVendedor"') !== -1, 'finalizar do Modo Vendedor deve existir');
+        afirmar(html.indexOf('onclick="fecharModoVendedor()"') !== -1, 'botão Sair deve existir');
+        const codigoCaixa = fs.readFileSync(path.join(RAIZ, 'caixa-balcao.js'), 'utf8');
+        afirmar(codigoCaixa.indexOf('requestFullscreen') !== -1, 'deve tentar Fullscreen API');
+        afirmar(codigoCaixa.indexOf('fullscreenchange') !== -1, 'deve sincronizar com fullscreenchange');
+        afirmar(codigoCaixa.indexOf('finalizarBalcao();') !== -1,
+            'Modo Vendedor deve reaproveitar finalizarBalcao');
+    });
+    await teste('Modo Vendedor renderiza o mesmo carrinho e pagamento do Balcão', function () {
+        definirEstado('catalogo', [
+            { id: 'caneca', nome: 'Caneca', preco: 10, tipo: 'produto', codigoBarras: '7891234567890',
+              descricao: '', controlarEstoque: false, estoqueAtual: 0, estoqueMinimo: 0, estoqueCompartilhadoId: '' },
+            { id: 'papel', nome: 'Papel A4', preco: 0.5, tipo: 'produto', codigoBarras: '',
+              descricao: '', controlarEstoque: false, estoqueAtual: 0, estoqueMinimo: 0, estoqueCompartilhadoId: '' }
+        ]);
+        definirEstado('produtos', []);
+        definirEstado('itensBalcao', [{ origem: 'catalogo', id: 'caneca', quantidade: 2 }]);
+        definirEstado('pagamentoBalcao', 'fiado');
+        documentoFalso.getElementById('buscaBalcao').value = '';
+        documentoFalso.getElementById('buscaVendedor').value = '';
+        documentoFalso.getElementById('vendedorCliente').value = 'Maria';
+        documentoFalso.getElementById('vendedorParcelas').value = '3';
+        app.sincronizarCamposBalcao('vendedor');
+        igual(documentoFalso.getElementById('balcaoCliente').value, 'Maria', 'cliente sincronizado');
+        igual(documentoFalso.getElementById('balcaoParcelas').value, '3', 'parcelas sincronizadas');
+        app.renderBalcao();
+        afirmar(documentoFalso.getElementById('gradeVendedor').innerHTML.indexOf('Caneca') !== -1,
+            'produto deve aparecer no Modo Vendedor');
+        afirmar(documentoFalso.getElementById('gradeVendedor').innerHTML.indexOf('No carrinho: 2') !== -1,
+            'quantidade no carrinho deve aparecer no produto');
+        afirmar(documentoFalso.getElementById('listaVendedorItens').innerHTML.indexOf('2x') !== -1,
+            'carrinho do Modo Vendedor deve mostrar a quantidade');
+        afirmar(documentoFalso.getElementById('listaBalcaoItens').innerHTML.indexOf('2x') !== -1,
+            'carrinho do Balcão deve mostrar o mesmo item');
+        afirmar(documentoFalso.getElementById('grupoPagamentoVendedor').innerHTML.indexOf('Fiado') !== -1,
+            'pagamento fiado deve aparecer');
+        afirmar(documentoFalso.getElementById('vendedorTotais').innerHTML.indexOf('20,00') !== -1,
+            'total do Modo Vendedor deve ser o mesmo do Balcão');
+        igual(documentoFalso.getElementById('vendedorCampoCliente').classList.contains('hidden-app'),
+            false, 'cliente aparece no fiado');
+        igual(documentoFalso.getElementById('btnFinalizarVendedor').disabled, false,
+            'finalizar habilitado com item no carrinho');
+    });
+    await teste('Enter da busca prioriza código exato e depois o primeiro resultado', function () {
+        definirEstado('catalogo', [
+            { id: 'aaa', nome: 'Aaa código parecido', preco: 1, tipo: 'produto', codigoBarras: '1234',
+              descricao: '', controlarEstoque: false, estoqueAtual: 0, estoqueMinimo: 0, estoqueCompartilhadoId: '' },
+            { id: 'exato', nome: 'Zzz código exato', preco: 2, tipo: 'produto', codigoBarras: '123',
+              descricao: '', controlarEstoque: false, estoqueAtual: 0, estoqueMinimo: 0, estoqueCompartilhadoId: '' },
+            { id: 'caneca', nome: 'Caneca', preco: 10, tipo: 'produto', codigoBarras: '',
+              descricao: '', controlarEstoque: false, estoqueAtual: 0, estoqueMinimo: 0, estoqueCompartilhadoId: '' }
+        ]);
+        definirEstado('produtos', []);
+        igual(app.primeiroItemBuscaBalcao('123').id, 'exato', 'código exato vence o parecido');
+        igual(app.primeiroItemBuscaBalcao('can').id, 'caneca', 'primeiro resultado por nome');
+        igual(app.primeiroItemBuscaBalcao(''), null, 'busca vazia não adiciona nada');
+        igual(app.primeiroItemBuscaBalcao('xyz-sem-item'), null, 'sem resultado não adiciona nada');
+    });
+    await teste('estado de tela cheia fecha no Esc e não prende no fallback', function () {
+        igual(app.deveFecharModoVendedorAoSairFullscreen(true, true, null), true,
+            'sair do fullscreen fecha o modo');
+        igual(app.deveFecharModoVendedorAoSairFullscreen(true, false, null), false,
+            'fallback sem fullscreen continua aberto');
+        igual(app.deveFecharModoVendedorAoSairFullscreen(true, true, {}), false,
+            'fullscreen ativo mantém o modo');
+        igual(app.deveFecharModoVendedorAoSairFullscreen(false, true, null), false,
+            'modo já fechado não reabre nem prende');
+        definirEstado('catalogo', []);
+        definirEstado('itensBalcao', []);
+        definirEstado('pagamentoBalcao', 'pix');
     });
 
     console.log('\nResultado: ' + aprovados + ' aprovado(s), ' + falhados + ' falhado(s).');

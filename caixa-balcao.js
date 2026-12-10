@@ -761,92 +761,191 @@
         function limparBalcao() {
             if (itensBalcao.length && !confirm('Limpar o carrinho do balcão?')) return;
             itensBalcao = [];
-            var recebido = document.getElementById('balcaoRecebido');
-            if (recebido) recebido.value = '';
+            ['balcaoRecebido', 'vendedorRecebido'].forEach(function (id) {
+                var recebido = document.getElementById(id);
+                if (recebido) recebido.value = '';
+            });
             renderBalcao();
         }
         function selecionarPagamentoBalcao(id) {
             pagamentoBalcao = id;
             renderBalcao();
         }
-        function renderBalcao() {
-            var grade = document.getElementById('gradeBalcao');
-            if (!grade) return;
-            var buscaEl = document.getElementById('buscaBalcao');
-            var termo = normalizarBusca(buscaEl ? buscaEl.value : '');
-            var digitos = String(buscaEl ? buscaEl.value : '').replace(/\D/g, '');
-            var disponiveis = listaItensBalcaoDisponiveis().filter(function (p) {
+        // Passo 52: Balcão e Modo Vendedor são duas telas do MESMO carrinho.
+        // itensBalcao/pagamentoBalcao/finalizarBalcao continuam únicos; os
+        // campos das duas telas são sincronizados para nunca divergirem.
+        var modoVendedorAberto = false;
+        var modoVendedorTeveFullscreen = false;
+        var CAMPOS_BALCAO_VENDEDOR = [
+            ['buscaBalcao', 'buscaVendedor'],
+            ['balcaoCliente', 'vendedorCliente'],
+            ['balcaoParcelas', 'vendedorParcelas'],
+            ['balcaoRecebido', 'vendedorRecebido']
+        ];
+        function sincronizarCamposBalcao(origem) {
+            CAMPOS_BALCAO_VENDEDOR.forEach(function (par) {
+                var de = document.getElementById(origem === 'vendedor' ? par[1] : par[0]);
+                var para = document.getElementById(origem === 'vendedor' ? par[0] : par[1]);
+                if (de && para && para.value !== de.value) para.value = de.value;
+            });
+        }
+        function filtrarItensBalcao(termoBruto) {
+            var termo = normalizarBusca(termoBruto || '');
+            var digitos = String(termoBruto || '').replace(/\D/g, '');
+            return listaItensBalcaoDisponiveis().filter(function (p) {
                 if (!termo) return true;
                 return normalizarBusca(p.nome).indexOf(termo) !== -1 ||
                     normalizarBusca(p.descricao).indexOf(termo) !== -1 ||
                     (digitos && String(p.codigoBarras || '').indexOf(digitos) !== -1);
             });
-            var exibidos = disponiveis.slice(0, 60);
+        }
+        function primeiroItemBuscaBalcao(termoBruto) {
+            var termo = String(termoBruto || '').trim();
+            if (!termo) return null;
+            var digitos = termo.replace(/\D/g, '');
+            var disponiveis = listaItensBalcaoDisponiveis();
+            if (digitos) {
+                var exato = disponiveis.find(function (p) {
+                    return String(p.codigoBarras || '') === digitos;
+                });
+                if (exato) return exato;
+            }
+            var filtrados = filtrarItensBalcao(termo);
+            return filtrados.length ? filtrados[0] : null;
+        }
+        function teclaBuscaBalcao(event) {
+            if (!event || event.key !== 'Enter') return;
+            event.preventDefault();
+            var campo = event.target;
+            var item = primeiroItemBuscaBalcao(campo ? campo.value : '');
+            if (!item) return;
+            adicionarBalcao(item.id, item.origemBalcao);
+            ['buscaBalcao', 'buscaVendedor'].forEach(function (id) {
+                var busca = document.getElementById(id);
+                if (busca) busca.value = '';
+            });
+            renderBalcao();
+            if (campo && campo.focus) campo.focus();
+        }
+        function htmlProdutosBalcao(exibidos, qtdNoCarrinho, vendedor) {
+            if (exibidos.length === 0) {
+                return '<div class="' + (vendedor ? '' : 'col-span-2 sm:col-span-3 ') +
+                    'py-6 text-center text-subtle text-xs italic">Nenhum item encontrado. Cadastre no Catálogo ou ajuste a busca.</div>';
+            }
+            return exibidos.map(function (p) {
+                var noCarrinho = qtdNoCarrinho[chaveItemBalcao(p.origemBalcao, p.id)] || 0;
+                return '<button type="button" data-id="' + escapeHtml(p.id) + '" data-origem="' + p.origemBalcao +
+                    '" class="btn-balcao-add balcao-item-card input-bg border rounded-xl px-3 py-3 text-left active:scale-95 transition-transform min-w-0' +
+                    (vendedor ? ' vendedor-item' : '') + '">' +
+                    '<div class="' + (vendedor ? 'vendedor-item-nome ' : 'text-sm ') + 'font-bold leading-tight break-words">' +
+                    escapeHtml(p.nome || '') + (p.origemBalcao === 'legado' ? ' <span class="text-[10px] text-subtle">(antigo)</span>' : '') + '</div>' +
+                    '<div class="' + (vendedor ? 'vendedor-item-preco ' : 'text-xs ') + 'font-mono font-bold accent-text mt-0.5 break-words">' + formatarReais(toCentavos(p.preco)) + '</div>' +
+                    (p.origemBalcao === 'catalogo' && usaEstoqueItem(p) ? '<div class="text-[11px] font-bold mt-0.5 break-words">' + escapeHtml(textoEstoqueItem(p)) + '</div>' : '') +
+                    (p.origemBalcao === 'catalogo' && descontosDoItem(p).length ? '<div class="text-[11px] text-subtle mt-0.5 break-words">' + escapeHtml(textoDescontos(p)) + '</div>' : '') +
+                    (noCarrinho ? '<div class="' + (vendedor ? 'vendedor-item-qtd text-xs' : 'text-[11px] font-black mt-1') + '">No carrinho: ' + noCarrinho + '</div>' : '') +
+                    '</button>';
+            }).join('');
+        }
+        function htmlCarrinhoBalcao(linhas, vendedor) {
+            if (linhas.length === 0) {
+                return '<div class="py-6 text-center text-subtle text-xs italic">Carrinho vazio. Toque num item ' +
+                    (vendedor ? 'ao lado' : 'acima') + ' para adicionar.</div>';
+            }
+            return linhas.map(function (linha) {
+                if (!linha.item) {
+                    return '<div class="flex flex-wrap items-center justify-between gap-2 py-2 border-b border-subtle min-w-0">' +
+                        '<div class="text-sm font-bold break-words">Item removido do catálogo</div>' +
+                        '<button type="button" data-chave="' + escapeHtml(linha.chave) + '" class="btn-balcao-remover input-bg border text-xs font-bold px-3 py-2 rounded-xl">Remover</button></div>';
+                }
+                var btnQtd = vendedor ? ' vendedor-qtd-btn' : ' w-9 h-9';
+                return '<div class="py-2 border-b border-subtle min-w-0">' +
+                    '<div class="flex flex-wrap items-baseline justify-between gap-2 min-w-0">' +
+                    '<div class="min-w-0 flex-1"><div class="' + (vendedor ? 'text-base' : 'text-sm') + ' font-bold break-words">' + escapeHtml(linha.item.nome || '') + '</div>' +
+                    '<div class="text-[11px] text-subtle break-words">' + formatarReais(linha.calc.unitario) + ' cada' +
+                    (linha.calc.percentual > 0 ? ' · desconto de ' + Number(linha.calc.percentual).toLocaleString('pt-BR') + '% (-' + formatarReais(linha.calc.desconto) + ')' : '') +
+                    (linha.origem === 'catalogo' && usaEstoqueItem(linha.item) ? ' · ' + escapeHtml(textoEstoqueItem(linha.item)) : '') + '</div></div>' +
+                    '<div class="font-mono font-black break-words">' + formatarReais(linha.calc.total) + '</div></div>' +
+                    '<div class="balcao-linha-acoes flex items-center gap-2 mt-2">' +
+                    '<button type="button" data-chave="' + escapeHtml(linha.chave) + '" class="btn-balcao-menos input-bg border rounded-lg' + btnQtd + ' flex items-center justify-center" aria-label="Diminuir quantidade"><i class="fa-solid fa-minus"></i></button>' +
+                    '<span class="font-mono font-bold w-10 text-center">' + linha.calc.quantidade + 'x</span>' +
+                    '<button type="button" data-chave="' + escapeHtml(linha.chave) + '" class="btn-balcao-mais input-bg border rounded-lg' + btnQtd + ' flex items-center justify-center" aria-label="Aumentar quantidade"><i class="fa-solid fa-plus"></i></button>' +
+                    '<button type="button" data-chave="' + escapeHtml(linha.chave) + '" class="btn-balcao-remover input-bg border text-xs font-bold px-3 py-2 rounded-xl" style="color:#dc2626"><i class="fa-solid fa-trash-can"></i> Remover</button>' +
+                    '</div></div>';
+            }).join('');
+        }
+        function htmlPagamentoBalcao(vendedor) {
+            return FORMAS_PAGAMENTO.map(function (f) {
+                var ativo = f.id === pagamentoBalcao;
+                return '<button type="button" onclick="selecionarPagamentoBalcao(\'' + f.id + '\')" class="input-bg border rounded-xl px-3.5 py-2 text-xs font-bold flex items-center gap-2' +
+                    (vendedor ? ' vendedor-pagamento' : '') + (ativo ? ' accent-bg text-white' : '') + '">' +
+                    '<i class="fa-solid ' + f.icone + '"></i> ' + f.nome + '</button>';
+            }).join('');
+        }
+        function renderBalcao() {
+            var grade = document.getElementById('gradeBalcao');
+            if (!grade) return;
+            var buscaEl = document.getElementById('buscaBalcao');
+            var disponiveis = filtrarItensBalcao(buscaEl ? buscaEl.value : '');
             var qtdNoCarrinho = {};
             itensBalcao.forEach(function (l) { qtdNoCarrinho[chaveItemBalcao(l.origem, l.id)] = l.quantidade; });
-            grade.innerHTML = exibidos.length === 0
-                ? '<div class="col-span-2 sm:col-span-3 py-6 text-center text-subtle text-xs italic">Nenhum item encontrado. Cadastre no Catálogo ou ajuste a busca.</div>'
-                : exibidos.map(function (p) {
-                    var noCarrinho = qtdNoCarrinho[chaveItemBalcao(p.origemBalcao, p.id)] || 0;
-                    return '<button type="button" data-id="' + escapeHtml(p.id) + '" data-origem="' + p.origemBalcao + '" class="btn-balcao-add balcao-item-card input-bg border rounded-xl px-3 py-3 text-left active:scale-95 transition-transform min-w-0">' +
-                        '<div class="text-sm font-bold leading-tight break-words">' + escapeHtml(p.nome || '') + (p.origemBalcao === 'legado' ? ' <span class="text-[10px] text-subtle">(antigo)</span>' : '') + '</div>' +
-                        '<div class="text-xs font-mono font-bold accent-text mt-0.5 break-words">' + formatarReais(toCentavos(p.preco)) + '</div>' +
-                        (p.origemBalcao === 'catalogo' && usaEstoqueItem(p) ? '<div class="text-[11px] font-bold mt-0.5 break-words">' + escapeHtml(textoEstoqueItem(p)) + '</div>' : '') +
-                        (p.origemBalcao === 'catalogo' && descontosDoItem(p).length ? '<div class="text-[11px] text-subtle mt-0.5 break-words">' + escapeHtml(textoDescontos(p)) + '</div>' : '') +
-                        (noCarrinho ? '<div class="text-[11px] font-black mt-1">No carrinho: ' + noCarrinho + '</div>' : '') +
-                        '</button>';
-                }).join('');
+
+            var exibidos = disponiveis.slice(0, 60);
+            grade.innerHTML = htmlProdutosBalcao(exibidos, qtdNoCarrinho, false);
             var aviso = document.getElementById('avisoBalcaoItens');
             if (aviso) aviso.textContent = disponiveis.length > exibidos.length
                 ? 'Mostrando ' + exibidos.length + ' de ' + disponiveis.length + ' itens. Use a busca para encontrar os outros.'
                 : disponiveis.length + ' item(ns) disponível(is).';
+
             var linhas = linhasBalcaoResolvidas();
-            var lista = document.getElementById('listaBalcaoItens');
-            lista.innerHTML = linhas.length === 0
-                ? '<div class="py-6 text-center text-subtle text-xs italic">Carrinho vazio. Toque num item acima para adicionar.</div>'
-                : linhas.map(function (linha) {
-                    if (!linha.item) {
-                        return '<div class="flex flex-wrap items-center justify-between gap-2 py-2 border-b border-subtle min-w-0">' +
-                            '<div class="text-sm font-bold break-words">Item removido do catálogo</div>' +
-                            '<button type="button" data-chave="' + escapeHtml(linha.chave) + '" class="btn-balcao-remover input-bg border text-xs font-bold px-3 py-2 rounded-xl">Remover</button></div>';
-                    }
-                    return '<div class="py-2 border-b border-subtle min-w-0">' +
-                        '<div class="flex flex-wrap items-baseline justify-between gap-2 min-w-0">' +
-                        '<div class="min-w-0 flex-1"><div class="text-sm font-bold break-words">' + escapeHtml(linha.item.nome || '') + '</div>' +
-                        '<div class="text-[11px] text-subtle break-words">' + formatarReais(linha.calc.unitario) + ' cada' +
-                        (linha.calc.percentual > 0 ? ' · desconto de ' + Number(linha.calc.percentual).toLocaleString('pt-BR') + '% (-' + formatarReais(linha.calc.desconto) + ')' : '') +
-                        (linha.origem === 'catalogo' && usaEstoqueItem(linha.item) ? ' · ' + escapeHtml(textoEstoqueItem(linha.item)) : '') + '</div></div>' +
-                        '<div class="font-mono font-black break-words">' + formatarReais(linha.calc.total) + '</div></div>' +
-                        '<div class="balcao-linha-acoes flex items-center gap-2 mt-2">' +
-                        '<button type="button" data-chave="' + escapeHtml(linha.chave) + '" class="btn-balcao-menos input-bg border rounded-lg w-9 h-9 flex items-center justify-center" aria-label="Diminuir quantidade"><i class="fa-solid fa-minus"></i></button>' +
-                        '<span class="font-mono font-bold w-10 text-center">' + linha.calc.quantidade + 'x</span>' +
-                        '<button type="button" data-chave="' + escapeHtml(linha.chave) + '" class="btn-balcao-mais input-bg border rounded-lg w-9 h-9 flex items-center justify-center" aria-label="Aumentar quantidade"><i class="fa-solid fa-plus"></i></button>' +
-                        '<button type="button" data-chave="' + escapeHtml(linha.chave) + '" class="btn-balcao-remover input-bg border text-xs font-bold px-3 py-2 rounded-xl" style="color:#dc2626"><i class="fa-solid fa-trash-can"></i> Remover</button>' +
-                        '</div></div>';
-                }).join('');
-            document.getElementById('grupoPagamentoBalcao').innerHTML = FORMAS_PAGAMENTO.map(function (f) {
-                var ativo = f.id === pagamentoBalcao;
-                return '<button type="button" onclick="selecionarPagamentoBalcao(\'' + f.id + '\')" class="input-bg border rounded-xl px-3.5 py-2 text-xs font-bold flex items-center gap-2' + (ativo ? ' accent-bg text-white' : '') + '">' +
-                    '<i class="fa-solid ' + f.icone + '"></i> ' + f.nome + '</button>';
-            }).join('');
+            document.getElementById('listaBalcaoItens').innerHTML = htmlCarrinhoBalcao(linhas, false);
+            document.getElementById('grupoPagamentoBalcao').innerHTML = htmlPagamentoBalcao(false);
+
+            // Mesma renderização, a partir do mesmo estado, no Modo Vendedor.
+            var gradeVendedor = document.getElementById('gradeVendedor');
+            if (gradeVendedor) {
+                var exibidosVendedor = disponiveis.slice(0, 80);
+                gradeVendedor.innerHTML = htmlProdutosBalcao(exibidosVendedor, qtdNoCarrinho, true);
+                var avisoVendedor = document.getElementById('avisoVendedorItens');
+                if (avisoVendedor) avisoVendedor.textContent = disponiveis.length > exibidosVendedor.length
+                    ? 'Mostrando ' + exibidosVendedor.length + ' de ' + disponiveis.length + ' itens. Use a busca para encontrar os outros.'
+                    : disponiveis.length + ' item(ns) disponível(is).';
+                document.getElementById('listaVendedorItens').innerHTML = htmlCarrinhoBalcao(linhas, true);
+                document.getElementById('grupoPagamentoVendedor').innerHTML = htmlPagamentoBalcao(true);
+            }
             renderBalcaoResumo();
         }
         function renderBalcaoResumo() {
             var totaisEl = document.getElementById('balcaoTotais');
             if (!totaisEl) return;
             var totais = totaisBalcao();
-            totaisEl.innerHTML =
-                '<div class="flex flex-wrap justify-between gap-2"><span class="text-subtle font-bold">Subtotal</span><span class="font-mono font-bold">' + formatarReais(totais.brutoCent) + '</span></div>' +
-                (totais.descontoCent > 0 ? '<div class="flex flex-wrap justify-between gap-2"><span class="text-subtle font-bold">Descontos por quantidade</span><span class="font-mono font-bold">-' + formatarReais(totais.descontoCent) + '</span></div>' : '') +
-                '<div class="flex flex-wrap justify-between gap-2 text-base"><span class="font-black">Total</span><span class="font-mono font-black">' + formatarReais(totais.totalCent) + '</span></div>';
+            function htmlTotais(vendedor) {
+                return '<div class="flex flex-wrap justify-between gap-2"><span class="text-subtle font-bold">Subtotal</span><span class="font-mono font-bold">' + formatarReais(totais.brutoCent) + '</span></div>' +
+                    (totais.descontoCent > 0 ? '<div class="flex flex-wrap justify-between gap-2"><span class="text-subtle font-bold">Descontos por quantidade</span><span class="font-mono font-bold">-' + formatarReais(totais.descontoCent) + '</span></div>' : '') +
+                    '<div class="flex flex-wrap items-end justify-between gap-2 ' + (vendedor ? '' : 'text-base') + '"><span class="font-black">Total</span><span class="font-mono font-black' +
+                    (vendedor ? ' vendedor-total' : '') + '">' + formatarReais(totais.totalCent) + '</span></div>';
+            }
+            totaisEl.innerHTML = htmlTotais(false);
+            var totaisVendedor = document.getElementById('vendedorTotais');
+            if (totaisVendedor) totaisVendedor.innerHTML = htmlTotais(true);
+            var qtdVendedor = document.getElementById('vendedorQtdCarrinho');
+            if (qtdVendedor) qtdVendedor.textContent = totais.itens + ' item(ns)';
+
             var campoParcelas = document.getElementById('balcaoCampoParcelas');
             if (campoParcelas) campoParcelas.classList.toggle('hidden-app', pagamentoBalcao !== 'fiado');
             var campoRecebido = document.getElementById('balcaoCampoRecebido');
             if (campoRecebido) campoRecebido.classList.toggle('hidden-app', pagamentoBalcao !== 'dinheiro');
-            var trocoEl = document.getElementById('balcaoTroco');
-            if (trocoEl) {
-                var recebidoEl = document.getElementById('balcaoRecebido');
-                var recebidoTxt = recebidoEl ? recebidoEl.value.trim() : '';
+            ['vendedorCampoCliente', 'vendedorCampoParcelas'].forEach(function (id) {
+                var campo = document.getElementById(id);
+                if (campo) campo.classList.toggle('hidden-app', pagamentoBalcao !== 'fiado');
+            });
+            var campoRecebidoVendedor = document.getElementById('vendedorCampoRecebido');
+            if (campoRecebidoVendedor) campoRecebidoVendedor.classList.toggle('hidden-app', pagamentoBalcao !== 'dinheiro');
+
+            var recebidoEl = document.getElementById('balcaoRecebido');
+            var recebidoTxt = recebidoEl ? recebidoEl.value.trim() : '';
+            ['balcaoTroco', 'vendedorTroco'].forEach(function (id) {
+                var trocoEl = document.getElementById(id);
+                if (!trocoEl) return;
                 if (pagamentoBalcao !== 'dinheiro' || !recebidoTxt) {
                     trocoEl.textContent = '';
                 } else {
@@ -860,9 +959,90 @@
                         trocoEl.style.color = troco >= 0 ? '#16a34a' : '#dc2626';
                     }
                 }
+            });
+            ['btnFinalizarBalcao', 'btnFinalizarVendedor'].forEach(function (id) {
+                var btn = document.getElementById(id);
+                if (btn) btn.disabled = itensBalcao.length === 0 || totais.faltando > 0;
+            });
+        }
+        function deveFecharModoVendedorAoSairFullscreen(aberto, teveFullscreen, fullscreenAtual) {
+            return !!aberto && !!teveFullscreen && !fullscreenAtual;
+        }
+        function focarBuscaVendedor() {
+            var busca = document.getElementById('buscaVendedor');
+            if (!busca || !busca.focus) return;
+            var ponteiroFino = typeof window !== 'undefined' && window.matchMedia &&
+                window.matchMedia('(pointer: fine)').matches;
+            if (ponteiroFino) busca.focus();
+        }
+        function abrirModoVendedor() {
+            var tela = document.getElementById('modoVendedor');
+            if (!tela) return;
+            sincronizarCamposBalcao('balcao');
+            modoVendedorAberto = true;
+            modoVendedorTeveFullscreen = !!document.fullscreenElement;
+            tela.classList.remove('hidden-app');
+            if (document.body && document.body.classList) document.body.classList.add('modo-vendedor-aberto');
+            if (typeof fecharMenu === 'function') fecharMenu();
+            renderBalcao();
+            // Tela cheia de verdade quando o navegador permite; se negar ou
+            // não existir (alguns celulares/PWA), o overlay fixo continua
+            // ocupando 100% da tela.
+            try {
+                var alvo = document.documentElement;
+                if (alvo && alvo.requestFullscreen && !document.fullscreenElement) {
+                    var promessa = alvo.requestFullscreen();
+                    if (promessa && promessa.catch) promessa.catch(function () {});
+                }
+            } catch (e) {}
+            focarBuscaVendedor();
+        }
+        function fecharModoVendedor() {
+            if (!modoVendedorAberto) return;
+            modoVendedorAberto = false;
+            modoVendedorTeveFullscreen = false;
+            var tela = document.getElementById('modoVendedor');
+            if (tela) tela.classList.add('hidden-app');
+            if (document.body && document.body.classList) document.body.classList.remove('modo-vendedor-aberto');
+            try {
+                if (document.fullscreenElement && document.exitFullscreen) {
+                    var promessa = document.exitFullscreen();
+                    if (promessa && promessa.catch) promessa.catch(function () {});
+                }
+            } catch (e) {}
+            renderBalcao();
+        }
+        function finalizarModoVendedor() {
+            sincronizarCamposBalcao('vendedor');
+            var tinhaItens = itensBalcao.length > 0;
+            finalizarBalcao();
+            sincronizarCamposBalcao('balcao');
+            if (tinhaItens && itensBalcao.length === 0) {
+                // Venda feita: fica no Modo Vendedor, pronto para o próximo.
+                ['buscaBalcao', 'buscaVendedor'].forEach(function (id) {
+                    var busca = document.getElementById(id);
+                    if (busca) busca.value = '';
+                });
+                renderBalcao();
+                focarBuscaVendedor();
             }
-            var btn = document.getElementById('btnFinalizarBalcao');
-            if (btn) btn.disabled = itensBalcao.length === 0 || totais.faltando > 0;
+        }
+        if (document.addEventListener) {
+            document.addEventListener('fullscreenchange', function () {
+                if (document.fullscreenElement) {
+                    if (modoVendedorAberto) modoVendedorTeveFullscreen = true;
+                    return;
+                }
+                if (deveFecharModoVendedorAoSairFullscreen(
+                    modoVendedorAberto, modoVendedorTeveFullscreen, document.fullscreenElement)) {
+                    fecharModoVendedor();
+                }
+            });
+            document.addEventListener('keydown', function (e) {
+                if (e.key === 'Escape' && modoVendedorAberto && !document.fullscreenElement) {
+                    fecharModoVendedor();
+                }
+            });
         }
         function finalizarBalcao() {
             var linhas = linhasBalcaoResolvidas();
@@ -880,7 +1060,7 @@
             var parcelas = pagamentoBalcao === 'fiado' ? lerParcelasInput('balcaoParcelas') : 1;
             if (pagamentoBalcao === 'fiado' && !cliente) {
                 alert('Informe o nome do cliente para o fiado.');
-                document.getElementById('balcaoCliente').focus();
+                document.getElementById(modoVendedorAberto ? 'vendedorCliente' : 'balcaoCliente').focus();
                 return;
             }
             if (pagamentoBalcao === 'fiado' && (!isFinite(parcelas) || parcelas < 1 || parcelas > 60)) {
@@ -955,6 +1135,7 @@
             document.getElementById('balcaoCliente').value = '';
             document.getElementById('balcaoParcelas').value = '1';
             document.getElementById('balcaoRecebido').value = '';
+            sincronizarCamposBalcao('balcao');
             renderBalcao();
         }
 
