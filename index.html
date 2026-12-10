@@ -735,6 +735,43 @@
             .calculadora-teclado { gap: .5rem; }
             .calculadora-tecla { min-height: 3.35rem; font-size: 1.05rem; }
         }
+        /* Passo 51: busca e grupos recolhíveis na barra lateral */
+        .menu-busca-wrap { flex: 0 0 auto; min-width: 0; }
+        .menu-busca { position: relative; min-width: 0; }
+        #buscaMenu {
+            width: 100%; min-width: 0; box-sizing: border-box;
+            padding: .65rem 2.45rem .65rem 2.35rem;
+            border-radius: .85rem; font-size: .9rem; font-weight: 600;
+        }
+        #sidebar #buscaMenu {
+            background: rgba(8, 20, 38, 0.55);
+            border-color: rgba(220, 234, 247, 0.28);
+            color: #ffffff;
+        }
+        #buscaMenu::placeholder { color: inherit; opacity: .55; }
+        .menu-busca-icone {
+            position: absolute; left: .85rem; top: 50%; transform: translateY(-50%);
+            opacity: .65; pointer-events: none;
+        }
+        #btnLimparBuscaMenu {
+            position: absolute; right: .35rem; top: 50%; transform: translateY(-50%);
+            width: 2rem; height: 2rem; border-radius: .65rem;
+            display: flex; align-items: center; justify-content: center;
+            color: inherit; opacity: .75;
+        }
+        #btnLimparBuscaMenu:hover { opacity: 1; }
+        .menu-grupo { min-width: 0; }
+        .menu-grupo-cabecalho {
+            width: 100%; min-width: 0; box-sizing: border-box;
+            display: flex; align-items: center; justify-content: space-between; gap: .75rem;
+            padding: .7rem 1rem .4rem; border-radius: .85rem;
+            color: inherit; opacity: .72; text-align: left;
+            font-size: .72rem; font-weight: 900; letter-spacing: .09em; text-transform: uppercase;
+        }
+        .menu-grupo-cabecalho:hover { opacity: 1; }
+        .menu-grupo-seta { flex: 0 0 auto; font-size: .75rem; transition: transform .2s ease; }
+        .menu-grupo-cabecalho[aria-expanded="true"] .menu-grupo-seta { transform: rotate(180deg); }
+        body.sem-animacoes .menu-grupo-seta { transition: none; }
     </style>
 </head>
 <body class="theme-bg-marinho theme-accent-azul min-h-screen font-sans transition-colors duration-200">
@@ -784,24 +821,56 @@
                 </button>
             </div>
 
-            <nav class="px-3 py-2 space-y-1 flex-1 overflow-y-auto">
-                <button type="button" data-aba="inicio"  onclick="trocarAba('inicio')"  class="nav-item"><i class="fa-solid fa-house"></i> Início</button>
-                <button type="button" data-aba="vendas"  onclick="trocarAba('vendas')"  class="nav-item"><i class="fa-solid fa-cash-register"></i> Vendas</button>
-                <button type="button" data-aba="balcao" onclick="trocarAba('balcao')" class="nav-item"><i class="fa-solid fa-store"></i> Balcão</button>
-                <button type="button" data-aba="saidas"  onclick="trocarAba('saidas')"  class="nav-item"><i class="fa-solid fa-arrow-trend-down"></i> Saídas</button>
-                <button type="button" data-aba="fiados"  onclick="trocarAba('fiados')"  class="nav-item"><i class="fa-solid fa-handshake"></i> Fiados</button>
-                <button type="button" data-aba="pedidos" onclick="trocarAba('pedidos')" class="nav-item"><i class="fa-solid fa-clipboard-list"></i> Pedidos</button>
-                <button type="button" data-aba="agenda" onclick="trocarAba('agenda')" class="nav-item"><i class="fa-solid fa-calendar-days"></i> Agenda</button>
-                <button type="button" data-aba="contas" onclick="trocarAba('contas')" class="nav-item"><i class="fa-solid fa-calendar-check"></i> Contas</button>
-                <button type="button" data-aba="clientes" onclick="trocarAba('clientes')" class="nav-item"><i class="fa-solid fa-users"></i> Clientes</button>
-                <button type="button" data-aba="fornecedores" onclick="trocarAba('fornecedores')" class="nav-item"><i class="fa-solid fa-truck"></i> Fornecedores</button>
-                <button type="button" data-aba="orcamentos" onclick="trocarAba('orcamentos')" class="nav-item"><i class="fa-solid fa-file-invoice-dollar"></i> Orçamentos</button>
-                <button type="button" data-aba="catalogo" onclick="trocarAba('catalogo')" class="nav-item"><i class="fa-solid fa-boxes-stacked"></i> Catálogo</button>
-                <button type="button" data-aba="calculadoras" onclick="trocarAba('calculadoras')" class="nav-item"><i class="fa-solid fa-tags"></i> Precificação</button>
-                <button type="button" data-aba="calculadora" onclick="trocarAba('calculadora')" class="nav-item"><i class="fa-solid fa-calculator"></i> Calculadora</button>
-                <button type="button" data-aba="relatorios" onclick="trocarAba('relatorios')" class="nav-item"><i class="fa-solid fa-chart-column"></i> Relatórios</button>
-                <button type="button" data-aba="caixa"   onclick="trocarAba('caixa')"   class="nav-item"><i class="fa-solid fa-vault"></i> Caixa do dia</button>
-                <button type="button" data-aba="ajustes" onclick="trocarAba('ajustes')" class="nav-item"><i class="fa-solid fa-gear"></i> Ajustes</button>
+            <div class="menu-busca-wrap px-3 pb-2">
+                <div class="menu-busca">
+                    <i class="fa-solid fa-magnifying-glass menu-busca-icone" aria-hidden="true"></i>
+                    <input type="text" id="buscaMenu" inputmode="search" enterkeyhint="search" autocomplete="off"
+                           placeholder="Buscar aba..." aria-label="Buscar aba"
+                           class="input-bg accent-ring border focus:outline-none focus:ring-2"
+                           oninput="filtrarMenuLateral(this.value)" onkeydown="teclaBuscaMenu(event)">
+                    <button type="button" id="btnLimparBuscaMenu" class="hidden-app" onclick="limparBuscaMenu()" aria-label="Limpar busca">
+                        <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+                    </button>
+                </div>
+            </div>
+
+            <nav id="menuLateral" class="px-3 py-2 space-y-1 flex-1 overflow-y-auto" aria-label="Abas do aplicativo">
+                <section class="menu-grupo" data-grupo-menu="vendas">
+                    <button type="button" class="menu-grupo-cabecalho" data-grupo-cabecalho="vendas"
+                            aria-expanded="true" aria-controls="menu-grupo-vendas" onclick="alternarGrupoMenu('vendas')">
+                        <span>Vendas</span><i class="fa-solid fa-chevron-down menu-grupo-seta" aria-hidden="true"></i>
+                    </button>
+                    <div id="menu-grupo-vendas" data-grupo-lista="vendas" class="space-y-1">
+                        <button type="button" data-aba="inicio"  onclick="trocarAba('inicio')"  class="nav-item"><i class="fa-solid fa-house"></i> Início</button>
+                        <button type="button" data-aba="vendas"  onclick="trocarAba('vendas')"  class="nav-item"><i class="fa-solid fa-cash-register"></i> Vendas</button>
+                        <button type="button" data-aba="balcao" onclick="trocarAba('balcao')" class="nav-item"><i class="fa-solid fa-store"></i> Balcão</button>
+                        <button type="button" data-aba="pedidos" onclick="trocarAba('pedidos')" class="nav-item"><i class="fa-solid fa-clipboard-list"></i> Pedidos</button>
+                        <button type="button" data-aba="agenda" onclick="trocarAba('agenda')" class="nav-item"><i class="fa-solid fa-calendar-days"></i> Agenda</button>
+                        <button type="button" data-aba="clientes" onclick="trocarAba('clientes')" class="nav-item"><i class="fa-solid fa-users"></i> Clientes</button>
+                        <button type="button" data-aba="orcamentos" onclick="trocarAba('orcamentos')" class="nav-item"><i class="fa-solid fa-file-invoice-dollar"></i> Orçamentos</button>
+                        <button type="button" data-aba="catalogo" onclick="trocarAba('catalogo')" class="nav-item"><i class="fa-solid fa-boxes-stacked"></i> Catálogo</button>
+                        <button type="button" data-aba="calculadoras" onclick="trocarAba('calculadoras')" class="nav-item"><i class="fa-solid fa-tags"></i> Precificação</button>
+                        <button type="button" data-aba="calculadora" onclick="trocarAba('calculadora')" class="nav-item"><i class="fa-solid fa-calculator"></i> Calculadora</button>
+                    </div>
+                </section>
+
+                <section class="menu-grupo" data-grupo-menu="administracao">
+                    <button type="button" class="menu-grupo-cabecalho" data-grupo-cabecalho="administracao"
+                            aria-expanded="false" aria-controls="menu-grupo-administracao" onclick="alternarGrupoMenu('administracao')">
+                        <span>Administração</span><i class="fa-solid fa-chevron-down menu-grupo-seta" aria-hidden="true"></i>
+                    </button>
+                    <div id="menu-grupo-administracao" data-grupo-lista="administracao" class="space-y-1 hidden-app">
+                        <button type="button" data-aba="saidas"  onclick="trocarAba('saidas')"  class="nav-item"><i class="fa-solid fa-arrow-trend-down"></i> Saídas</button>
+                        <button type="button" data-aba="fiados"  onclick="trocarAba('fiados')"  class="nav-item"><i class="fa-solid fa-handshake"></i> Fiados</button>
+                        <button type="button" data-aba="contas" onclick="trocarAba('contas')" class="nav-item"><i class="fa-solid fa-calendar-check"></i> Contas</button>
+                        <button type="button" data-aba="fornecedores" onclick="trocarAba('fornecedores')" class="nav-item"><i class="fa-solid fa-truck"></i> Fornecedores</button>
+                        <button type="button" data-aba="relatorios" onclick="trocarAba('relatorios')" class="nav-item"><i class="fa-solid fa-chart-column"></i> Relatórios</button>
+                        <button type="button" data-aba="caixa"   onclick="trocarAba('caixa')"   class="nav-item"><i class="fa-solid fa-vault"></i> Caixa do dia</button>
+                        <button type="button" data-aba="ajustes" onclick="trocarAba('ajustes')" class="nav-item"><i class="fa-solid fa-gear"></i> Ajustes</button>
+                    </div>
+                </section>
+
+                <p id="menuSemResultados" class="hidden-app px-4 py-3 text-sm font-bold text-subtle" role="status">Nenhuma aba encontrada</p>
             </nav>
 
             <div class="p-4 border-t border-subtle space-y-3">
@@ -1973,7 +2042,7 @@
                     <div class="hidden md:block">
                         <h2 class="text-2xl font-black tracking-tight">Ajustes</h2>
                         <p class="text-xs text-subtle">Aparência, instalação, conta, lixeira e auditoria</p>
-                        <p class="text-xs font-black accent-text">Versão do app: Passo 50</p>
+                        <p class="text-xs font-black accent-text">Versão do app: Passo 51</p>
                     </div>
 
                     <section class="card-bg p-5 rounded-2xl shadow-sm border space-y-4">
@@ -2138,13 +2207,13 @@
         </div>
     </div>
 
-    <script src="./base.js?v=55"></script>
-    <script src="./dados.js?v=55"></script>
-    <script src="./operacao.js?v=55"></script>
-    <script src="./vendas-catalogo.js?v=55"></script>
-    <script src="./recibos-saidas.js?v=55"></script>
-    <script src="./render-backup.js?v=55"></script>
-    <script src="./caixa-balcao.js?v=55"></script>
-    <script src="./app.js?v=55"></script>
+    <script src="./base.js?v=56"></script>
+    <script src="./dados.js?v=56"></script>
+    <script src="./operacao.js?v=56"></script>
+    <script src="./vendas-catalogo.js?v=56"></script>
+    <script src="./recibos-saidas.js?v=56"></script>
+    <script src="./render-backup.js?v=56"></script>
+    <script src="./caixa-balcao.js?v=56"></script>
+    <script src="./app.js?v=56"></script>
 </body>
 </html>

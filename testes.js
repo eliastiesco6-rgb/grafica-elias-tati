@@ -1,4 +1,4 @@
-// Testes automáticos da Gráfica e Papelaria Elias & Tati (Passo 50).
+// Testes automáticos da Gráfica e Papelaria Elias & Tati (Passo 51).
 //
 // Como rodar, na raiz do repositório:
 //   node testes.js
@@ -664,6 +664,61 @@ async function executarTestes() {
         igual(app.teclaTecladoCalculadoraComum('Backspace'), 'backspace', 'Backspace apaga');
         igual(app.teclaTecladoCalculadoraComum('Escape'), 'clear', 'Escape limpa');
         igual(app.teclaTecladoCalculadoraComum('a'), null, 'letra é ignorada');
+    });
+
+    console.log('\nMenu lateral agrupado e busca (Passo 51)');
+    await teste('grupos do menu têm as 17 abas, sem duplicar nem perder nenhuma', function () {
+        const grupos = lerEstado('GRUPOS_MENU');
+        igual(grupos.length, 2, 'quantidade de grupos');
+        igual(grupos[0].nome, 'Vendas', 'primeiro grupo');
+        igual(grupos[1].nome, 'Administração', 'segundo grupo');
+        igual(JSON.stringify(grupos[0].abas), JSON.stringify([
+            'inicio', 'vendas', 'balcao', 'pedidos', 'agenda', 'clientes',
+            'orcamentos', 'catalogo', 'calculadoras', 'calculadora'
+        ]), 'abas de Vendas');
+        igual(JSON.stringify(grupos[1].abas), JSON.stringify([
+            'saidas', 'fiados', 'contas', 'fornecedores', 'relatorios', 'caixa', 'ajustes'
+        ]), 'abas de Administração');
+        const todas = grupos.reduce(function (acc, grupo) { return acc.concat(grupo.abas); }, []);
+        igual(todas.length, 17, 'total de abas agrupadas');
+        igual(new Set(todas).size, 17, 'abas sem duplicar');
+        igual(JSON.stringify(todas.slice().sort()),
+            JSON.stringify(Object.keys(lerEstado('PAGINAS')).sort()),
+            'grupos cobrem exatamente as páginas');
+        const ordemMenu = Array.from(html.matchAll(/data-aba="([^"]+)"/g)).map(function (m) { return m[1]; });
+        igual(JSON.stringify(ordemMenu), JSON.stringify(todas), 'ordem das abas no HTML');
+    });
+    await teste('busca do menu ignora maiúsculas e acentos', function () {
+        igual(JSON.stringify(app.filtrarGruposMenu('orcamentos')),
+            JSON.stringify([{ id: 'vendas', nome: 'Vendas', abas: ['orcamentos'] }]),
+            'orcamentos encontra Orçamentos');
+        igual(app.primeiraAbaBuscaMenu('precificacao'), 'calculadoras',
+            'precificacao encontra Precificação');
+        igual(app.primeiraAbaBuscaMenu('ORÇAMENTOS'), 'orcamentos',
+            'busca em maiúsculas com acento');
+        igual(app.primeiraAbaBuscaMenu('relatorios'), 'relatorios',
+            'relatorios encontra Relatórios');
+        igual(app.primeiraAbaBuscaMenu('caixa'), 'caixa', 'caixa encontra Caixa do dia');
+    });
+    await teste('busca do menu oculta grupo vazio e informa quando nada encontra', function () {
+        const soAdmin = app.filtrarGruposMenu('ajustes');
+        igual(soAdmin.length, 1, 'só o grupo com resultado permanece');
+        igual(soAdmin[0].id, 'administracao', 'grupo com Ajustes');
+        igual(app.filtrarGruposMenu('xyz-sem-aba').length, 0, 'busca sem resultado');
+        igual(app.primeiraAbaBuscaMenu('xyz-sem-aba'), null, 'sem primeira aba');
+        afirmar(html.indexOf('placeholder="Buscar aba..."') !== -1, 'campo de busca deve existir');
+        afirmar(html.indexOf('id="btnLimparBuscaMenu"') !== -1, 'botão de limpar busca deve existir');
+        afirmar(html.indexOf('Nenhuma aba encontrada') !== -1, 'mensagem sem resultado deve existir');
+        afirmar(html.indexOf('data-grupo-cabecalho="vendas"') !== -1, 'cabeçalho Vendas deve existir');
+        afirmar(html.indexOf('data-grupo-cabecalho="administracao"') !== -1, 'cabeçalho Administração deve existir');
+        afirmar(html.indexOf('aria-expanded="true"') !== -1, 'grupo aberto deve anunciar aria-expanded');
+        afirmar(html.indexOf('aria-expanded="false"') !== -1, 'grupo fechado deve anunciar aria-expanded');
+    });
+    await teste('Enter da busca abre a primeira aba visível encontrada', function () {
+        igual(app.primeiraAbaBuscaMenu('calc'), 'calculadora', 'primeira aba para calc');
+        igual(app.primeiraAbaBuscaMenu('fornecedores'), 'fornecedores', 'primeira aba em Administração');
+        afirmar(html.indexOf('onkeydown="teclaBuscaMenu(event)"') !== -1,
+            'campo de busca deve tratar Enter');
     });
 
     console.log('\nResultado: ' + aprovados + ' aprovado(s), ' + falhados + ' falhado(s).');

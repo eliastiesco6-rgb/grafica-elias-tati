@@ -85,6 +85,24 @@
             ajustes: 'Ajustes'
         };
 
+        // Passo 51: organização visual do menu lateral. Os IDs das abas e das
+        // páginas continuam os mesmos; só muda o agrupamento na barra lateral.
+        const GRUPOS_MENU = [
+            { id: 'vendas', nome: 'Vendas', abas: ['inicio', 'vendas', 'balcao', 'pedidos', 'agenda', 'clientes', 'orcamentos', 'catalogo', 'calculadoras', 'calculadora'] },
+            { id: 'administracao', nome: 'Administração', abas: ['saidas', 'fiados', 'contas', 'fornecedores', 'relatorios', 'caixa', 'ajustes'] }
+        ];
+        const ROTULOS_MENU = {
+            inicio: 'Início', vendas: 'Vendas', balcao: 'Balcão', pedidos: 'Pedidos',
+            agenda: 'Agenda', clientes: 'Clientes', orcamentos: 'Orçamentos',
+            catalogo: 'Catálogo', calculadoras: 'Precificação', calculadora: 'Calculadora',
+            saidas: 'Saídas', fiados: 'Fiados', contas: 'Contas',
+            fornecedores: 'Fornecedores', relatorios: 'Relatórios',
+            caixa: 'Caixa do dia', ajustes: 'Ajustes'
+        };
+        let gruposMenuAbertos = { vendas: true, administracao: false };
+        let gruposMenuInicializados = false;
+        let buscaMenuTxt = '';
+
         // ---------- ESTADO ----------
         let vendasMes = [], saidasMes = [];
         let vendasHoje = [], saidasHoje = [];
@@ -456,6 +474,111 @@
         }
 
         // ---------- MENU LATERAL E PÁGINAS ----------
+        function normalizarTextoMenu(texto) {
+            return String(texto == null ? '' : texto)
+                .normalize('NFD')
+                .replace(/[\u0300-\u036f]/g, '')
+                .toLowerCase()
+                .trim();
+        }
+
+        function filtrarGruposMenu(busca) {
+            var termo = normalizarTextoMenu(busca);
+            return GRUPOS_MENU.map(function (grupo) {
+                var abas = grupo.abas.filter(function (aba) {
+                    if (!termo) return true;
+                    return normalizarTextoMenu(ROTULOS_MENU[aba]).indexOf(termo) !== -1 ||
+                        normalizarTextoMenu(PAGINAS[aba]).indexOf(termo) !== -1;
+                });
+                return { id: grupo.id, nome: grupo.nome, abas: abas };
+            }).filter(function (grupo) { return grupo.abas.length > 0; });
+        }
+
+        function primeiraAbaBuscaMenu(busca) {
+            var grupos = filtrarGruposMenu(busca);
+            return grupos.length && grupos[0].abas.length ? grupos[0].abas[0] : null;
+        }
+
+        function grupoDaAbaMenu(aba) {
+            for (var i = 0; i < GRUPOS_MENU.length; i++) {
+                if (GRUPOS_MENU[i].abas.indexOf(aba) !== -1) return GRUPOS_MENU[i].id;
+            }
+            return null;
+        }
+
+        function renderMenuLateral() {
+            if (!document.querySelectorAll) return;
+            var buscando = normalizarTextoMenu(buscaMenuTxt).length > 0;
+            var filtrados = filtrarGruposMenu(buscaMenuTxt);
+            var visiveisPorGrupo = {};
+            filtrados.forEach(function (grupo) { visiveisPorGrupo[grupo.id] = grupo.abas; });
+
+            Array.prototype.forEach.call(document.querySelectorAll('[data-grupo-menu]'), function (secao) {
+                var grupoId = secao.dataset.grupoMenu;
+                var temResultado = Object.prototype.hasOwnProperty.call(visiveisPorGrupo, grupoId);
+                secao.classList.toggle('hidden-app', buscando && !temResultado);
+            });
+            Array.prototype.forEach.call(document.querySelectorAll('[data-grupo-lista]'), function (lista) {
+                var grupoId = lista.dataset.grupoLista;
+                var aberto = buscando
+                    ? Object.prototype.hasOwnProperty.call(visiveisPorGrupo, grupoId)
+                    : !!gruposMenuAbertos[grupoId];
+                lista.classList.toggle('hidden-app', !aberto);
+            });
+            Array.prototype.forEach.call(document.querySelectorAll('[data-grupo-cabecalho]'), function (cabecalho) {
+                var grupoId = cabecalho.dataset.grupoCabecalho;
+                var aberto = buscando
+                    ? Object.prototype.hasOwnProperty.call(visiveisPorGrupo, grupoId)
+                    : !!gruposMenuAbertos[grupoId];
+                cabecalho.setAttribute('aria-expanded', aberto ? 'true' : 'false');
+            });
+            Array.prototype.forEach.call(document.querySelectorAll('#menuLateral .nav-item'), function (botao) {
+                var aba = botao.dataset.aba;
+                var grupoId = grupoDaAbaMenu(aba);
+                var visivel = !buscando ||
+                    (visiveisPorGrupo[grupoId] && visiveisPorGrupo[grupoId].indexOf(aba) !== -1);
+                botao.classList.toggle('hidden-app', !visivel);
+            });
+
+            var semResultados = document.getElementById('menuSemResultados');
+            if (semResultados) semResultados.classList.toggle('hidden-app', !(buscando && filtrados.length === 0));
+            var btnLimpar = document.getElementById('btnLimparBuscaMenu');
+            if (btnLimpar) btnLimpar.classList.toggle('hidden-app', !buscaMenuTxt);
+        }
+
+        function filtrarMenuLateral(valor) {
+            buscaMenuTxt = String(valor == null ? '' : valor);
+            renderMenuLateral();
+        }
+
+        function limparBuscaMenu() {
+            buscaMenuTxt = '';
+            var campo = document.getElementById('buscaMenu');
+            if (campo) {
+                campo.value = '';
+                campo.focus();
+            }
+            renderMenuLateral();
+        }
+
+        function alternarGrupoMenu(grupoId) {
+            if (!Object.prototype.hasOwnProperty.call(gruposMenuAbertos, grupoId)) return;
+            gruposMenuAbertos[grupoId] = !gruposMenuAbertos[grupoId];
+            renderMenuLateral();
+        }
+
+        function teclaBuscaMenu(event) {
+            if (!event || event.key !== 'Enter') return;
+            event.preventDefault();
+            var aba = primeiraAbaBuscaMenu(buscaMenuTxt);
+            if (!aba) return;
+            buscaMenuTxt = '';
+            var campo = document.getElementById('buscaMenu');
+            if (campo) campo.value = '';
+            renderMenuLateral();
+            trocarAba(aba);
+        }
+
         function abrirMenu() {
             document.getElementById('sidebar').classList.add('aberto');
             document.getElementById('overlayMenu').classList.remove('hidden-app');
@@ -469,6 +592,16 @@
         function trocarAba(aba, semFechar) {
             if (!Object.prototype.hasOwnProperty.call(PAGINAS, aba)) aba = 'inicio';
             abaAtual = aba;
+            var grupoAtivo = grupoDaAbaMenu(aba);
+            if (!gruposMenuInicializados) {
+                gruposMenuAbertos = { vendas: false, administracao: false };
+                gruposMenuInicializados = true;
+            }
+            if (grupoAtivo) gruposMenuAbertos[grupoAtivo] = true;
+            buscaMenuTxt = '';
+            var campoBuscaMenu = document.getElementById('buscaMenu');
+            if (campoBuscaMenu) campoBuscaMenu.value = '';
+            renderMenuLateral();
             Object.keys(PAGINAS).forEach(function (a) {
                 document.getElementById('aba-' + a).classList.toggle('hidden-app', a !== aba);
             });

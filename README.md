@@ -100,7 +100,7 @@ e sincronizam com a nuvem quando a conexão volta.
   e fechamento de caixa, com autor e data.
 - **Ajustes:** temas azul/roxo/preto, opção para ativar ou desativar as
   animações, taxa de atualização atual do aparelho, instalação do app,
-  versão visível (Passo 50), lixeira/auditoria e backup completo em JSON
+  versão visível (Passo 51), lixeira/auditoria e backup completo em JSON
   com conferência de integridade e lembrete do último backup gerado.
 
 ## Visual e animações
@@ -141,10 +141,13 @@ desligadas.
 ## Como usar
 
 1. Abra o app e entre com o e-mail e a senha da gráfica.
-2. Use o menu: Início, Vendas, Balcão, Saídas, Fiados, Pedidos, Agenda,
-   Contas, Clientes, Fornecedores, Orçamentos, Catálogo, Precificação,
-   Calculadora, Relatórios, Caixa do dia e Ajustes. No celular, o menu abre pelos
-   três tracinhos no topo.
+2. Use o menu lateral, organizado em **Vendas** (Início, Vendas, Balcão,
+   Pedidos, Agenda, Clientes, Orçamentos, Catálogo, Precificação e
+   Calculadora) e **Administração** (Saídas, Fiados, Contas, Fornecedores,
+   Relatórios, Caixa do dia e Ajustes). Os grupos podem ser recolhidos ou
+   expandidos pelo cabeçalho e a busca **Buscar aba...** filtra pelo nome,
+   ignorando maiúsculas e acentos; Enter abre a primeira aba encontrada. No
+   celular, o menu abre pelos três tracinhos no topo.
 3. Para instalar no celular como aplicativo, abra Ajustes e toque em
    Instalar app (ou use a opção "Adicionar à tela inicial" do navegador).
 
@@ -171,12 +174,12 @@ desligadas.
      lixeira.
 - `sw.js` — service worker: deixa o app abrir offline e mais rápido,
   guardando no cache todos os scripts acima.
-- `testes.js` — testes automáticos do Passo 50. Não é carregado pelo
+- `testes.js` — testes automáticos do Passo 51. Não é carregado pelo
   `index.html` nem entra no cache do PWA; serve só para conferir o código
   no computador, com `node testes.js`.
 - `manifest.json`, `icon-192.png`, `icon-512.png` — instalação como app.
 
-## Desempenho, crescimento e testes (Passos 47–50)
+## Desempenho, crescimento e testes (Passos 47–51)
 
 - **Paginação visual:** vendas e saídas do mês, pedidos, orçamentos
   salvos, contas, clientes, fornecedores, compras, fechamentos salvos,
@@ -208,7 +211,7 @@ desligadas.
   coleções ficarem grandes demais para carregar inteiras, o passo futuro
   é busca/consulta no servidor por período/status, sem esconder registro
   aberto ou antigo importante.
-- **Testes automáticos (Passo 50):** na raiz do repositório, rode
+- **Testes automáticos (Passo 51):** na raiz do repositório, rode
   `node testes.js`. Não precisa instalar nada; a saída mostra cada teste
   em português, a contagem de aprovados/falhados e retorna erro se algo
   falhar. Os testes carregam os oito scripts reais na ordem do
@@ -221,7 +224,9 @@ desligadas.
   aviso), paginação de 50 com busca de item antigo, escutas sob demanda
   com logout, o cálculo do relatório de gestão e a calculadora comum
   (operações encadeadas, decimal, percentual, sinal, apagar/limpar,
-  divisão por zero e presença/renomeação das abas).
+  divisão por zero e presença/renomeação das abas) e o menu lateral do
+  Passo 51 (17 abas agrupadas sem duplicar/perder, busca sem acento, grupo
+  vazio oculto, sem resultado e primeira aba do Enter).
 - **Limitações restantes:** as coleções operacionais citadas acima ainda
   são carregadas inteiras porque alimentam alertas, saldos, estoque,
   autocomplete e balcão; a paginação limita o desenho da tela, não essa
@@ -484,6 +489,16 @@ desligadas.
   deve mostrar Passo 50), conferir **Precificação** com os valores de
   antes e fazer contas encadeadas, com vírgula e percentual na
   **Calculadora**, no celular e no PC.
+- **Passo 51:** a barra lateral foi organizada em dois grupos recolhíveis,
+  **Vendas** e **Administração**, mantendo as 17 abas, os IDs internos, as
+  páginas e os dados. O grupo da aba ativa abre automaticamente e a busca
+  **Buscar aba...** no topo filtra pelo nome ignorando maiúsculas e acentos,
+  mostra resultados mesmo em grupo recolhido, avisa **Nenhuma aba
+  encontrada** quando não há resultado e abre a primeira aba encontrada ao
+  pressionar Enter. Não altera Firebase, regras, dados, temas ou manifestos.
+  Para testar: atualizar (Ajustes deve mostrar Passo 51), recolher/expandir
+  os dois grupos, buscar `orcamentos` e `precificacao`, limpar a busca e
+  conferir no PC e no menu do celular.
 
 ## Revisão final do Passo 42
 
