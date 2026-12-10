@@ -717,6 +717,24 @@
             }
             .lista-item-card .lista-item-botoes { flex: 1 1 14rem; }
         }
+        /* Passo 50: calculadora comum, sempre dentro da largura da tela */
+        #aba-calculadora { min-width: 0; max-width: 100%; }
+        .calculadora-comum { width: 100%; max-width: 28rem; margin-inline: auto; min-width: 0; }
+        .calculadora-visor { min-width: 0; overflow: hidden; }
+        .calculadora-expressao,
+        .calculadora-resultado { max-width: 100%; overflow-x: auto; white-space: nowrap; scrollbar-width: none; }
+        .calculadora-expressao::-webkit-scrollbar,
+        .calculadora-resultado::-webkit-scrollbar { display: none; }
+        .calculadora-teclado { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .65rem; }
+        .calculadora-tecla {
+            min-width: 0; min-height: 3.75rem; padding: .75rem .25rem;
+            border-radius: 1rem; font-size: 1.2rem; font-weight: 800; line-height: 1;
+        }
+        .calculadora-tecla:focus-visible { outline: 3px solid currentColor; outline-offset: 2px; }
+        @media (max-width: 380px) {
+            .calculadora-teclado { gap: .5rem; }
+            .calculadora-tecla { min-height: 3.35rem; font-size: 1.05rem; }
+        }
     </style>
 </head>
 <body class="theme-bg-marinho theme-accent-azul min-h-screen font-sans transition-colors duration-200">
@@ -779,7 +797,8 @@
                 <button type="button" data-aba="fornecedores" onclick="trocarAba('fornecedores')" class="nav-item"><i class="fa-solid fa-truck"></i> Fornecedores</button>
                 <button type="button" data-aba="orcamentos" onclick="trocarAba('orcamentos')" class="nav-item"><i class="fa-solid fa-file-invoice-dollar"></i> Orçamentos</button>
                 <button type="button" data-aba="catalogo" onclick="trocarAba('catalogo')" class="nav-item"><i class="fa-solid fa-boxes-stacked"></i> Catálogo</button>
-                <button type="button" data-aba="calculadoras" onclick="trocarAba('calculadoras')" class="nav-item"><i class="fa-solid fa-calculator"></i> Calculadoras</button>
+                <button type="button" data-aba="calculadoras" onclick="trocarAba('calculadoras')" class="nav-item"><i class="fa-solid fa-tags"></i> Precificação</button>
+                <button type="button" data-aba="calculadora" onclick="trocarAba('calculadora')" class="nav-item"><i class="fa-solid fa-calculator"></i> Calculadora</button>
                 <button type="button" data-aba="relatorios" onclick="trocarAba('relatorios')" class="nav-item"><i class="fa-solid fa-chart-column"></i> Relatórios</button>
                 <button type="button" data-aba="caixa"   onclick="trocarAba('caixa')"   class="nav-item"><i class="fa-solid fa-vault"></i> Caixa do dia</button>
                 <button type="button" data-aba="ajustes" onclick="trocarAba('ajustes')" class="nav-item"><i class="fa-solid fa-gear"></i> Ajustes</button>
@@ -1681,10 +1700,10 @@
 
                 </div>
 
-                <!-- ============ PÁGINA: CALCULADORAS ============ -->
+                <!-- ============ PÁGINA: PRECIFICAÇÃO ============ -->
                 <div id="aba-calculadoras" class="hidden-app space-y-5">
                     <div class="hidden md:block">
-                        <h2 class="text-2xl font-black tracking-tight">Calculadoras</h2>
+                        <h2 class="text-2xl font-black tracking-tight">Precificação</h2>
                         <p class="text-xs text-subtle font-medium">Custo real, margem e preço sugerido para serviços da gráfica</p>
                     </div>
 
@@ -1832,6 +1851,49 @@
                     </section>
                 </div>
 
+                <!-- ============ PÁGINA: CALCULADORA COMUM (Passo 50) ============ -->
+                <div id="aba-calculadora" class="hidden-app space-y-5">
+                    <div class="hidden md:block">
+                        <h2 class="text-2xl font-black tracking-tight">Calculadora</h2>
+                        <p class="text-xs text-subtle font-medium">Calculadora comum para contas rápidas</p>
+                    </div>
+
+                    <section class="calculadora-comum card-bg p-4 sm:p-5 rounded-2xl shadow-sm border space-y-4" aria-label="Calculadora comum">
+                        <div class="calculadora-visor input-bg border rounded-2xl px-4 py-4 text-right" aria-live="polite">
+                            <div id="calculadoraExpressao" class="calculadora-expressao min-h-5 text-sm font-bold text-subtle">&nbsp;</div>
+                            <div id="calculadoraResultado" class="calculadora-resultado mt-1 text-4xl sm:text-5xl font-black font-mono tracking-tight">0</div>
+                        </div>
+
+                        <div class="calculadora-teclado">
+                            <button type="button" class="calculadora-tecla input-bg border" onclick="teclaCalculadoraComum('clear')" aria-label="Limpar tudo">C</button>
+                            <button type="button" class="calculadora-tecla input-bg border" onclick="teclaCalculadoraComum('backspace')" aria-label="Apagar último dígito"><i class="fa-solid fa-delete-left" aria-hidden="true"></i></button>
+                            <button type="button" class="calculadora-tecla input-bg border" onclick="teclaCalculadoraComum('%')" aria-label="Percentual">%</button>
+                            <button type="button" class="calculadora-tecla accent-bg text-white" onclick="teclaCalculadoraComum('/')" aria-label="Dividir">÷</button>
+
+                            <button type="button" class="calculadora-tecla input-bg border" onclick="teclaCalculadoraComum('7')">7</button>
+                            <button type="button" class="calculadora-tecla input-bg border" onclick="teclaCalculadoraComum('8')">8</button>
+                            <button type="button" class="calculadora-tecla input-bg border" onclick="teclaCalculadoraComum('9')">9</button>
+                            <button type="button" class="calculadora-tecla accent-bg text-white" onclick="teclaCalculadoraComum('*')" aria-label="Multiplicar">×</button>
+
+                            <button type="button" class="calculadora-tecla input-bg border" onclick="teclaCalculadoraComum('4')">4</button>
+                            <button type="button" class="calculadora-tecla input-bg border" onclick="teclaCalculadoraComum('5')">5</button>
+                            <button type="button" class="calculadora-tecla input-bg border" onclick="teclaCalculadoraComum('6')">6</button>
+                            <button type="button" class="calculadora-tecla accent-bg text-white" onclick="teclaCalculadoraComum('-')" aria-label="Subtrair">−</button>
+
+                            <button type="button" class="calculadora-tecla input-bg border" onclick="teclaCalculadoraComum('1')">1</button>
+                            <button type="button" class="calculadora-tecla input-bg border" onclick="teclaCalculadoraComum('2')">2</button>
+                            <button type="button" class="calculadora-tecla input-bg border" onclick="teclaCalculadoraComum('3')">3</button>
+                            <button type="button" class="calculadora-tecla accent-bg text-white" onclick="teclaCalculadoraComum('+')" aria-label="Somar">+</button>
+
+                            <button type="button" class="calculadora-tecla input-bg border" onclick="teclaCalculadoraComum('+/-')" aria-label="Trocar sinal">+/−</button>
+                            <button type="button" class="calculadora-tecla input-bg border" onclick="teclaCalculadoraComum('0')">0</button>
+                            <button type="button" class="calculadora-tecla input-bg border" onclick="teclaCalculadoraComum(',')" aria-label="Vírgula decimal">,</button>
+                            <button type="button" class="calculadora-tecla accent-bg text-white" onclick="teclaCalculadoraComum('=')" aria-label="Igual">=</button>
+                        </div>
+                        <p class="text-[11px] text-subtle text-center">No computador, você também pode usar o teclado físico nesta aba.</p>
+                    </section>
+                </div>
+
 <!-- ============ PÁGINA: RELATÓRIOS (Passo 41) ============ -->
                 <div id="aba-relatorios" class="hidden-app space-y-5">
                     <div class="hidden md:block">
@@ -1911,7 +1973,7 @@
                     <div class="hidden md:block">
                         <h2 class="text-2xl font-black tracking-tight">Ajustes</h2>
                         <p class="text-xs text-subtle">Aparência, instalação, conta, lixeira e auditoria</p>
-                        <p class="text-xs font-black accent-text">Versão do app: Passo 49</p>
+                        <p class="text-xs font-black accent-text">Versão do app: Passo 50</p>
                     </div>
 
                     <section class="card-bg p-5 rounded-2xl shadow-sm border space-y-4">
@@ -2076,13 +2138,13 @@
         </div>
     </div>
 
-    <script src="./base.js?v=54"></script>
-    <script src="./dados.js?v=54"></script>
-    <script src="./operacao.js?v=54"></script>
-    <script src="./vendas-catalogo.js?v=54"></script>
-    <script src="./recibos-saidas.js?v=54"></script>
-    <script src="./render-backup.js?v=54"></script>
-    <script src="./caixa-balcao.js?v=54"></script>
-    <script src="./app.js?v=54"></script>
+    <script src="./base.js?v=55"></script>
+    <script src="./dados.js?v=55"></script>
+    <script src="./operacao.js?v=55"></script>
+    <script src="./vendas-catalogo.js?v=55"></script>
+    <script src="./recibos-saidas.js?v=55"></script>
+    <script src="./render-backup.js?v=55"></script>
+    <script src="./caixa-balcao.js?v=55"></script>
+    <script src="./app.js?v=55"></script>
 </body>
 </html>

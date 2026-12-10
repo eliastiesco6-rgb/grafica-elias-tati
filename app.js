@@ -381,6 +381,219 @@
             aplicarTipoCalculadora();
         }
 
+        // ---------- CALCULADORA COMUM (Passo 50) ----------
+        // Estado e regras separados da tela para poderem ser testados em
+        // testes.js. Não usa eval: cada operação é calculada explicitamente,
+        // da esquerda para a direita, como numa calculadora comum simples.
+        function criarEstadoCalculadoraComum() {
+            return {
+                atual: '0',
+                anterior: null,
+                operador: null,
+                aguardando: false,
+                temOperandoAtual: true,
+                expressao: '',
+                erro: false
+            };
+        }
+        var calculadoraComumEstado = criarEstadoCalculadoraComum();
+
+        function simboloOperadorCalculadoraComum(operador) {
+            if (operador === '/') return '÷';
+            if (operador === '*') return '×';
+            if (operador === '-') return '−';
+            return operador || '';
+        }
+        function formatarNumeroCalculadoraComum(valor) {
+            var texto = String(valor == null ? '0' : valor);
+            if (texto === 'Erro') return texto;
+            if (/e/i.test(texto)) {
+                var numeroExp = Number(texto);
+                if (!isFinite(numeroExp)) return 'Erro';
+                texto = numeroExp.toFixed(12).replace(/\.?0+$/, '');
+                if (texto === '-0' || texto === '') texto = '0';
+            }
+            var negativo = texto.charAt(0) === '-';
+            if (negativo) texto = texto.slice(1);
+            var partes = texto.split('.');
+            var inteiro = (partes[0] || '0').replace(/^0+(?=\d)/, '');
+            inteiro = inteiro.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+            var resultado = (negativo ? '-' : '') + inteiro;
+            if (partes.length > 1) resultado += ',' + partes[1];
+            return resultado;
+        }
+        function textoNumeroCalculadoraComum(numero) {
+            var normalizado = Number(Number(numero).toPrecision(12));
+            if (Object.is(normalizado, -0)) normalizado = 0;
+            if (normalizado !== 0 && Math.abs(normalizado) < 0.0000000001) {
+                return normalizado.toFixed(12).replace(/\.?0+$/, '');
+            }
+            return String(normalizado);
+        }
+        function marcarErroCalculadoraComum(estado, mensagem) {
+            estado.atual = 'Erro';
+            estado.anterior = null;
+            estado.operador = null;
+            estado.aguardando = true;
+            estado.temOperandoAtual = false;
+            estado.expressao = mensagem;
+            estado.erro = true;
+            return estado;
+        }
+        function calcularOperacaoCalculadoraComum(anterior, operador, atual) {
+            var resultado;
+            if (operador === '+') resultado = anterior + atual;
+            else if (operador === '-') resultado = anterior - atual;
+            else if (operador === '*') resultado = anterior * atual;
+            else if (operador === '/') {
+                if (atual === 0) return { erro: 'Não é possível dividir por zero' };
+                resultado = anterior / atual;
+            } else return { erro: 'Operação inválida' };
+            if (!isFinite(resultado) || Math.abs(resultado) >= 1e15) {
+                return { erro: 'Número muito grande' };
+            }
+            return { valor: Number(Number(resultado).toPrecision(12)) };
+        }
+        function aplicarTeclaCalculadoraComum(estado, tecla) {
+            tecla = String(tecla);
+            if (tecla === 'clear') {
+                var limpo = criarEstadoCalculadoraComum();
+                Object.keys(limpo).forEach(function (chave) { estado[chave] = limpo[chave]; });
+                return estado;
+            }
+            if (estado.erro) {
+                if (/^[0-9,]$/.test(tecla) || tecla === 'backspace') {
+                    aplicarTeclaCalculadoraComum(estado, 'clear');
+                    if (tecla === 'backspace') return estado;
+                } else return estado;
+            }
+
+            if (/^[0-9]$/.test(tecla)) {
+                if (estado.aguardando) {
+                    estado.atual = tecla;
+                    estado.aguardando = false;
+                } else if (estado.atual === '0') estado.atual = tecla;
+                else if (estado.atual === '-0') estado.atual = '-' + tecla;
+                else if (estado.atual.replace(/[^0-9]/g, '').length < 15) estado.atual += tecla;
+                estado.temOperandoAtual = true;
+                return estado;
+            }
+            if (tecla === ',' || tecla === '.') {
+                if (estado.aguardando) {
+                    estado.atual = '0.';
+                    estado.aguardando = false;
+                } else if (estado.atual.indexOf('.') === -1) estado.atual += '.';
+                estado.temOperandoAtual = true;
+                return estado;
+            }
+            if (tecla === 'backspace') {
+                if (estado.aguardando) return estado;
+                estado.atual = estado.atual.slice(0, -1);
+                if (estado.atual === '' || estado.atual === '-') estado.atual = '0';
+                estado.temOperandoAtual = true;
+                return estado;
+            }
+            if (tecla === '+/-') {
+                if (Number(estado.atual) !== 0) {
+                    estado.atual = estado.atual.charAt(0) === '-'
+                        ? estado.atual.slice(1)
+                        : '-' + estado.atual;
+                }
+                estado.temOperandoAtual = true;
+                return estado;
+            }
+            if (tecla === '%') {
+                var valorPercentual = Number(estado.atual);
+                var convertido;
+                if ((estado.operador === '+' || estado.operador === '-') && estado.anterior !== null) {
+                    convertido = estado.anterior * valorPercentual / 100;
+                } else {
+                    convertido = valorPercentual / 100;
+                    if (estado.operador === null) {
+                        estado.expressao = formatarNumeroCalculadoraComum(estado.atual) + '%';
+                    }
+                }
+                if (!isFinite(convertido) || Math.abs(convertido) >= 1e15) {
+                    return marcarErroCalculadoraComum(estado, 'Número muito grande');
+                }
+                estado.atual = textoNumeroCalculadoraComum(convertido);
+                estado.aguardando = true;
+                estado.temOperandoAtual = true;
+                return estado;
+            }
+            if (['+', '-', '*', '/'].indexOf(tecla) !== -1) {
+                var atualOperador = Number(estado.atual);
+                if (estado.anterior !== null && estado.operador && estado.temOperandoAtual) {
+                    var parcial = calcularOperacaoCalculadoraComum(
+                        estado.anterior, estado.operador, atualOperador);
+                    if (parcial.erro) return marcarErroCalculadoraComum(estado, parcial.erro);
+                    estado.anterior = parcial.valor;
+                    estado.atual = textoNumeroCalculadoraComum(parcial.valor);
+                } else if (estado.anterior === null || !estado.operador) {
+                    estado.anterior = atualOperador;
+                }
+                estado.operador = tecla;
+                estado.aguardando = true;
+                estado.temOperandoAtual = false;
+                estado.expressao = formatarNumeroCalculadoraComum(textoNumeroCalculadoraComum(estado.anterior)) +
+                    ' ' + simboloOperadorCalculadoraComum(tecla);
+                return estado;
+            }
+            if (tecla === '=') {
+                if (estado.anterior === null || !estado.operador) return estado;
+                var atualIgual = Number(estado.atual);
+                var conta = calcularOperacaoCalculadoraComum(
+                    estado.anterior, estado.operador, atualIgual);
+                if (conta.erro) return marcarErroCalculadoraComum(estado, conta.erro);
+                estado.expressao = formatarNumeroCalculadoraComum(textoNumeroCalculadoraComum(estado.anterior)) +
+                    ' ' + simboloOperadorCalculadoraComum(estado.operador) + ' ' +
+                    formatarNumeroCalculadoraComum(estado.atual) + ' =';
+                estado.atual = textoNumeroCalculadoraComum(conta.valor);
+                estado.anterior = null;
+                estado.operador = null;
+                estado.aguardando = true;
+                estado.temOperandoAtual = true;
+                return estado;
+            }
+            return estado;
+        }
+        function renderCalculadoraComum() {
+            var expressaoEl = document.getElementById('calculadoraExpressao');
+            var resultadoEl = document.getElementById('calculadoraResultado');
+            if (!expressaoEl || !resultadoEl) return;
+            expressaoEl.textContent = calculadoraComumEstado.expressao || '\u00a0';
+            resultadoEl.textContent = formatarNumeroCalculadoraComum(calculadoraComumEstado.atual);
+            resultadoEl.style.color = calculadoraComumEstado.erro ? '#dc2626' : '';
+            resultadoEl.scrollLeft = resultadoEl.scrollWidth;
+            expressaoEl.scrollLeft = expressaoEl.scrollWidth;
+        }
+        function teclaCalculadoraComum(tecla) {
+            aplicarTeclaCalculadoraComum(calculadoraComumEstado, tecla);
+            renderCalculadoraComum();
+        }
+        function teclaTecladoCalculadoraComum(chave) {
+            if (/^[0-9]$/.test(chave)) return chave;
+            if (chave === ',' || chave === '.') return ',';
+            if (['+', '-', '*', '/', '%'].indexOf(chave) !== -1) return chave;
+            if (chave === 'Enter' || chave === '=') return '=';
+            if (chave === 'Backspace') return 'backspace';
+            if (chave === 'Escape' || chave === 'Delete') return 'clear';
+            return null;
+        }
+        document.addEventListener('keydown', function (e) {
+            if (abaAtual !== 'calculadora' || e.ctrlKey || e.metaKey || e.altKey) return;
+            var telaApp = document.getElementById('telaApp');
+            if (telaApp && telaApp.classList.contains('hidden-app')) return;
+            var alvo = e.target;
+            var nomeAlvo = alvo && alvo.tagName ? String(alvo.tagName).toLowerCase() : '';
+            if (nomeAlvo === 'input' || nomeAlvo === 'textarea' || nomeAlvo === 'select' ||
+                (alvo && alvo.isContentEditable)) return;
+            var tecla = teclaTecladoCalculadoraComum(e.key);
+            if (!tecla) return;
+            e.preventDefault();
+            teclaCalculadoraComum(tecla);
+        });
+
         // ---------- PASSO 42: EXPORTAÇÕES, METAS, AUDITORIA E LIXEIRA ----------
         // Coleções novas: metas (documento YYYY-MM), auditoria e lixeira.
         // Exclusões normais gravam snapshot + auditoria + exclusão no mesmo

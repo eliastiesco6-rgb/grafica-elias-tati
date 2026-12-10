@@ -1,4 +1,4 @@
-// Testes automáticos da Gráfica e Papelaria Elias & Tati (Passo 49).
+// Testes automáticos da Gráfica e Papelaria Elias & Tati (Passo 50).
 //
 // Como rodar, na raiz do repositório:
 //   node testes.js
@@ -585,6 +585,85 @@ async function executarTestes() {
         igual(relatorio.saidasCent, 5001, 'saídas');
         igual(relatorio.resultadoCent, 14000, 'resultado');
         igual(relatorio.fiadoAbertoCent, 8000, 'fiado em aberto: 60 + 20');
+    });
+
+    console.log('\nPrecificação e calculadora comum (Passo 50)');
+    function teclasCalculadoraComum(teclas) {
+        const estado = app.criarEstadoCalculadoraComum();
+        teclas.forEach(function (tecla) { app.aplicarTeclaCalculadoraComum(estado, tecla); });
+        return estado;
+    }
+    await teste('aba antiga vira Precificação e nova Calculadora vem logo depois', function () {
+        const paginas = lerEstado('PAGINAS');
+        igual(paginas.calculadoras, 'Precificação', 'rótulo da aba de custo/margem');
+        igual(paginas.calculadora, 'Calculadora', 'rótulo da calculadora comum');
+        afirmar(html.indexOf('data-aba="calculadoras"') !== -1, 'menu de Precificação deve existir');
+        afirmar(html.indexOf('data-aba="calculadora"') !== -1, 'menu da Calculadora deve existir');
+        afirmar(html.indexOf('id="aba-calculadoras"') !== -1, 'página de Precificação deve existir');
+        afirmar(html.indexOf('id="aba-calculadora"') !== -1, 'página da Calculadora deve existir');
+        afirmar(html.indexOf('> Precificação</button>') !== -1, 'menu deve dizer Precificação');
+        afirmar(html.indexOf('> Calculadora</button>') !== -1, 'menu deve dizer Calculadora');
+        afirmar(html.indexOf('> Calculadoras</button>') === -1, 'menu não deve manter Calculadoras');
+        afirmar(html.indexOf('data-aba="calculadoras"') < html.indexOf('data-aba="calculadora"'),
+            'Calculadora deve vir depois de Precificação no menu');
+    });
+    await teste('calculadora comum encadeia operações da esquerda para a direita', function () {
+        const estado = teclasCalculadoraComum(['2', '+', '3', '*', '4', '=']);
+        igual(app.formatarNumeroCalculadoraComum(estado.atual), '20', '2 + 3 × 4 encadeado');
+        igual(estado.expressao, '5 × 4 =', 'expressão final');
+        const divisao = teclasCalculadoraComum(['1', '0', '-', '4', '/', '2', '=']);
+        igual(app.formatarNumeroCalculadoraComum(divisao.atual), '3', '10 − 4 ÷ 2 encadeado');
+    });
+    await teste('calculadora comum aceita vírgula decimal sem erro de ponto flutuante visível', function () {
+        const estado = teclasCalculadoraComum(['1', ',', '5', '+', '2', ',', '2', '5', '=']);
+        igual(app.formatarNumeroCalculadoraComum(estado.atual), '3,75', '1,5 + 2,25');
+        const decimos = teclasCalculadoraComum(['0', ',', '1', '+', '0', ',', '2', '=']);
+        igual(app.formatarNumeroCalculadoraComum(decimos.atual), '0,3', '0,1 + 0,2');
+    });
+    await teste('percentual é previsível em soma, multiplicação e sozinho', function () {
+        igual(app.formatarNumeroCalculadoraComum(
+            teclasCalculadoraComum(['2', '0', '0', '+', '1', '0', '%', '=']).atual),
+            '220', '200 + 10%');
+        igual(app.formatarNumeroCalculadoraComum(
+            teclasCalculadoraComum(['2', '0', '0', '*', '1', '0', '%', '=']).atual),
+            '20', '200 × 10%');
+        igual(app.formatarNumeroCalculadoraComum(
+            teclasCalculadoraComum(['5', '0', '%']).atual),
+            '0,5', '50%');
+    });
+    await teste('troca de sinal funciona antes e depois do resultado', function () {
+        const estado = teclasCalculadoraComum(['5', '+/-', '+', '2', '=']);
+        igual(app.formatarNumeroCalculadoraComum(estado.atual), '-3', '-5 + 2');
+        app.aplicarTeclaCalculadoraComum(estado, '+/-');
+        igual(app.formatarNumeroCalculadoraComum(estado.atual), '3', 'sinal do resultado');
+    });
+    await teste('apagar remove o último dígito e C limpa a conta', function () {
+        const estado = teclasCalculadoraComum(['1', '2', ',', '3', 'backspace']);
+        igual(app.formatarNumeroCalculadoraComum(estado.atual), '12,', 'apagar decimal');
+        app.aplicarTeclaCalculadoraComum(estado, 'backspace');
+        igual(app.formatarNumeroCalculadoraComum(estado.atual), '12', 'apagar vírgula');
+        app.aplicarTeclaCalculadoraComum(estado, '+');
+        app.aplicarTeclaCalculadoraComum(estado, 'clear');
+        igual(estado.atual, '0', 'C volta para zero');
+        igual(estado.expressao, '', 'C limpa a expressão');
+        igual(estado.operador, null, 'C limpa o operador');
+    });
+    await teste('divisão por zero mostra erro claro e dígito recomeça', function () {
+        const estado = teclasCalculadoraComum(['8', '/', '0', '=']);
+        igual(estado.erro, true, 'estado de erro');
+        igual(estado.atual, 'Erro', 'visor de erro');
+        igual(estado.expressao, 'Não é possível dividir por zero', 'mensagem do erro');
+        app.aplicarTeclaCalculadoraComum(estado, '7');
+        igual(estado.erro, false, 'dígito limpa o erro');
+        igual(estado.atual, '7', 'nova conta após erro');
+    });
+    await teste('teclado físico é traduzido para as teclas da calculadora', function () {
+        igual(app.teclaTecladoCalculadoraComum('7'), '7', 'dígito');
+        igual(app.teclaTecladoCalculadoraComum('.'), ',', 'ponto vira vírgula');
+        igual(app.teclaTecladoCalculadoraComum('Enter'), '=', 'Enter confirma');
+        igual(app.teclaTecladoCalculadoraComum('Backspace'), 'backspace', 'Backspace apaga');
+        igual(app.teclaTecladoCalculadoraComum('Escape'), 'clear', 'Escape limpa');
+        igual(app.teclaTecladoCalculadoraComum('a'), null, 'letra é ignorada');
     });
 
     console.log('\nResultado: ' + aprovados + ' aprovado(s), ' + falhados + ' falhado(s).');

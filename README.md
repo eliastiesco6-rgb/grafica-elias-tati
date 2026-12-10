@@ -2,7 +2,8 @@
 
 Aplicativo web (PWA) para controlar vendas, modo balcão, saídas, fiados,
 pedidos, agenda de entregas, clientes, fornecedores, compras, orçamentos,
-catálogo, calculadoras de custo/margem, relatórios de gestão, metas,
+catálogo, precificação de custo/margem, calculadora comum, relatórios de
+gestão, metas,
 exportações, lixeira/auditoria e o caixa da
 Gráfica e
 Papelaria Elias & Tati.
@@ -56,13 +57,16 @@ e sincronizam com a nuvem quando a conexão volta.
   **Histórico de estoque** com as últimas movimentações de saldo. Se vender
   mais do que tem, o disponível fica em zero e a falta fica registrada no
   controle (saldo interno negativo) até a próxima entrada cobrir.
-- **Calculadoras:** custo e margem real para impressão por página, foto por
+- **Precificação:** custo e margem real para impressão por página, foto por
   tamanho, banner por m², adesivo, caneca, camiseta e aproveitamento de
   folha (com rotação opcional). Considera material por unidade, m² ou folha,
   tempo de produção, outros custos, entrega, desconto e taxa do cartão, e
   mostra custo total, preço sugerido pela margem desejada e lucro/margem real
   a partir de um preço de venda opcional. Os valores ficam só no aparelho e
   nenhum preço da loja vem preenchido.
+- **Calculadora:** calculadora comum para contas rápidas, com visor de
+  expressão/resultado, percentual, troca de sinal, apagar/limpar e suporte
+  ao teclado físico quando a aba está aberta. Não grava dados.
 - **Modo balcão:** venda rápida com busca no catálogo e nos produtos
   rápidos, carrinho com quantidades, desconto por quantidade, baixa de
   estoque controlado, pagamento em Pix/dinheiro/cartão/fiado (com cliente e
@@ -96,7 +100,7 @@ e sincronizam com a nuvem quando a conexão volta.
   e fechamento de caixa, com autor e data.
 - **Ajustes:** temas azul/roxo/preto, opção para ativar ou desativar as
   animações, taxa de atualização atual do aparelho, instalação do app,
-  versão visível (Passo 49), lixeira/auditoria e backup completo em JSON
+  versão visível (Passo 50), lixeira/auditoria e backup completo em JSON
   com conferência de integridade e lembrete do último backup gerado.
 
 ## Visual e animações
@@ -138,8 +142,8 @@ desligadas.
 
 1. Abra o app e entre com o e-mail e a senha da gráfica.
 2. Use o menu: Início, Vendas, Balcão, Saídas, Fiados, Pedidos, Agenda,
-   Contas, Clientes, Fornecedores, Orçamentos, Catálogo, Calculadoras,
-   Relatórios, Caixa do dia e Ajustes. No celular, o menu abre pelos
+   Contas, Clientes, Fornecedores, Orçamentos, Catálogo, Precificação,
+   Calculadora, Relatórios, Caixa do dia e Ajustes. No celular, o menu abre pelos
    três tracinhos no topo.
 3. Para instalar no celular como aplicativo, abra Ajustes e toque em
    Instalar app (ou use a opção "Adicionar à tela inicial" do navegador).
@@ -162,16 +166,17 @@ desligadas.
   6. `render-backup.js` — renderização das telas e backup/restauração.
   7. `caixa-balcao.js` — fechamento de caixa, cliques dinâmicos,
      relatórios, etiqueta de pedido e modo balcão.
-  8. `app.js` — temas, calculadoras, exportações, metas, auditoria e
+  8. `app.js` — temas, precificação, calculadora comum, exportações, metas,
+     auditoria e
      lixeira.
 - `sw.js` — service worker: deixa o app abrir offline e mais rápido,
   guardando no cache todos os scripts acima.
-- `testes.js` — testes automáticos do Passo 49. Não é carregado pelo
+- `testes.js` — testes automáticos do Passo 50. Não é carregado pelo
   `index.html` nem entra no cache do PWA; serve só para conferir o código
   no computador, com `node testes.js`.
 - `manifest.json`, `icon-192.png`, `icon-512.png` — instalação como app.
 
-## Desempenho, crescimento e testes (Passos 47–49)
+## Desempenho, crescimento e testes (Passos 47–50)
 
 - **Paginação visual:** vendas e saídas do mês, pedidos, orçamentos
   salvos, contas, clientes, fornecedores, compras, fechamentos salvos,
@@ -203,7 +208,7 @@ desligadas.
   coleções ficarem grandes demais para carregar inteiras, o passo futuro
   é busca/consulta no servidor por período/status, sem esconder registro
   aberto ou antigo importante.
-- **Testes automáticos (Passo 49):** na raiz do repositório, rode
+- **Testes automáticos (Passo 50):** na raiz do repositório, rode
   `node testes.js`. Não precisa instalar nada; a saída mostra cada teste
   em português, a contagem de aprovados/falhados e retorna erro se algo
   falhar. Os testes carregam os oito scripts reais na ordem do
@@ -214,7 +219,9 @@ desligadas.
   por quantidade, código de barras EAN-13, integridade do backup (aceita
   íntegro, recusa valor/contagem/data alterados e aceita antigo com
   aviso), paginação de 50 com busca de item antigo, escutas sob demanda
-  com logout e o cálculo do relatório de gestão.
+  com logout, o cálculo do relatório de gestão e a calculadora comum
+  (operações encadeadas, decimal, percentual, sinal, apagar/limpar,
+  divisão por zero e presença/renomeação das abas).
 - **Limitações restantes:** as coleções operacionais citadas acima ainda
   são carregadas inteiras porque alimentam alertas, saldos, estoque,
   autocomplete e balcão; a paginação limita o desenho da tela, não essa
@@ -344,7 +351,7 @@ desligadas.
 - **Passo 38:** recibo de venda e de pedido para imprimir, com botão de
   WhatsApp (direto para cliente cadastrado com telefone ou compartilhamento).
 
-- **Passo 39:** aba Calculadoras com custo/margem real para impressão, foto,
+- **Passo 39:** aba de custo/margem real (hoje **Precificação**) para impressão, foto,
   banner por m², adesivo, caneca, camiseta e aproveitamento de folha,
   incluindo material, tempo, entrega, desconto, taxa do cartão e preço
   sugerido; valores salvos apenas no aparelho.
@@ -467,13 +474,24 @@ desligadas.
   escutas sob demanda e relatório de gestão. Para testar no app:
   atualizar (Ajustes deve mostrar Passo 49) e conferir abertura e uso
   normal; os testes em si rodam no computador, não no celular.
+- **Passo 50:** a antiga aba **Calculadoras** foi renomeada para
+  **Precificação**, mantendo comportamento, campos e valores salvos no
+  aparelho, e foi criada a aba **Calculadora**, logo depois dela, com uma
+  calculadora comum (expressão e resultado no visor, C, apagar, %,
+  ÷, ×, −, +, +/−, vírgula e =), suporte ao teclado físico só com a aba
+  aberta e aviso claro ao dividir por zero. Não cria coleção nem altera
+  regras do Firestore ou dados da loja. Para testar: atualizar (Ajustes
+  deve mostrar Passo 50), conferir **Precificação** com os valores de
+  antes e fazer contas encadeadas, com vírgula e percentual na
+  **Calculadora**, no celular e no PC.
 
 ## Revisão final do Passo 42
 
 O sistema cobre a rotina principal da gráfica de ponta a ponta: venda no
 balcão e manual, fiado por recebimento, pedidos/produção/agenda, clientes e
 WhatsApp, orçamentos/catálogo/estoque, contas, caixa/fechamento, fornecedores/
-compras, calculadoras, relatórios/exportações, metas, backup com restauração
+compras, precificação, calculadora comum, relatórios/exportações, metas,
+backup com restauração
 e lixeira/auditoria das exclusões principais. A nota de revisão é **9,2/10**
 para uso interno de uma loja pequena: pontos fortes são a integração entre
 pedido, venda, fiado, estoque e caixa sem dupla contagem conhecida, o uso

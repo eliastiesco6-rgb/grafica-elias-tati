@@ -78,7 +78,8 @@
             fornecedores: 'Fornecedores e compras',
             orcamentos: 'Orçamentos',
             catalogo: 'Catálogo',
-            calculadoras: 'Calculadoras',
+            calculadoras: 'Precificação',
+            calculadora: 'Calculadora',
             relatorios: 'Relatórios de gestão',
             caixa:   'Caixa do dia',
             ajustes: 'Ajustes'
