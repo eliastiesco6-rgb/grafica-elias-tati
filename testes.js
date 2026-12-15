@@ -1,4 +1,4 @@
-// Testes automáticos da Gráfica e Papelaria Elias & Tati (Passo 52).
+// Testes automáticos da Gráfica e Papelaria Elias & Tati (Passo 53).
 //
 // Como rodar, na raiz do repositório:
 //   node testes.js
@@ -757,9 +757,9 @@ async function executarTestes() {
             'produto deve aparecer no Modo Vendedor');
         afirmar(documentoFalso.getElementById('gradeVendedor').innerHTML.indexOf('No carrinho: 2') !== -1,
             'quantidade no carrinho deve aparecer no produto');
-        afirmar(documentoFalso.getElementById('listaVendedorItens').innerHTML.indexOf('2x') !== -1,
+        afirmar(documentoFalso.getElementById('listaVendedorItens').innerHTML.indexOf('value="2"') !== -1,
             'carrinho do Modo Vendedor deve mostrar a quantidade');
-        afirmar(documentoFalso.getElementById('listaBalcaoItens').innerHTML.indexOf('2x') !== -1,
+        afirmar(documentoFalso.getElementById('listaBalcaoItens').innerHTML.indexOf('value="2"') !== -1,
             'carrinho do Balcão deve mostrar o mesmo item');
         afirmar(documentoFalso.getElementById('grupoPagamentoVendedor').innerHTML.indexOf('Fiado') !== -1,
             'pagamento fiado deve aparecer');
@@ -797,6 +797,47 @@ async function executarTestes() {
         definirEstado('catalogo', []);
         definirEstado('itensBalcao', []);
         definirEstado('pagamentoBalcao', 'pix');
+    });
+
+
+    await teste('quantidade digitável em Vendas e no Balcão respeita limites e recalcula', function () {
+        const campoVendas = documentoFalso.getElementById('qtdValor');
+        campoVendas.value = '250';
+        app.definirQtdDigitada(campoVendas);
+        igual(campoVendas.value, '250', 'quantidade digitada em Vendas');
+        campoVendas.value = '1000';
+        app.definirQtdDigitada(campoVendas);
+        igual(campoVendas.value, '999', 'limite máximo em Vendas');
+        campoVendas.value = '';
+        app.definirQtdDigitada(campoVendas);
+        igual(campoVendas.value, '1', 'valor vazio volta para 1 em Vendas');
+
+        definirEstado('catalogo', [
+            { id: 'ima', nome: 'Imã de geladeira', preco: 1, tipo: 'produto', codigoBarras: '',
+              descricao: '', controlarEstoque: false, estoqueAtual: 0, estoqueMinimo: 0, estoqueCompartilhadoId: '' }
+        ]);
+        definirEstado('produtos', []);
+        definirEstado('itensBalcao', [{ origem: 'catalogo', id: 'ima', quantidade: 1 }]);
+        definirEstado('pagamentoBalcao', 'pix');
+        documentoFalso.getElementById('buscaBalcao').value = '';
+        documentoFalso.getElementById('buscaVendedor').value = '';
+        app.definirQuantidadeBalcao('catalogo:ima', 300);
+        afirmar(documentoFalso.getElementById('listaBalcaoItens').innerHTML.indexOf('input-qtd-balcao') !== -1,
+            'carrinho do Balcão deve ter campo de quantidade');
+        afirmar(documentoFalso.getElementById('listaBalcaoItens').innerHTML.indexOf('value="300"') !== -1,
+            'quantidade digitada deve aparecer no Balcão');
+        afirmar(documentoFalso.getElementById('listaVendedorItens').innerHTML.indexOf('value="300"') !== -1,
+            'quantidade digitada deve aparecer no Modo Vendedor');
+        afirmar(documentoFalso.getElementById('balcaoTotais').innerHTML.indexOf('300,00') !== -1,
+            'total deve recalcular com a quantidade digitada');
+        app.definirQuantidadeBalcao('catalogo:ima', 1000);
+        afirmar(documentoFalso.getElementById('listaBalcaoItens').innerHTML.indexOf('value="999"') !== -1,
+            'limite máximo no Balcão');
+        app.definirQuantidadeBalcao('catalogo:ima', '');
+        afirmar(documentoFalso.getElementById('listaBalcaoItens').innerHTML.indexOf('value="1"') !== -1,
+            'valor vazio volta para 1 no Balcão');
+        definirEstado('catalogo', []);
+        definirEstado('itensBalcao', []);
     });
 
     console.log('\nResultado: ' + aprovados + ' aprovado(s), ' + falhados + ' falhado(s).');

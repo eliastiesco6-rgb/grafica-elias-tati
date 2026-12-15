@@ -110,7 +110,7 @@ e sincronizam com a nuvem quando a conexão volta.
   e fechamento de caixa, com autor e data.
 - **Ajustes:** temas azul/roxo/preto, opção para ativar ou desativar as
   animações, taxa de atualização atual do aparelho, instalação do app,
-  versão visível (Passo 52), lixeira/auditoria e backup completo em JSON
+  versão visível (Passo 53), lixeira/auditoria e backup completo em JSON
   com conferência de integridade e lembrete do último backup gerado.
 
 ## Visual e animações
@@ -184,12 +184,12 @@ desligadas.
      lixeira.
 - `sw.js` — service worker: deixa o app abrir offline e mais rápido,
   guardando no cache todos os scripts acima.
-- `testes.js` — testes automáticos do Passo 52. Não é carregado pelo
+- `testes.js` — testes automáticos do Passo 53. Não é carregado pelo
   `index.html` nem entra no cache do PWA; serve só para conferir o código
   no computador, com `node testes.js`.
 - `manifest.json`, `icon-192.png`, `icon-512.png` — instalação como app.
 
-## Desempenho, crescimento e testes (Passos 47–52)
+## Desempenho, crescimento e testes (Passos 47–53)
 
 - **Paginação visual:** vendas e saídas do mês, pedidos, orçamentos
   salvos, contas, clientes, fornecedores, compras, fechamentos salvos,
@@ -221,7 +221,7 @@ desligadas.
   coleções ficarem grandes demais para carregar inteiras, o passo futuro
   é busca/consulta no servidor por período/status, sem esconder registro
   aberto ou antigo importante.
-- **Testes automáticos (Passo 52):** na raiz do repositório, rode
+- **Testes automáticos (Passo 53):** na raiz do repositório, rode
   `node testes.js`. Não precisa instalar nada; a saída mostra cada teste
   em português, a contagem de aprovados/falhados e retorna erro se algo
   falhar. Os testes carregam os oito scripts reais na ordem do
@@ -239,7 +239,9 @@ desligadas.
   vazio oculto, sem resultado e primeira aba do Enter) e o Modo Vendedor
   do Passo 52 (botão/tela, mesmo carrinho e pagamento renderizados nas
   duas telas, campos sincronizados, Enter por código exato/primeiro
-  resultado e estado de saída da tela cheia).
+  resultado e estado de saída da tela cheia) e a quantidade digitável do
+  Passo 53 (Vendas e carrinho do Balcão/Modo Vendedor, com limites de
+  1 a 999 e total recalculado).
 - **Limitações restantes:** as coleções operacionais citadas acima ainda
   são carregadas inteiras porque alimentam alertas, saldos, estoque,
   autocomplete e balcão; a paginação limita o desenho da tela, não essa
@@ -527,6 +529,16 @@ desligadas.
   abrir pelo botão, adicionar itens, trocar pagamento, finalizar uma
   venda de teste e conferir que ele permanece pronto para o próximo
   cliente; sair e voltar deve preservar um carrinho não finalizado.
+- **Passo 53:** a quantidade pode ser digitada diretamente, sem depender
+  só dos botões −/+. Na aba **Vendas**, o campo ao lado de Produtos
+  rápidos aceita de 1 a 999 unidades; no carrinho do **Balcão** (e no
+  mesmo carrinho do **Modo Vendedor**), cada item tem campo de
+  quantidade digitável, confirmado com Enter ou ao sair do campo, com
+  total e desconto por quantidade recalculados. Valores vazios ou
+  inválidos voltam para 1 e valores acima de 999 são limitados a 999.
+  Não altera Firebase, regras ou dados da loja. Para testar: atualizar
+  (Ajustes deve mostrar Passo 53), digitar uma quantidade grande em
+  Vendas e no Balcão e conferir o total no celular e no PC.
 
 ## Revisão final do Passo 42
 

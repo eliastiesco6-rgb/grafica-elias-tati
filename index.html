@@ -820,6 +820,9 @@
         .vendedor-finalizar { min-height: 4.25rem; font-size: 1.12rem !important; }
         .vendedor-finalizar:disabled { opacity: .45; }
         .vendedor-qtd-btn { width: 2.75rem !important; height: 2.75rem !important; }
+        .vendedor-qtd-input { height: 2.75rem !important; font-size: 1rem; }
+        input[type="number"]::-webkit-outer-spin-button, input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+        input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
         @media (max-width: 900px) {
             .vendedor-layout { grid-template-columns: minmax(0,1fr) minmax(17rem, 21rem); }
             .vendedor-grade { grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr)); }
@@ -1097,7 +1100,7 @@
                                 <div class="flex items-center gap-3">
                                     <div class="flex items-center gap-1.5 text-xs font-bold">
                                         <button type="button" onclick="mudarQtd(-1)" class="input-bg border rounded-lg w-8 h-8 flex items-center justify-center" aria-label="Diminuir quantidade"><i class="fa-solid fa-minus"></i></button>
-                                        <span id="qtdValor" class="font-mono w-8 text-center">1x</span>
+                                        <span class="flex items-center gap-0.5"><input type="number" inputmode="numeric" id="qtdValor" value="1" min="1" max="999" step="1" aria-label="Quantidade" title="Digite a quantidade" onfocus="this.select()" onchange="definirQtdDigitada(this)" onkeydown="if (event.key === 'Enter') { event.preventDefault(); definirQtdDigitada(this); this.blur(); }" class="input-bg border rounded-lg w-16 h-8 px-1 text-center font-mono font-bold focus:outline-none focus:ring-2 accent-ring"><span class="font-mono font-bold">x</span></span>
                                         <button type="button" onclick="mudarQtd(1)" class="input-bg border rounded-lg w-8 h-8 flex items-center justify-center" aria-label="Aumentar quantidade"><i class="fa-solid fa-plus"></i></button>
                                     </div>
                                     <button type="button" onclick="alternarPainelProdutos()" class="text-xs font-bold text-subtle flex items-center gap-1.5">
@@ -2126,7 +2129,7 @@
                     <div class="hidden md:block">
                         <h2 class="text-2xl font-black tracking-tight">Ajustes</h2>
                         <p class="text-xs text-subtle">Aparência, instalação, conta, lixeira e auditoria</p>
-                        <p class="text-xs font-black accent-text">Versão do app: Passo 52</p>
+                        <p class="text-xs font-black accent-text">Versão do app: Passo 53</p>
                     </div>
 
                     <section class="card-bg p-5 rounded-2xl shadow-sm border space-y-4">
@@ -2362,13 +2365,13 @@
         </div>
     </div>
 
-    <script src="./base.js?v=57"></script>
-    <script src="./dados.js?v=57"></script>
-    <script src="./operacao.js?v=57"></script>
-    <script src="./vendas-catalogo.js?v=57"></script>
-    <script src="./recibos-saidas.js?v=57"></script>
-    <script src="./render-backup.js?v=57"></script>
-    <script src="./caixa-balcao.js?v=57"></script>
-    <script src="./app.js?v=57"></script>
+    <script src="./base.js?v=58"></script>
+    <script src="./dados.js?v=58"></script>
+    <script src="./operacao.js?v=58"></script>
+    <script src="./vendas-catalogo.js?v=58"></script>
+    <script src="./recibos-saidas.js?v=58"></script>
+    <script src="./render-backup.js?v=58"></script>
+    <script src="./caixa-balcao.js?v=58"></script>
+    <script src="./app.js?v=58"></script>
 </body>
 </html>

@@ -139,9 +139,18 @@
             setTimeout(function () { btn.innerHTML = '<span>Adicionar Entrada</span>'; }, 1200);
         }
 
+        function sincronizarQtdValor() {
+            var campo = document.getElementById('qtdValor');
+            if (campo) campo.value = String(qtd);
+        }
         function mudarQtd(delta) {
-            qtd = Math.min(99, Math.max(1, qtd + delta));
-            document.getElementById('qtdValor').textContent = qtd + 'x';
+            qtd = Math.min(999, Math.max(1, qtd + delta));
+            sincronizarQtdValor();
+        }
+        function definirQtdDigitada(campo) {
+            var valor = Math.floor(Number(campo && campo.value));
+            qtd = Math.min(999, Math.max(1, isFinite(valor) && valor > 0 ? valor : 1));
+            sincronizarQtdValor();
         }
 
         function produtosRapidosUnificados() {
@@ -198,7 +207,7 @@
                 desfazer.commit().catch(function (err) { alert('Erro ao desfazer: ' + err.message); });
             });
             qtd = 1;
-            document.getElementById('qtdValor').textContent = '1x';
+            sincronizarQtdValor();
         }
 
         // ---------- PRODUTOS RÁPIDOS (UNIFICADOS COM O CATÁLOGO) ----------

@@ -196,6 +196,21 @@
         }
 
         // ---------- CLIQUES (botões criados dinamicamente) ----------
+        document.addEventListener('change', function (e) {
+            var campoQtd = e.target.closest && e.target.closest('.input-qtd-balcao');
+            if (campoQtd) definirQuantidadeBalcao(campoQtd.dataset.chave, campoQtd.value);
+        });
+        document.addEventListener('keydown', function (e) {
+            var campoQtd = e.target.closest && e.target.closest('.input-qtd-balcao');
+            if (campoQtd && e.key === 'Enter') {
+                e.preventDefault();
+                definirQuantidadeBalcao(campoQtd.dataset.chave, campoQtd.value);
+            }
+        });
+        document.addEventListener('focusin', function (e) {
+            var campoQtd = e.target.closest && e.target.closest('.input-qtd-balcao');
+            if (campoQtd && campoQtd.select) campoQtd.select();
+        });
         document.addEventListener('click', function (e) {
             let b = e.target.closest('.btn-pedido-etapa');
             if (b) { avancarEtapaPedido(b.dataset.id); return; }
@@ -754,6 +769,13 @@
             linha.quantidade = Math.min(999, Math.max(1, linha.quantidade + delta));
             renderBalcao();
         }
+        function definirQuantidadeBalcao(chave, valor) {
+            var linha = itensBalcao.find(function (l) { return chaveItemBalcao(l.origem, l.id) === chave; });
+            if (!linha) return;
+            var quantidade = Math.floor(Number(valor));
+            linha.quantidade = Math.min(999, Math.max(1, isFinite(quantidade) && quantidade > 0 ? quantidade : 1));
+            renderBalcao();
+        }
         function removerItemBalcao(chave) {
             itensBalcao = itensBalcao.filter(function (l) { return chaveItemBalcao(l.origem, l.id) !== chave; });
             renderBalcao();
@@ -867,7 +889,7 @@
                     '<div class="font-mono font-black break-words">' + formatarReais(linha.calc.total) + '</div></div>' +
                     '<div class="balcao-linha-acoes flex items-center gap-2 mt-2">' +
                     '<button type="button" data-chave="' + escapeHtml(linha.chave) + '" class="btn-balcao-menos input-bg border rounded-lg' + btnQtd + ' flex items-center justify-center" aria-label="Diminuir quantidade"><i class="fa-solid fa-minus"></i></button>' +
-                    '<span class="font-mono font-bold w-10 text-center">' + linha.calc.quantidade + 'x</span>' +
+                    '<span class="flex items-center gap-0.5"><input type="number" inputmode="numeric" min="1" max="999" step="1" value="' + linha.calc.quantidade + '" data-chave="' + escapeHtml(linha.chave) + '" class="input-qtd-balcao input-bg border rounded-lg w-16 px-1 text-center font-mono font-bold focus:outline-none focus:ring-2 accent-ring' + (vendedor ? ' vendedor-qtd-input' : ' h-9') + '" aria-label="Quantidade de ' + escapeHtml(linha.item.nome || 'item') + '" title="Digite a quantidade"><span class="font-mono font-bold">x</span></span>' +
                     '<button type="button" data-chave="' + escapeHtml(linha.chave) + '" class="btn-balcao-mais input-bg border rounded-lg' + btnQtd + ' flex items-center justify-center" aria-label="Aumentar quantidade"><i class="fa-solid fa-plus"></i></button>' +
                     '<button type="button" data-chave="' + escapeHtml(linha.chave) + '" class="btn-balcao-remover input-bg border text-xs font-bold px-3 py-2 rounded-xl" style="color:#dc2626"><i class="fa-solid fa-trash-can"></i> Remover</button>' +
                     '</div></div>';
