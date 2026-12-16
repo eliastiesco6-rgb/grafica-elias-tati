@@ -110,7 +110,7 @@ e sincronizam com a nuvem quando a conexão volta.
   e fechamento de caixa, com autor e data.
 - **Ajustes:** temas azul/roxo/preto, opção para ativar ou desativar as
   animações, taxa de atualização atual do aparelho, instalação do app,
-  versão visível (Passo 53), lixeira/auditoria e backup completo em JSON
+  versão visível (Passo 54), lixeira/auditoria e backup completo em JSON
   com conferência de integridade e lembrete do último backup gerado.
 
 ## Visual e animações
@@ -184,7 +184,7 @@ desligadas.
      lixeira.
 - `sw.js` — service worker: deixa o app abrir offline e mais rápido,
   guardando no cache todos os scripts acima.
-- `testes.js` — testes automáticos do Passo 53. Não é carregado pelo
+- `testes.js` — testes automáticos do Passo 54. Não é carregado pelo
   `index.html` nem entra no cache do PWA; serve só para conferir o código
   no computador, com `node testes.js`.
 - `manifest.json`, `icon-192.png`, `icon-512.png` — instalação como app.
@@ -221,7 +221,7 @@ desligadas.
   coleções ficarem grandes demais para carregar inteiras, o passo futuro
   é busca/consulta no servidor por período/status, sem esconder registro
   aberto ou antigo importante.
-- **Testes automáticos (Passo 53):** na raiz do repositório, rode
+- **Testes automáticos (Passo 54):** na raiz do repositório, rode
   `node testes.js`. Não precisa instalar nada; a saída mostra cada teste
   em português, a contagem de aprovados/falhados e retorna erro se algo
   falhar. Os testes carregam os oito scripts reais na ordem do
@@ -539,6 +539,24 @@ desligadas.
   Não altera Firebase, regras ou dados da loja. Para testar: atualizar
   (Ajustes deve mostrar Passo 53), digitar uma quantidade grande em
   Vendas e no Balcão e conferir o total no celular e no PC.
+
+- **Passo 54:** quando o cliente paga a mais em **dinheiro ou Pix** e
+  não quer o troco, o app registra o extra dentro da venda. No
+  **Balcão** (e no **Modo Vendedor**, mesmo carrinho) e na aba
+  **Vendas** (lançamento manual e produtos rápidos), o campo **Valor
+  recebido** agora aparece para dinheiro e Pix; se o recebido for maior
+  que o total, aparece a opção **Cliente não quer o troco**. Marcada, o
+  extra entra no valor da venda e divide 50/50 lucro/reposição como o
+  resto, fica identificado no campo `extraSemTroco` e na observação
+  "(+ extra sem troco R$ ...)", e o aviso de confirmação mostra o
+  extra. Sem marcar, o troco é calculado como antes e a venda é só o
+  total. Não vale para cartão nem fiado; recebido menor que o total
+  continua avisando a falta. As regras do Firestore não restringem
+  campos extras em `vendas`, então não precisa mexer no Firebase.
+  Para testar: atualizar (Ajustes deve mostrar Passo 54), vender algo
+  de R$ 30 no Balcão em dinheiro com recebido R$ 50 e a opção marcada
+  (a venda entra R$ 50, com extra de R$ 20), repetir no Pix e na aba
+  Vendas, e conferir que sem marcar continua só o troco de R$ 20.
 
 ## Revisão final do Passo 42
 

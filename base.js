@@ -197,6 +197,16 @@
             return isFinite(n) ? n : NaN;
         }
 
+        // Passo 54: cliente pagou a mais em dinheiro/Pix e não quer o troco.
+        // O extra entra no valor da venda (divide 50/50 lucro/reposição).
+        function extraSemTrocoCent(pagamento, totalCent, recebidoCent, semTroco) {
+            if ((pagamento !== 'dinheiro' && pagamento !== 'pix') || !semTroco) return 0;
+            if (recebidoCent === null || recebidoCent === undefined || !isFinite(recebidoCent)) return 0;
+            return Math.max(0, Math.round(recebidoCent) - Math.round(totalCent));
+        }
+        function valorVendaComExtraCent(totalCent, extraCent) {
+            return Math.round(totalCent) + Math.max(0, Math.round(extraCent) || 0);
+        }
         function somaCent(lista) {
             return lista.reduce(function (acc, v) { return acc + toCentavos(v.valor); }, 0);
         }

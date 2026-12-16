@@ -1,4 +1,4 @@
-// Testes automáticos da Gráfica e Papelaria Elias & Tati (Passo 53).
+// Testes automáticos da Gráfica e Papelaria Elias & Tati (Passo 54).
 //
 // Como rodar, na raiz do repositório:
 //   node testes.js
@@ -838,6 +838,20 @@ async function executarTestes() {
             'valor vazio volta para 1 no Balcão');
         definirEstado('catalogo', []);
         definirEstado('itensBalcao', []);
+    });
+
+    await teste('extra sem troco entra na venda em dinheiro e Pix, só com a opção marcada', function () {
+        igual(app.extraSemTrocoCent('dinheiro', 3000, 5000, true), 2000, 'dinheiro com opção: extra de R$ 20');
+        igual(app.extraSemTrocoCent('pix', 3000, 3500, true), 500, 'Pix com opção: extra de R$ 5');
+        igual(app.extraSemTrocoCent('dinheiro', 3000, 5000, false), 0, 'sem a opção, troco normal e extra zero');
+        igual(app.extraSemTrocoCent('pix', 3000, 3500, false), 0, 'Pix sem a opção: extra zero');
+        igual(app.extraSemTrocoCent('cartao', 3000, 5000, true), 0, 'cartão não tem extra sem troco');
+        igual(app.extraSemTrocoCent('fiado', 3000, 5000, true), 0, 'fiado não tem extra sem troco');
+        igual(app.extraSemTrocoCent('dinheiro', 3000, 3000, true), 0, 'recebido igual ao total: sem extra');
+        igual(app.extraSemTrocoCent('dinheiro', 3000, 2000, true), 0, 'recebido menor: sem extra (falta é avisada)');
+        igual(app.extraSemTrocoCent('dinheiro', 3000, null, true), 0, 'sem valor recebido: sem extra');
+        igual(app.valorVendaComExtraCent(3000, 2000), 5000, 'valor da venda soma o extra (divide 50/50)');
+        igual(app.valorVendaComExtraCent(3000, 0), 3000, 'sem extra, valor da venda é o total');
     });
 
     console.log('\nResultado: ' + aprovados + ' aprovado(s), ' + falhados + ' falhado(s).');

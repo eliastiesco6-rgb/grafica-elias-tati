@@ -1141,7 +1141,7 @@
                             <form id="vendaForm" onsubmit="registrarVenda(event)" class="grid grid-cols-1 sm:grid-cols-3 gap-3">
                                 <div>
                                     <label class="block text-xs font-bold text-subtle mb-1">Valor (R$)</label>
-                                    <input type="text" inputmode="decimal" id="valorInput" placeholder="0,00" required autocomplete="off" oninput="atualizarAjudaParcelasFiado()"
+                                    <input type="text" inputmode="decimal" id="valorInput" placeholder="0,00" required autocomplete="off" oninput="atualizarAjudaParcelasFiado(); atualizarExtraVenda()"
                                            class="w-full input-bg accent-ring border rounded-xl px-3.5 py-2 text-sm focus:outline-none focus:ring-2 font-mono font-bold">
                                 </div>
                                 <div class="sm:col-span-2">
@@ -1152,6 +1152,16 @@
                                 <div>
                                     <label class="block text-xs font-bold text-subtle mb-1">Data</label>
                                     <input type="date" id="dataInput" class="w-full input-bg accent-ring border rounded-xl px-3.5 py-2 text-sm focus:outline-none focus:ring-2">
+                                </div>
+                                <div id="campoRecebidoVenda" class="hidden-app">
+                                    <label class="block text-xs font-bold text-subtle mb-1" for="vendaRecebido">Valor recebido (R$, opcional)</label>
+                                    <input type="text" inputmode="decimal" id="vendaRecebido" placeholder="Ex: 50,00" autocomplete="off" oninput="atualizarExtraVenda()"
+                                           class="w-full input-bg accent-ring border rounded-xl px-3.5 py-2 text-sm focus:outline-none focus:ring-2 font-mono font-bold">
+                                    <label id="campoSemTrocoVenda" class="hidden-app flex items-center gap-2 text-xs font-bold mt-2 cursor-pointer">
+                                        <input type="checkbox" id="vendaSemTroco" onchange="atualizarExtraVenda()" class="w-4 h-4">
+                                        Cliente não quer o troco
+                                    </label>
+                                    <p id="vendaTrocoAjuda" class="text-[11px] font-bold mt-1" aria-live="polite"></p>
                                 </div>
                                 <div id="campoCliente" class="hidden-app sm:col-span-3">
                                     <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -1235,6 +1245,10 @@
                             <div id="balcaoCampoRecebido" class="hidden-app">
                                 <label class="block text-xs font-bold text-subtle mb-1" for="balcaoRecebido">Valor recebido (R$, opcional)</label>
                                 <input type="text" id="balcaoRecebido" inputmode="decimal" placeholder="Ex: 50,00" oninput="sincronizarCamposBalcao('balcao'); renderBalcaoResumo()" class="w-full input-bg border rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 accent-ring">
+                                <label id="balcaoCampoSemTroco" class="hidden-app flex items-center gap-2 text-xs font-bold mt-2 cursor-pointer">
+                                    <input type="checkbox" id="balcaoSemTroco" onchange="sincronizarCamposBalcao('balcao'); renderBalcaoResumo()" class="w-4 h-4">
+                                    Cliente não quer o troco
+                                </label>
                             </div>
                         </div>
                         <div id="balcaoTroco" class="text-sm font-black break-words" aria-live="polite"></div>
@@ -2129,7 +2143,7 @@
                     <div class="hidden md:block">
                         <h2 class="text-2xl font-black tracking-tight">Ajustes</h2>
                         <p class="text-xs text-subtle">Aparência, instalação, conta, lixeira e auditoria</p>
-                        <p class="text-xs font-black accent-text">Versão do app: Passo 53</p>
+                        <p class="text-xs font-black accent-text">Versão do app: Passo 54</p>
                     </div>
 
                     <section class="card-bg p-5 rounded-2xl shadow-sm border space-y-4">
@@ -2348,6 +2362,10 @@
                         <input type="text" id="vendedorRecebido" inputmode="decimal" placeholder="Ex: 50,00"
                                oninput="sincronizarCamposBalcao('vendedor'); renderBalcaoResumo()"
                                class="w-full input-bg border rounded-xl px-4 py-3 text-base focus:outline-none focus:ring-2 accent-ring">
+                        <label id="vendedorCampoSemTroco" class="hidden-app flex items-center gap-2 text-sm font-bold mt-2 cursor-pointer">
+                            <input type="checkbox" id="vendedorSemTroco" onchange="sincronizarCamposBalcao('vendedor'); renderBalcaoResumo()" class="w-5 h-5">
+                            Cliente não quer o troco
+                        </label>
                     </div>
                     <div id="vendedorTroco" class="text-base font-black break-words" aria-live="polite"></div>
                     <div id="vendedorTotais" class="space-y-1"></div>
@@ -2365,13 +2383,13 @@
         </div>
     </div>
 
-    <script src="./base.js?v=58"></script>
-    <script src="./dados.js?v=58"></script>
-    <script src="./operacao.js?v=58"></script>
-    <script src="./vendas-catalogo.js?v=58"></script>
-    <script src="./recibos-saidas.js?v=58"></script>
-    <script src="./render-backup.js?v=58"></script>
-    <script src="./caixa-balcao.js?v=58"></script>
-    <script src="./app.js?v=58"></script>
+    <script src="./base.js?v=59"></script>
+    <script src="./dados.js?v=59"></script>
+    <script src="./operacao.js?v=59"></script>
+    <script src="./vendas-catalogo.js?v=59"></script>
+    <script src="./recibos-saidas.js?v=59"></script>
+    <script src="./render-backup.js?v=59"></script>
+    <script src="./caixa-balcao.js?v=59"></script>
+    <script src="./app.js?v=59"></script>
 </body>
 </html>

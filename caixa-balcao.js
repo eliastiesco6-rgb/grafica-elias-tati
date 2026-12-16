@@ -787,6 +787,10 @@
                 var recebido = document.getElementById(id);
                 if (recebido) recebido.value = '';
             });
+            ['balcaoSemTroco', 'vendedorSemTroco'].forEach(function (id) {
+                var semTroco = document.getElementById(id);
+                if (semTroco) semTroco.checked = false;
+            });
             renderBalcao();
         }
         function selecionarPagamentoBalcao(id) {
@@ -802,13 +806,17 @@
             ['buscaBalcao', 'buscaVendedor'],
             ['balcaoCliente', 'vendedorCliente'],
             ['balcaoParcelas', 'vendedorParcelas'],
-            ['balcaoRecebido', 'vendedorRecebido']
+            ['balcaoRecebido', 'vendedorRecebido'],
+            ['balcaoSemTroco', 'vendedorSemTroco']
         ];
         function sincronizarCamposBalcao(origem) {
             CAMPOS_BALCAO_VENDEDOR.forEach(function (par) {
                 var de = document.getElementById(origem === 'vendedor' ? par[1] : par[0]);
                 var para = document.getElementById(origem === 'vendedor' ? par[0] : par[1]);
-                if (de && para && para.value !== de.value) para.value = de.value;
+                if (de && para) {
+                    if (de.type === 'checkbox') para.checked = de.checked;
+                    else if (para.value !== de.value) para.value = de.value;
+                }
             });
         }
         function filtrarItensBalcao(termoBruto) {
@@ -955,26 +963,39 @@
             var campoParcelas = document.getElementById('balcaoCampoParcelas');
             if (campoParcelas) campoParcelas.classList.toggle('hidden-app', pagamentoBalcao !== 'fiado');
             var campoRecebido = document.getElementById('balcaoCampoRecebido');
-            if (campoRecebido) campoRecebido.classList.toggle('hidden-app', pagamentoBalcao !== 'dinheiro');
+            if (campoRecebido) campoRecebido.classList.toggle('hidden-app', pagamentoBalcao !== 'dinheiro' && pagamentoBalcao !== 'pix');
             ['vendedorCampoCliente', 'vendedorCampoParcelas'].forEach(function (id) {
                 var campo = document.getElementById(id);
                 if (campo) campo.classList.toggle('hidden-app', pagamentoBalcao !== 'fiado');
             });
             var campoRecebidoVendedor = document.getElementById('vendedorCampoRecebido');
-            if (campoRecebidoVendedor) campoRecebidoVendedor.classList.toggle('hidden-app', pagamentoBalcao !== 'dinheiro');
+            if (campoRecebidoVendedor) campoRecebidoVendedor.classList.toggle('hidden-app', pagamentoBalcao !== 'dinheiro' && pagamentoBalcao !== 'pix');
 
             var recebidoEl = document.getElementById('balcaoRecebido');
             var recebidoTxt = recebidoEl ? recebidoEl.value.trim() : '';
+            var semTrocoEl = document.getElementById('balcaoSemTroco');
+            var semTroco = !!(semTrocoEl && semTrocoEl.checked);
+            var recebidoCentResumo = recebidoTxt ? Math.round(parseValor(recebidoTxt) * 100) : null;
+            var extraResumo = extraSemTrocoCent(pagamentoBalcao, totais.totalCent, recebidoCentResumo, semTroco);
+            var mostrarSemTroco = (pagamentoBalcao === 'dinheiro' || pagamentoBalcao === 'pix') &&
+                recebidoCentResumo !== null && isFinite(recebidoCentResumo) && recebidoCentResumo > totais.totalCent;
+            ['balcaoCampoSemTroco', 'vendedorCampoSemTroco'].forEach(function (id) {
+                var campo = document.getElementById(id);
+                if (campo) campo.classList.toggle('hidden-app', !mostrarSemTroco);
+            });
             ['balcaoTroco', 'vendedorTroco'].forEach(function (id) {
                 var trocoEl = document.getElementById(id);
                 if (!trocoEl) return;
-                if (pagamentoBalcao !== 'dinheiro' || !recebidoTxt) {
+                if ((pagamentoBalcao !== 'dinheiro' && pagamentoBalcao !== 'pix') || !recebidoTxt) {
                     trocoEl.textContent = '';
                 } else {
                     var recebido = parseValor(recebidoTxt);
                     if (!isFinite(recebido) || recebido < 0) {
                         trocoEl.textContent = 'Confira o valor recebido.';
                         trocoEl.style.color = '#dc2626';
+                    } else if (extraResumo > 0) {
+                        trocoEl.textContent = 'Extra sem troco: ' + formatarReais(extraResumo) + ' (entra na venda)';
+                        trocoEl.style.color = '#16a34a';
                     } else {
                         var troco = trocoBalcaoCent(totais.totalCent, Math.round(recebido * 100));
                         trocoEl.textContent = troco >= 0 ? 'Troco: ' + formatarReais(troco) : 'Falta: ' + formatarReais(-troco);
@@ -1090,7 +1111,7 @@
                 return;
             }
             var recebidoCent = null;
-            if (pagamentoBalcao === 'dinheiro') {
+            if (pagamentoBalcao === 'dinheiro' || pagamentoBalcao === 'pix') {
                 var recebidoTxt = (document.getElementById('balcaoRecebido').value || '').trim();
                 if (recebidoTxt) {
                     var recebido = parseValor(recebidoTxt);
@@ -1113,13 +1134,20 @@
             var refsVendas = [];
             var baixasEstoque = agregarBaixasEstoque(linhas.filter(function (l) { return l.origem === 'catalogo'; })
                 .map(function (l) { return { item: l.item, quantidade: l.calc.quantidade }; }));
+            var semTrocoFinal = !!(document.getElementById('balcaoSemTroco') && document.getElementById('balcaoSemTroco').checked);
+            var extraCent = extraSemTrocoCent(pagamentoBalcao, totais.totalCent, recebidoCent, semTrocoFinal);
+            var extraAplicado = false;
             linhas.forEach(function (linha) {
                 if (linha.calc.total > 0) {
                     var ref = db.collection('vendas').doc();
                     refsVendas.push(ref);
+                    var extraLinha = extraAplicado ? 0 : extraCent;
+                    extraAplicado = true;
                     batch.set(ref, {
-                        valor: linha.calc.total / 100,
-                        obs: ((linha.calc.quantidade > 1 ? linha.calc.quantidade + 'x ' : '') + (linha.item.nome || '')).slice(0, 200),
+                        valor: valorVendaComExtraCent(linha.calc.total, extraLinha) / 100,
+                        extraSemTroco: extraLinha / 100,
+                        obs: (((linha.calc.quantidade > 1 ? linha.calc.quantidade + 'x ' : '') + (linha.item.nome || '')) +
+                            (extraLinha > 0 ? ' (+ extra sem troco ' + formatarReais(extraLinha) + ')' : '')).slice(0, 200),
                         pagamento: pagamentoBalcao,
                         cliente: cliente,
                         parcelasTotal: parcelas,
@@ -1140,8 +1168,9 @@
             batch.commit().catch(function (err) {
                 alert('Erro ao guardar a venda do balcão na nuvem: ' + err.message + ' Confira em Vendas se ela entrou; se não entrou, registre de novo.');
             });
-            mostrarToast('✓ Balcão · ' + formatarReais(totalCent) + ' · ' + pagamentoNome +
-                (troco !== null && troco > 0 ? ' · troco ' + formatarReais(troco) : ''), function () {
+            mostrarToast('✓ Balcão · ' + formatarReais(valorVendaComExtraCent(totalCent, extraCent)) + ' · ' + pagamentoNome +
+                (extraCent > 0 ? ' · extra sem troco ' + formatarReais(extraCent)
+                    : (troco !== null && troco > 0 ? ' · troco ' + formatarReais(troco) : '')), function () {
                 var desfazer = db.batch();
                 refsVendas.forEach(function (ref) { desfazer.delete(ref); });
                 baixasEstoque.forEach(function (baixa) {
@@ -1157,6 +1186,7 @@
             document.getElementById('balcaoCliente').value = '';
             document.getElementById('balcaoParcelas').value = '1';
             document.getElementById('balcaoRecebido').value = '';
+            if (document.getElementById('balcaoSemTroco')) document.getElementById('balcaoSemTroco').checked = false;
             sincronizarCamposBalcao('balcao');
             renderBalcao();
         }

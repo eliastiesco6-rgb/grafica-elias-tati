@@ -77,6 +77,19 @@
                 return;
             }
             const dataISO = inputParaData(document.getElementById('dataInput').value);
+            var recebidoVendaCent = editandoVendaId ? null : lerRecebidoVendaCent();
+            var extraVendaCent = 0;
+            if ((pagamentoSelecionado === 'dinheiro' || pagamentoSelecionado === 'pix') && recebidoVendaCent !== null) {
+                if (!isFinite(recebidoVendaCent)) { alert('Confira o valor recebido.'); return; }
+                if (recebidoVendaCent < Math.round(valor * 100)) {
+                    alert('O valor recebido é menor que o valor da venda. Falta ' + formatarReais(Math.round(valor * 100) - recebidoVendaCent) + '.');
+                    return;
+                }
+                extraVendaCent = extraSemTrocoCent(pagamentoSelecionado, Math.round(valor * 100), recebidoVendaCent,
+                    !!(document.getElementById('vendaSemTroco') && document.getElementById('vendaSemTroco').checked));
+            }
+            var valorFinalCent = valorVendaComExtraCent(Math.round(valor * 100), extraVendaCent);
+            var obsFinal = extraVendaCent > 0 ? (obs + ' (+ extra sem troco ' + formatarReais(extraVendaCent) + ')').slice(0, 200) : obs;
             const originalVenda = editandoVendaId ? vendasMes.find(function (x) { return x.id === editandoVendaId; }) : null;
             var pagamentosOriginais = originalVenda ? pagamentosFiadoReais(originalVenda).slice() : [];
             if (originalVenda && originalVenda.pagamento === 'fiado' && originalVenda.quitado && pagamentosOriginais.length === 0) {
@@ -114,8 +127,9 @@
                 editandoVendaId = null;
             } else {
                 db.collection('vendas').add({
-                    valor: Math.round(valor * 100) / 100,
-                    obs: obs,
+                    valor: valorFinalCent / 100,
+                    extraSemTroco: extraVendaCent / 100,
+                    obs: obsFinal,
                     pagamento: pagamentoSelecionado,
                     cliente: pagamentoSelecionado === 'fiado' ? cliente : '',
                     parcelasTotal: parcelasFiado,
@@ -129,6 +143,8 @@
             }
             document.getElementById('valorInput').value = '';
             document.getElementById('obsInput').value = '';
+            if (document.getElementById('vendaRecebido')) document.getElementById('vendaRecebido').value = '';
+            if (document.getElementById('vendaSemTroco')) document.getElementById('vendaSemTroco').checked = false;
             document.getElementById('clienteInput').value = '';
             document.getElementById('parcelasFiadoInput').value = '1';
             document.getElementById('dataInput').value = hojeInput();
@@ -175,11 +191,24 @@
                     (faltaEstoqueItem(donoEstoqueRapido) ? ' e já faltam ' + faltaEstoqueItem(donoEstoqueRapido) + ' no controle' : '') +
                     ', e a venda é de ' + q + '. Registrar mesmo assim? O disponível fica em zero e a falta fica registrada no controle até a próxima entrada cobrir.')) return;
             var centavos = origem === 'catalogo' ? calcularItemOrcamento(p, q).total : toCentavos(p.preco) * q;
+            var recebidoRapidoCent = lerRecebidoVendaCent();
+            var extraRapidoCent = 0;
+            if ((pagamentoSelecionado === 'dinheiro' || pagamentoSelecionado === 'pix') && recebidoRapidoCent !== null) {
+                if (!isFinite(recebidoRapidoCent)) { alert('Confira o valor recebido.'); return; }
+                if (recebidoRapidoCent < centavos) {
+                    alert('O valor recebido é menor que o valor da venda. Falta ' + formatarReais(centavos - recebidoRapidoCent) + '.');
+                    return;
+                }
+                extraRapidoCent = extraSemTrocoCent(pagamentoSelecionado, centavos, recebidoRapidoCent,
+                    !!(document.getElementById('vendaSemTroco') && document.getElementById('vendaSemTroco').checked));
+            }
             var obs = q > 1 ? (q + 'x ' + p.nome) : p.nome;
+            if (extraRapidoCent > 0) obs = (obs + ' (+ extra sem troco ' + formatarReais(extraRapidoCent) + ')').slice(0, 200);
             var ref = db.collection('vendas').doc();
             var batchVenda = db.batch();
             batchVenda.set(ref, {
-                valor: centavos / 100,
+                valor: valorVendaComExtraCent(centavos, extraRapidoCent) / 100,
+                extraSemTroco: extraRapidoCent / 100,
                 obs: obs,
                 pagamento: pagamentoSelecionado,
                 cliente: '',
@@ -195,7 +224,8 @@
             batchVenda.commit().catch(function (err) {
                 alert('Erro ao guardar na nuvem: ' + err.message);
             });
-            mostrarToast('✓ ' + obs + ' · ' + formatarReais(centavos) + ' · ' + nomePagamento(pagamentoSelecionado), function () {
+            mostrarToast('✓ ' + obs + ' · ' + formatarReais(valorVendaComExtraCent(centavos, extraRapidoCent)) + ' · ' + nomePagamento(pagamentoSelecionado) +
+                (extraRapidoCent > 0 ? ' · extra sem troco ' + formatarReais(extraRapidoCent) : ''), function () {
                 var desfazer = db.batch();
                 desfazer.delete(ref);
                 if (donoEstoqueRapido) {
@@ -206,6 +236,11 @@
                 }
                 desfazer.commit().catch(function (err) { alert('Erro ao desfazer: ' + err.message); });
             });
+            if (recebidoRapidoCent !== null) {
+                if (document.getElementById('vendaRecebido')) document.getElementById('vendaRecebido').value = '';
+                if (document.getElementById('vendaSemTroco')) document.getElementById('vendaSemTroco').checked = false;
+                atualizarExtraVenda();
+            }
             qtd = 1;
             sincronizarQtdValor();
         }

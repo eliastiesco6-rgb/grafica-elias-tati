@@ -913,6 +913,49 @@
             var campo = document.getElementById('campoCliente');
             if (campo) campo.classList.toggle('hidden-app', pagamentoSelecionado !== 'fiado');
             atualizarAjudaParcelasFiado();
+            atualizarExtraVenda();
+        }
+        // Passo 54: valor recebido + "cliente não quer o troco" na aba Vendas.
+        function lerRecebidoVendaCent() {
+            var campo = document.getElementById('vendaRecebido');
+            var txt = campo ? campo.value.trim() : '';
+            if (!txt) return null;
+            var recebido = parseValor(txt);
+            if (!isFinite(recebido) || recebido < 0) return NaN;
+            return Math.round(recebido * 100);
+        }
+        function atualizarExtraVenda() {
+            var campo = document.getElementById('campoRecebidoVenda');
+            if (!campo) return;
+            var aceita = pagamentoSelecionado === 'dinheiro' || pagamentoSelecionado === 'pix';
+            campo.classList.toggle('hidden-app', !aceita);
+            var recebidoCent = lerRecebidoVendaCent();
+            var valorTxt = document.getElementById('valorInput') ? document.getElementById('valorInput').value.trim() : '';
+            var totalCent = valorTxt ? Math.round(parseValor(valorTxt) * 100) : null;
+            var semTrocoEl = document.getElementById('vendaSemTroco');
+            var semTroco = !!(semTrocoEl && semTrocoEl.checked);
+            var campoSemTroco = document.getElementById('campoSemTrocoVenda');
+            if (campoSemTroco) campoSemTroco.classList.toggle('hidden-app',
+                !(aceita && recebidoCent !== null && isFinite(recebidoCent) && (totalCent === null || !isFinite(totalCent) || recebidoCent > totalCent)));
+            var ajuda = document.getElementById('vendaTrocoAjuda');
+            if (!ajuda) return;
+            if (!aceita || recebidoCent === null) { ajuda.textContent = ''; return; }
+            if (!isFinite(recebidoCent)) { ajuda.textContent = 'Confira o valor recebido.'; ajuda.style.color = '#dc2626'; return; }
+            if (totalCent === null || !isFinite(totalCent)) {
+                ajuda.textContent = semTroco ? 'O extra acima do valor da venda entra na venda.' : '';
+                ajuda.style.color = '#16a34a'; return;
+            }
+            var extra = extraSemTrocoCent(pagamentoSelecionado, totalCent, recebidoCent, semTroco);
+            if (extra > 0) {
+                ajuda.textContent = 'Extra sem troco: ' + formatarReais(extra) + ' (entra na venda)';
+                ajuda.style.color = '#16a34a';
+            } else if (recebidoCent < totalCent) {
+                ajuda.textContent = 'Falta: ' + formatarReais(totalCent - recebidoCent);
+                ajuda.style.color = '#dc2626';
+            } else {
+                ajuda.textContent = 'Troco: ' + formatarReais(recebidoCent - totalCent);
+                ajuda.style.color = '#16a34a';
+            }
         }
         function selecionarPagamento(id) {
             pagamentoSelecionado = id;
