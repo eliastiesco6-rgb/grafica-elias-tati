@@ -32,7 +32,9 @@
             var v = vendasMes.find(function (x) { return x.id === id; });
             if (!v) return;
             editandoVendaId = id;
-            document.getElementById('valorInput').value = Number(v.valor).toFixed(2).replace('.', ',');
+            // Passo 60: o campo Valor é o valor SEM a taxa do fiado; a ajuda
+            // mostra valor + taxa = total. Fiado antigo não tem taxa.
+            document.getElementById('valorInput').value = (valorSemTaxaFiadoCent(v) / 100).toFixed(2).replace('.', ',');
             document.getElementById('obsInput').value = v.obs || '';
             document.getElementById('clienteInput').value = v.cliente || '';
             document.getElementById('parcelasFiadoInput').value = parcelasTotalFiado(v);
@@ -88,9 +90,12 @@
                 extraVendaCent = extraSemTrocoCent(pagamentoSelecionado, Math.round(valor * 100), recebidoVendaCent,
                     !!(document.getElementById('vendaSemTroco') && document.getElementById('vendaSemTroco').checked));
             }
-            var valorFinalCent = valorVendaComExtraCent(Math.round(valor * 100), extraVendaCent);
-            var obsFinal = extraVendaCent > 0 ? (obs + ' (+ extra sem troco ' + formatarReais(extraVendaCent) + ')').slice(0, 200) : obs;
             const originalVenda = editandoVendaId ? vendasMes.find(function (x) { return x.id === editandoVendaId; }) : null;
+            // Passo 60: taxa do fiado uma vez, sobre o valor digitado (sem taxa).
+            var taxaVendaCent = taxaFiadoAoSalvarCent(originalVenda, pagamentoSelecionado);
+            var valorFinalCent = valorVendaComExtraCent(Math.round(valor * 100), extraVendaCent) + taxaVendaCent;
+            var obsFinal = extraVendaCent > 0 ? (obs + ' (+ extra sem troco ' + formatarReais(extraVendaCent) + ')').slice(0, 200) : obs;
+            if (taxaVendaCent === 0) obsFinal = obsFinal.replace(/ \(\+ taxa do fiado R\$ [0-9.,]+\)/, '');
             var pagamentosOriginais = originalVenda ? pagamentosFiadoReais(originalVenda).slice() : [];
             if (originalVenda && originalVenda.pagamento === 'fiado' && originalVenda.quitado && pagamentosOriginais.length === 0) {
                 pagamentosOriginais = [{ valor: Number(originalVenda.valor) || 0, data: originalVenda.data, parcela: 1 }];
@@ -100,12 +105,12 @@
                 alert('Esta venda já tem parcela(s) de fiado recebida(s). Para não duplicar o valor na tabela, ela precisa continuar como Fiado.');
                 return;
             }
-            if (editandoVendaId && pagamentoSelecionado === 'fiado' && Math.round(valor * 100) < recebidoOriginalCent) {
+            if (editandoVendaId && pagamentoSelecionado === 'fiado' && valorFinalCent < recebidoOriginalCent) {
                 alert('O valor da venda não pode ficar menor que o já recebido no fiado (' + formatarReais(recebidoOriginalCent) + ').');
                 return;
             }
             if (editandoVendaId && pagamentoSelecionado === 'fiado') {
-                var minimoParcelas = pagamentosOriginais.length + (Math.round(valor * 100) > recebidoOriginalCent ? 1 : 0);
+                var minimoParcelas = pagamentosOriginais.length + (valorFinalCent > recebidoOriginalCent ? 1 : 0);
                 if (parcelasFiado < minimoParcelas) {
                     alert('As parcelas não podem ser menos que ' + minimoParcelas + ', porque já há pagamento(s) registrado(s).');
                     return;
@@ -113,13 +118,14 @@
             }
             if (editandoVendaId) {
                 db.collection('vendas').doc(editandoVendaId).update({
-                    valor: Math.round(valor * 100) / 100,
+                    valor: valorFinalCent / 100,
+                    taxaFiado: taxaVendaCent / 100,
                     obs: obs,
                     pagamento: pagamentoSelecionado,
                     cliente: cliente.slice(0, 100),
                     parcelasTotal: parcelasFiado,
                     pagamentosFiado: pagamentoSelecionado === 'fiado' ? pagamentosOriginais : [],
-                    quitado: pagamentoSelecionado === 'fiado' ? recebidoOriginalCent >= Math.round(valor * 100) : false,
+                    quitado: pagamentoSelecionado === 'fiado' ? recebidoOriginalCent >= valorFinalCent : false,
                     data: dataISO
                 }).catch(function (err) {
                     alert('Erro ao editar na nuvem: ' + err.message);
@@ -129,6 +135,7 @@
                 db.collection('vendas').add({
                     valor: valorFinalCent / 100,
                     extraSemTroco: extraVendaCent / 100,
+                    taxaFiado: taxaVendaCent / 100,
                     obs: obsFinal,
                     pagamento: pagamentoSelecionado,
                     cliente: cliente.slice(0, 100),
@@ -202,13 +209,22 @@
                 extraRapidoCent = extraSemTrocoCent(pagamentoSelecionado, centavos, recebidoRapidoCent,
                     !!(document.getElementById('vendaSemTroco') && document.getElementById('vendaSemTroco').checked));
             }
+            // Passo 60: produto rápido fiado soma a taxa uma vez (mesmo com
+            // quantidade maior que 1) e confirma mostrando o total com taxa.
+            var taxaRapidoCent = pagamentoSelecionado === 'fiado' ? TAXA_FIADO_CENT : 0;
+            if (taxaRapidoCent > 0) {
+                if (centavos <= 0) { alert('Este produto está com valor zerado; confira o preço/desconto antes de vender fiado.'); return; }
+                if (!confirm('Venda fiada de ' + p.nome + (q > 1 ? ' (' + q + 'x)' : '') + ': ' +
+                    textoTaxaFiado(centavos, taxaRapidoCent) + '. Registrar o fiado?')) return;
+            }
             var obs = q > 1 ? (q + 'x ' + p.nome) : p.nome;
             if (extraRapidoCent > 0) obs = (obs + ' (+ extra sem troco ' + formatarReais(extraRapidoCent) + ')').slice(0, 200);
             var ref = db.collection('vendas').doc();
             var batchVenda = db.batch();
             batchVenda.set(ref, {
-                valor: valorVendaComExtraCent(centavos, extraRapidoCent) / 100,
+                valor: (valorVendaComExtraCent(centavos, extraRapidoCent) + taxaRapidoCent) / 100,
                 extraSemTroco: extraRapidoCent / 100,
+                taxaFiado: taxaRapidoCent / 100,
                 obs: obs,
                 pagamento: pagamentoSelecionado,
                 cliente: '',
@@ -224,7 +240,8 @@
             batchVenda.commit().catch(function (err) {
                 alert('Erro ao guardar na nuvem: ' + err.message);
             });
-            mostrarToast('✓ ' + obs + ' · ' + formatarReais(valorVendaComExtraCent(centavos, extraRapidoCent)) + ' · ' + nomePagamento(pagamentoSelecionado) +
+            mostrarToast('✓ ' + obs + ' · ' + formatarReais(valorVendaComExtraCent(centavos, extraRapidoCent) + taxaRapidoCent) + ' · ' + nomePagamento(pagamentoSelecionado) +
+                (taxaRapidoCent > 0 ? ' · inclui taxa do fiado ' + formatarReais(taxaRapidoCent) : '') +
                 (extraRapidoCent > 0 ? ' · extra sem troco ' + formatarReais(extraRapidoCent) : ''), function () {
                 var desfazer = db.batch();
                 desfazer.delete(ref);
@@ -1345,17 +1362,44 @@
                 return { item: itemCatalogoPorId(i.catalogoId), quantidade: i.quantidade };
             }));
             var avisoEstoque = faltas.length ? '\n\n⚠️ Estoque insuficiente: ' + faltas.join(', ') + '. O disponível ficará em zero e a falta ficará registrada no controle até a próxima entrada cobrir.' : '';
-            if (!confirm('Transformar o orçamento de ' + o.cliente + ' (' + formatarReais(toCentavos(o.total)) + ') em pedido pendente?' + avisoEstoque)) return;
+            // Passo 60: ao virar pedido, escolhe o pagamento; se for fiado,
+            // a taxa de R$ 5 entra uma vez no total do pedido.
+            var respostaPagamento = prompt('Pagamento do pedido: digite pix, dinheiro, cartao ou fiado.', 'pix');
+            if (respostaPagamento === null) return;
+            var pagamentoPedido = String(respostaPagamento).trim().toLowerCase()
+                .normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+            if (['pix', 'dinheiro', 'cartao', 'fiado'].indexOf(pagamentoPedido) === -1) {
+                alert('Pagamento não reconhecido. Digite pix, dinheiro, cartao ou fiado.');
+                return;
+            }
+            var parcelasPedido = 1;
+            if (pagamentoPedido === 'fiado') {
+                var respostaParcelas = prompt('Em quantas parcelas o fiado será pago? (1 a 60)', '1');
+                if (respostaParcelas === null) return;
+                parcelasPedido = parseInt(respostaParcelas, 10);
+                if (!isFinite(parcelasPedido) || parcelasPedido < 1 || parcelasPedido > 60) {
+                    alert('Informe as parcelas do fiado entre 1 e 60.');
+                    return;
+                }
+            }
+            var taxaPedidoCent = pagamentoPedido === 'fiado' ? TAXA_FIADO_CENT : 0;
+            var totalPedidoCent = toCentavos(o.total) + taxaPedidoCent;
+            var textoConfirmacao = taxaPedidoCent > 0
+                ? 'Transformar o orçamento de ' + o.cliente + ' em pedido fiado? ' +
+                  textoTaxaFiado(toCentavos(o.total), taxaPedidoCent) + ' (total do pedido, em ' + parcelasPedido + 'x).'
+                : 'Transformar o orçamento de ' + o.cliente + ' (' + formatarReais(toCentavos(o.total)) + ') em pedido pendente?';
+            if (!confirm(textoConfirmacao + avisoEstoque)) return;
             var pedidoRef = db.collection('pedidos').doc();
             var baixas = baixasEstoqueOrcamento(o);
             var batch = db.batch();
             batch.set(pedidoRef, {
                 cliente: o.cliente,
                 obs: descricao || 'Pedido do orçamento aprovado',
-                valor: Math.round(Number(o.total) * 100) / 100,
+                valor: totalPedidoCent / 100,
+                taxaFiado: taxaPedidoCent / 100,
                 entrega: '',
-                pagamento: 'pix',
-                parcelasFiado: 1,
+                pagamento: pagamentoPedido,
+                parcelasFiado: parcelasPedido,
                 status: 'pendente',
                 etapa: 'aguardando',
                 prioridade: 'normal',

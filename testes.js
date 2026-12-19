@@ -1,4 +1,4 @@
-// Testes automáticos da Gráfica e Papelaria Elias & Tati (Passo 59).
+// Testes automáticos da Gráfica e Papelaria Elias & Tati (Passo 60).
 //
 // Como rodar, na raiz do repositório:
 //   node testes.js
@@ -74,9 +74,9 @@ const bancoFalso = {
     collection: function (nome) { return criarConsulta(nome, nome, []); },
     batch: function () {
         return {
-            set: function () {},
-            update: function () {},
-            delete: function () {},
+            set: function (ref, dados) { escritasTeste.push({ tipo: 'batch-set', caminho: ref && ref.path, dados: dados }); },
+            update: function (ref, dados) { escritasTeste.push({ tipo: 'batch-update', caminho: ref && ref.path, dados: dados }); },
+            delete: function (ref) { escritasTeste.push({ tipo: 'batch-delete', caminho: ref && ref.path }); },
             commit: function () { return Promise.resolve(); }
         };
     }
@@ -997,7 +997,7 @@ async function executarTestes() {
         afirmar(html.indexOf('Flutuar sobre as abas') !== -1, 'botão de flutuar existe');
         afirmar(html.indexOf('id="calculadoraFlutuante"') !== -1, 'janela flutuante existe');
         afirmar(html.indexOf('id="calculadoraFlutuanteAlca"') !== -1, 'alça de redimensionar existe');
-        afirmar(html.indexOf('Passo 59') !== -1, 'versão Passo 59 visível');
+        afirmar(html.indexOf('Passo 60') !== -1, 'versão Passo 60 visível');
     });
 
     await teste('nome do cliente no lançamento manual para qualquer pagamento (Passo 59)', function () {
@@ -1055,6 +1055,238 @@ async function executarTestes() {
             'histórico mostra cliente fora do fiado');
         definirEstado('vendasMes', []);
         definirEstado('pagamentoSelecionado', 'pix');
+    });
+
+
+    await teste('taxa do fiado de R$ 5 uma vez em todo fiado novo (Passo 60)', function () {
+        var el = function (id) { return documentoFalso.getElementById(id); };
+        var evento = { preventDefault: function () {} };
+        var confirmOriginal = app.confirm;
+        var promptOriginal = app.prompt;
+        // Regra pura: novo, antigo, com taxa e trocas de pagamento.
+        igual(app.TAXA_FIADO_CENT, 500, 'taxa é R$ 5,00');
+        igual(app.taxaFiadoAoSalvarCent(null, 'fiado'), 500, 'fiado novo tem taxa');
+        igual(app.taxaFiadoAoSalvarCent(null, 'pix'), 0, 'Pix não tem taxa');
+        igual(app.taxaFiadoAoSalvarCent({ pagamento: 'fiado', valor: 30 }, 'fiado'), 0, 'fiado antigo editado continua sem taxa');
+        igual(app.taxaFiadoAoSalvarCent({ pagamento: 'fiado', valor: 35, taxaFiado: 5 }, 'fiado'), 500, 'fiado com taxa mantém uma taxa');
+        igual(app.taxaFiadoAoSalvarCent({ pagamento: 'pix', valor: 30 }, 'fiado'), 500, 'trocar Pix para fiado adiciona a taxa');
+        igual(app.taxaFiadoAoSalvarCent({ pagamento: 'fiado', valor: 35, taxaFiado: 5 }, 'pix'), 0, 'sair do fiado remove a taxa');
+        igual(app.valorSemTaxaFiadoCent({ valor: 35, taxaFiado: 5 }), 3000, 'valor sem taxa');
+        igual(app.textoTaxaFiado(3000, 500), 'Valor R$ 30,00 + taxa do fiado R$ 5,00 = R$ 35,00', 'texto da taxa');
+
+        // Manual: ajuda mostra valor + taxa = total e parcelas sobre o total.
+        definirEstado('vendasMes', []);
+        definirEstado('pagamentoSelecionado', 'fiado');
+        el('valorInput').value = '30,00'; el('obsInput').value = 'Caneca fiada';
+        el('clienteInput').value = 'Maria Silva'; el('parcelasFiadoInput').value = '2';
+        el('dataInput').value = '2026-12-19'; el('vendaRecebido').value = '';
+        app.atualizarAjudaParcelasFiado();
+        afirmar(el('ajudaParcelasFiado').textContent.indexOf('Valor R$ 30,00 + taxa do fiado R$ 5,00 = R$ 35,00') !== -1,
+            'ajuda manual mostra valor + taxa = total');
+        afirmar(el('ajudaParcelasFiado').textContent.indexOf('R$ 17,50') !== -1,
+            'parcelas calculadas sobre o total com taxa');
+        var antes = escritasTeste.length;
+        app.registrarVenda(evento);
+        igual(escritasTeste[antes].dados.valor, 35, 'manual grava total com taxa');
+        igual(escritasTeste[antes].dados.taxaFiado, 5, 'manual grava taxaFiado');
+        igual(app.proximaParcelaFiadoCent(escritasTeste[antes].dados), 1750, 'parcela é metade de R$ 35');
+
+        // Edição com taxa: campo sem taxa, salvar não duplica; sair do fiado remove.
+        definirEstado('vendasMes', [{ id: 'vf', valor: 35, taxaFiado: 5, obs: 'Caneca fiada',
+            pagamento: 'fiado', cliente: 'Maria Silva', parcelasTotal: 2, pagamentosFiado: [],
+            quitado: false, data: '2026-12-19T12:00:00.000Z' }]);
+        app.iniciarEdicaoVenda('vf');
+        igual(el('valorInput').value, '30,00', 'edição mostra valor sem a taxa');
+        antes = escritasTeste.length;
+        app.registrarVenda(evento);
+        igual(escritasTeste[antes].dados.valor, 35, 'editar fiado com taxa não duplica');
+        igual(escritasTeste[antes].dados.taxaFiado, 5, 'taxa continua uma só');
+        app.iniciarEdicaoVenda('vf');
+        definirEstado('pagamentoSelecionado', 'pix');
+        antes = escritasTeste.length;
+        app.registrarVenda(evento);
+        igual(escritasTeste[antes].dados.valor, 30, 'trocar fiado com taxa para Pix remove a taxa');
+        igual(escritasTeste[antes].dados.taxaFiado, 0, 'taxa zerada fora do fiado');
+
+        // Edição de fiado antigo sem taxa: continua sem; Pix virando fiado ganha.
+        definirEstado('vendasMes', [{ id: 'va', valor: 30, obs: 'Fiado antigo', pagamento: 'fiado',
+            cliente: 'João', parcelasTotal: 1, pagamentosFiado: [], quitado: false,
+            data: '2026-12-01T12:00:00.000Z' }]);
+        app.iniciarEdicaoVenda('va');
+        igual(el('valorInput').value, '30,00', 'fiado antigo mostra o valor cheio');
+        antes = escritasTeste.length;
+        app.registrarVenda(evento);
+        igual(escritasTeste[antes].dados.valor, 30, 'fiado antigo editado não ganha taxa');
+        igual(escritasTeste[antes].dados.taxaFiado, 0, 'fiado antigo segue sem taxaFiado');
+        definirEstado('vendasMes', [{ id: 'vp', valor: 30, obs: 'Caneca', pagamento: 'pix',
+            cliente: 'Maria Silva', parcelasTotal: 1, pagamentosFiado: [], quitado: false,
+            data: '2026-12-19T12:00:00.000Z' }]);
+        app.iniciarEdicaoVenda('vp');
+        definirEstado('pagamentoSelecionado', 'fiado');
+        el('parcelasFiadoInput').value = '1';
+        antes = escritasTeste.length;
+        app.registrarVenda(evento);
+        igual(escritasTeste[antes].dados.valor, 35, 'editar Pix para fiado adiciona a taxa');
+        igual(escritasTeste[antes].dados.taxaFiado, 5, 'taxa gravada na troca para fiado');
+
+        // Produto rápido fiado: confirma mostrando a taxa, uma vez mesmo com qtd 3.
+        definirEstado('catalogo', [{ id: 'caneca', nome: 'Caneca', preco: 10, tipo: 'produto',
+            codigoBarras: '7890000000017', descricao: '', descontosQuantidade: [],
+            controlarEstoque: false, estoqueAtual: 0, estoqueMinimo: 0, estoqueCompartilhadoId: '' }]);
+        definirEstado('pagamentoSelecionado', 'fiado');
+        definirEstado('qtd', 3);
+        var textoConfirmacao = '';
+        app.confirm = function (texto) { textoConfirmacao = texto; return true; };
+        antes = escritasTeste.length;
+        app.venderRapido('caneca', 'catalogo');
+        afirmar(textoConfirmacao.indexOf('Valor R$ 30,00 + taxa do fiado R$ 5,00 = R$ 35,00') !== -1,
+            'rápido confirma mostrando a taxa antes de registrar');
+        var vendaRapida = escritasTeste.slice(antes).filter(function (e) { return e.tipo === 'batch-set'; })[0];
+        igual(vendaRapida.dados.valor, 35, 'rápido 3x R$ 10 + taxa uma vez = R$ 35');
+        igual(vendaRapida.dados.taxaFiado, 5, 'rápido grava taxaFiado');
+        app.confirm = function () { return false; };
+        antes = escritasTeste.length;
+        definirEstado('qtd', 1);
+        app.venderRapido('caneca', 'catalogo');
+        igual(escritasTeste.slice(antes).filter(function (e) { return e.tipo === 'batch-set'; }).length, 0,
+            'cancelar a confirmação não registra o fiado rápido');
+
+        // Balcão: dois itens, taxa uma vez na primeira venda; resumo mostra.
+        definirEstado('catalogo', [
+            { id: 'a', nome: 'Item A', preco: 10, tipo: 'produto', codigoBarras: '7890000000017', descricao: '', descontosQuantidade: [], controlarEstoque: false, estoqueAtual: 0, estoqueMinimo: 0, estoqueCompartilhadoId: '' },
+            { id: 'b', nome: 'Item B', preco: 20, tipo: 'produto', codigoBarras: '7890000000024', descricao: '', descontosQuantidade: [], controlarEstoque: false, estoqueAtual: 0, estoqueMinimo: 0, estoqueCompartilhadoId: '' }
+        ]);
+        definirEstado('itensBalcao', [
+            { origem: 'catalogo', id: 'a', quantidade: 1 },
+            { origem: 'catalogo', id: 'b', quantidade: 1 }
+        ]);
+        definirEstado('pagamentoBalcao', 'fiado');
+        el('balcaoCliente').value = 'Maria Silva'; el('balcaoParcelas').value = '2';
+        el('balcaoRecebido').value = ''; el('balcaoSemTroco').checked = false;
+        app.renderBalcaoResumo();
+        afirmar(el('balcaoTotais').innerHTML.indexOf('Taxa do fiado') !== -1, 'resumo do balcão mostra a taxa');
+        afirmar(el('balcaoTotais').innerHTML.indexOf('35,00') !== -1, 'total do balcão com a taxa é R$ 35');
+        antes = escritasTeste.length;
+        app.finalizarBalcao();
+        var vendasBalcao = escritasTeste.slice(antes).filter(function (e) {
+            return e.tipo === 'batch-set' && e.caminho.indexOf('vendas/') === 0;
+        });
+        igual(vendasBalcao.length, 2, 'balcão grava uma venda por item');
+        igual(vendasBalcao[0].dados.valor, 15, 'primeira venda leva a taxa (10 + 5)');
+        igual(vendasBalcao[0].dados.taxaFiado, 5, 'taxa identificada na primeira venda');
+        igual(vendasBalcao[1].dados.valor, 20, 'segunda venda sem taxa de novo');
+        igual(vendasBalcao[1].dados.taxaFiado, 0, 'taxa uma vez só no checkout');
+        igual(vendasBalcao[0].dados.valor + vendasBalcao[1].dados.valor, 35, 'soma do checkout com taxa');
+
+        // Pedido fiado novo com sinal: total com taxa, restante coerente.
+        definirEstado('pedidos', []);
+        definirEstado('editandoPedidoId', null);
+        el('pedidoCliente').value = 'Maria Silva'; el('pedidoObs').value = 'Convites';
+        el('pedidoValor').value = '30,00'; el('pedidoEntrega').value = '2026-12-24';
+        el('pedidoPagamento').value = 'fiado'; el('pedidoParcelas').value = '2';
+        el('pedidoPrioridade').value = 'normal'; el('pedidoEtapa').value = 'aguardando';
+        el('pedidoHora').value = ''; el('pedidoSinal').value = '10,00';
+        el('pedidoSinalPagamento').value = 'pix';
+        app.atualizarCampoPedidoParcelas();
+        afirmar(el('ajudaTaxaFiadoPedido').textContent.indexOf('Valor R$ 30,00 + taxa do fiado R$ 5,00 = R$ 35,00') !== -1,
+            'ajuda do pedido mostra valor + taxa = total');
+        antes = escritasTeste.length;
+        app.registrarPedido(evento);
+        var pedidoNovo = escritasTeste.slice(antes).filter(function (e) { return e.colecao === 'pedidos'; })[0];
+        igual(pedidoNovo.dados.valor, 35, 'pedido grava total com taxa');
+        igual(pedidoNovo.dados.taxaFiado, 5, 'pedido grava taxaFiado');
+        igual(app.restantePedidoCent(pedidoNovo.dados), 2500, 'restante = total com taxa - sinal');
+
+        // Entregar pedido fiado com taxa e sinal: venda do restante, sem somar de novo.
+        app.confirm = function () { return true; };
+        definirEstado('pedidos', [{ id: 'p1', cliente: 'Maria Silva', obs: 'Convites', valor: 35,
+            taxaFiado: 5, pagamento: 'fiado', parcelasFiado: 2, sinal: 10, sinalVendaId: 's1',
+            status: 'pronto', etapa: 'pronto', entrega: '2026-12-24', data: '2026-12-19T12:00:00.000Z' }]);
+        antes = escritasTeste.length;
+        app.entregarPedido('p1');
+        var vendaEntrega = escritasTeste.slice(antes).filter(function (e) { return e.colecao === 'vendas'; })[0];
+        igual(vendaEntrega.dados.valor, 25, 'entrega gera venda do restante sem somar taxa de novo');
+        igual(vendaEntrega.dados.taxaFiado, 5, 'venda da entrega carrega a taxa do pedido');
+        // Pedido antigo fiado sem taxa: entrega sem taxa.
+        definirEstado('pedidos', [{ id: 'p2', cliente: 'João', obs: 'Banner', valor: 30,
+            pagamento: 'fiado', parcelasFiado: 1, sinal: 0, sinalVendaId: '',
+            status: 'pronto', etapa: 'pronto', entrega: '2026-12-24', data: '2026-12-01T12:00:00.000Z' }]);
+        antes = escritasTeste.length;
+        app.entregarPedido('p2');
+        vendaEntrega = escritasTeste.slice(antes).filter(function (e) { return e.colecao === 'vendas'; })[0];
+        igual(vendaEntrega.dados.valor, 30, 'pedido antigo entrega sem taxa');
+        igual(vendaEntrega.dados.taxaFiado, 0, 'pedido antigo segue sem taxaFiado');
+
+        // Edição de pedido: antigo sem taxa, com taxa sem duplicar, trocas.
+        definirEstado('pedidos', [{ id: 'p3', cliente: 'João', obs: 'Banner', valor: 30,
+            pagamento: 'fiado', parcelasFiado: 1, sinal: 0, sinalPagamento: 'pix',
+            status: 'pendente', etapa: 'aguardando', prioridade: 'normal',
+            entrega: '2026-12-24', horaEntrega: '', data: '2026-12-01T12:00:00.000Z' }]);
+        app.iniciarEdicaoPedido('p3');
+        igual(el('pedidoValor').value, '30,00', 'pedido antigo mostra valor cheio');
+        antes = escritasTeste.length;
+        app.registrarPedido(evento);
+        var upd = escritasTeste.slice(antes).filter(function (e) { return e.colecao === 'pedidos'; })[0];
+        igual(upd.dados.valor, 30, 'editar pedido fiado antigo não adiciona taxa');
+        igual(upd.dados.taxaFiado, 0, 'pedido antigo continua sem taxa');
+        definirEstado('pedidos', [{ id: 'p4', cliente: 'Maria Silva', obs: 'Convites', valor: 35,
+            taxaFiado: 5, pagamento: 'fiado', parcelasFiado: 2, sinal: 0, sinalPagamento: 'pix',
+            status: 'pendente', etapa: 'aguardando', prioridade: 'normal',
+            entrega: '2026-12-24', horaEntrega: '', data: '2026-12-19T12:00:00.000Z' }]);
+        app.iniciarEdicaoPedido('p4');
+        igual(el('pedidoValor').value, '30,00', 'pedido com taxa mostra valor sem a taxa');
+        antes = escritasTeste.length;
+        app.registrarPedido(evento);
+        upd = escritasTeste.slice(antes).filter(function (e) { return e.colecao === 'pedidos'; })[0];
+        igual(upd.dados.valor, 35, 'editar pedido com taxa não duplica');
+        app.iniciarEdicaoPedido('p4');
+        el('pedidoPagamento').value = 'pix';
+        antes = escritasTeste.length;
+        app.registrarPedido(evento);
+        upd = escritasTeste.slice(antes).filter(function (e) { return e.colecao === 'pedidos'; })[0];
+        igual(upd.dados.valor, 30, 'trocar pedido fiado com taxa para Pix remove a taxa');
+        igual(upd.dados.taxaFiado, 0, 'taxa do pedido zerada fora do fiado');
+
+        // Orçamento aprovado virando pedido fiado: taxa uma vez.
+        definirEstado('pedidos', []);
+        definirEstado('orcamentos', [{ id: 'o1', cliente: 'Maria Silva', total: 30, itens: [],
+            obs: '', status: 'aprovado', data: '2026-12-19T12:00:00.000Z' }]);
+        var respostas = ['fiado', '2'];
+        app.prompt = function () { return respostas.shift(); };
+        textoConfirmacao = '';
+        app.confirm = function (texto) { textoConfirmacao = texto; return true; };
+        antes = escritasTeste.length;
+        app.converterOrcamentoEmPedido('o1');
+        afirmar(textoConfirmacao.indexOf('Valor R$ 30,00 + taxa do fiado R$ 5,00 = R$ 35,00') !== -1,
+            'conversão confirma mostrando a taxa');
+        var pedidoConvertido = escritasTeste.slice(antes).filter(function (e) {
+            return e.tipo === 'batch-set' && e.caminho.indexOf('pedidos/') === 0;
+        })[0];
+        igual(pedidoConvertido.dados.valor, 35, 'pedido convertido fiado tem total com taxa');
+        igual(pedidoConvertido.dados.taxaFiado, 5, 'pedido convertido grava taxaFiado');
+        igual(pedidoConvertido.dados.pagamento, 'fiado', 'pagamento escolhido na conversão');
+        igual(pedidoConvertido.dados.parcelasFiado, 2, 'parcelas escolhidas na conversão');
+
+        // Recibo mostra a taxa; antigo não polui.
+        var recibo = app.textoReciboVenda({ obs: 'Caneca', cliente: 'Maria Silva', valor: 35,
+            taxaFiado: 5, pagamento: 'fiado', parcelasTotal: 2, pagamentosFiado: [],
+            data: '2026-12-19T12:00:00.000Z' });
+        afirmar(recibo.indexOf('Taxa do fiado: R$ 5,00') !== -1, 'recibo mostra a taxa');
+        afirmar(recibo.indexOf('Total: R$ 35,00') !== -1, 'recibo mostra total com taxa');
+        var reciboAntigo = app.textoReciboVenda({ obs: 'Caneca', cliente: 'João', valor: 30,
+            pagamento: 'fiado', parcelasTotal: 1, pagamentosFiado: [],
+            data: '2026-12-01T12:00:00.000Z' });
+        afirmar(reciboAntigo.indexOf('Taxa do fiado') === -1, 'recibo antigo sem taxa não mostra taxa');
+
+        app.confirm = confirmOriginal;
+        app.prompt = promptOriginal;
+        definirEstado('vendasMes', []);
+        definirEstado('pedidos', []);
+        definirEstado('orcamentos', []);
+        definirEstado('catalogo', []);
+        definirEstado('itensBalcao', []);
+        definirEstado('pagamentoSelecionado', 'pix');
+        definirEstado('pagamentoBalcao', 'pix');
     });
 
     console.log('\nResultado: ' + aprovados + ' aprovado(s), ' + falhados + ' falhado(s).');

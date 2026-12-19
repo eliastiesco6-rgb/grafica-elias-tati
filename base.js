@@ -207,6 +207,32 @@
         function valorVendaComExtraCent(totalCent, extraCent) {
             return Math.round(totalCent) + Math.max(0, Math.round(extraCent) || 0);
         }
+
+        // Passo 60: taxa do fiado de R$ 5,00, uma única vez por compra fiada
+        // nova (manual, produto rápido, Balcão/Modo Vendedor e pedido). O
+        // valor gravado já inclui a taxa e o campo taxaFiado identifica a
+        // parte dela. Registros antigos não têm taxaFiado e nunca ganham a
+        // taxa ao serem editados mantendo fiado.
+        var TAXA_FIADO_CENT = 500;
+        function taxaFiadoRegistroCent(registro) {
+            return Math.max(0, toCentavos(registro && registro.taxaFiado));
+        }
+        function valorSemTaxaFiadoCent(registro) {
+            return Math.max(0, toCentavos(registro && registro.valor) - taxaFiadoRegistroCent(registro));
+        }
+        // Taxa que vale ao salvar: compra nova fiada = R$ 5; edição mantendo
+        // fiado preserva a taxa do registro (antigo sem taxa continua sem);
+        // trocar de outro pagamento para fiado adiciona; sair do fiado remove.
+        function taxaFiadoAoSalvarCent(original, novoPagamento) {
+            if (novoPagamento !== 'fiado') return 0;
+            if (!original) return TAXA_FIADO_CENT;
+            if (original.pagamento === 'fiado') return taxaFiadoRegistroCent(original);
+            return TAXA_FIADO_CENT;
+        }
+        function textoTaxaFiado(baseCent, taxaCent) {
+            return 'Valor ' + formatarReais(baseCent) + ' + taxa do fiado ' +
+                formatarReais(taxaCent) + ' = ' + formatarReais(baseCent + taxaCent);
+        }
         function somaCent(lista) {
             return lista.reduce(function (acc, v) { return acc + toCentavos(v.valor); }, 0);
         }
@@ -347,20 +373,50 @@
             if (!ajuda) return;
             var valor = parseValor(document.getElementById('valorInput').value);
             var parcelas = lerParcelasInput('parcelasFiadoInput');
+            // O campo Valor é o valor SEM a taxa; a taxa depende de ser
+            // compra nova, edição de fiado antigo/com taxa ou troca p/ fiado.
+            var original = (typeof editandoVendaId !== 'undefined' && editandoVendaId)
+                ? vendasMes.find(function (x) { return x.id === editandoVendaId; }) : null;
+            var taxaCent = taxaFiadoAoSalvarCent(original, 'fiado');
             if (isFinite(valor) && valor > 0 && isFinite(parcelas) && parcelas >= 1 && parcelas <= 60) {
-                var totalCent = Math.round(valor * 100);
+                var baseCent = Math.round(valor * 100);
+                var totalCent = baseCent + taxaCent;
                 var primeira = Math.ceil(totalCent / parcelas);
-                ajuda.textContent = parcelas === 1
+                var prefixo = taxaCent > 0 ? textoTaxaFiado(baseCent, taxaCent) + '. ' : '';
+                ajuda.textContent = prefixo + (parcelas === 1
                     ? 'Pagamento único de ' + formatarReais(totalCent) + ': só entra na tabela do mês em que for pago.'
-                    : parcelas + ' parcelas de cerca de ' + formatarReais(primeira) + ': cada parcela só entra na tabela do mês em que for paga.';
+                    : parcelas + ' parcelas de cerca de ' + formatarReais(primeira) + ' sobre o total com a taxa: cada parcela só entra na tabela do mês em que for paga.');
             } else {
-                ajuda.textContent = 'O valor só entra na tabela do mês quando o cliente pagar.';
+                ajuda.textContent = (taxaCent > 0
+                    ? 'Compra fiada tem taxa de ' + formatarReais(taxaCent) + ' somada uma vez ao valor. '
+                    : '') + 'O valor só entra na tabela do mês quando o cliente pagar.';
             }
         }
         function atualizarCampoPedidoParcelas() {
             var campo = document.getElementById('campoPedidoParcelas');
             var select = document.getElementById('pedidoPagamento');
             if (campo && select) campo.classList.toggle('hidden-app', select.value !== 'fiado');
+            var ajuda = document.getElementById('ajudaTaxaFiadoPedido');
+            if (!ajuda || !select) return;
+            if (select.value !== 'fiado') { ajuda.textContent = ''; return; }
+            var original = (typeof editandoPedidoId !== 'undefined' && editandoPedidoId)
+                ? pedidos.find(function (x) { return x.id === editandoPedidoId; }) : null;
+            var taxaCent = taxaFiadoAoSalvarCent(original, 'fiado');
+            var valor = parseValor(document.getElementById('pedidoValor').value);
+            var parcelas = lerParcelasInput('pedidoParcelas');
+            if (taxaCent <= 0) {
+                ajuda.textContent = 'Pedido fiado antigo, sem taxa do fiado.';
+            } else if (isFinite(valor) && valor > 0) {
+                var baseCent = Math.round(valor * 100);
+                ajuda.textContent = textoTaxaFiado(baseCent, taxaCent) + ' (total do pedido).' +
+                    (isFinite(parcelas) && parcelas > 1
+                        ? ' Parcelas sobre o total com a taxa: cerca de ' +
+                          formatarReais(Math.ceil((baseCent + taxaCent) / parcelas)) + ' cada.'
+                        : '');
+            } else {
+                ajuda.textContent = 'Pedido fiado tem taxa de ' + formatarReais(taxaCent) +
+                    ' somada uma vez ao valor total.';
+            }
         }
 
         function nomePagamento(id) {

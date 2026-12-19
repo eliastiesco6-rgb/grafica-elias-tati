@@ -545,6 +545,7 @@
                     '<div class="lista-item-texto min-w-0 w-full flex-1">' +
                     '<div class="font-semibold text-sm break-words">' + escapeHtml(p.cliente) + ' — ' + escapeHtml(p.obs) + '</div>' +
                     '<div class="text-[11px] text-subtle font-mono mt-0.5 break-words">' + nomeStatusPedido(p.status) + ' · ' + nomeEtapaPedido(p.etapa) + ' · Prioridade: ' + nomePrioridadePedido(p.prioridade) + ' · Entrega: ' + escapeHtml(formatarEntrega(p.entrega)) + (p.horaEntrega ? ' às ' + escapeHtml(p.horaEntrega) : '') + ' · ' + escapeHtml(nomePagamento(p.pagamento)) + (p.pagamento === 'fiado' ? ' em ' + parcelasTotalFiado({ parcelasTotal: p.parcelasFiado }) + 'x' : '') + ' · ' + dataCSV(p.data) + '</div>' +
+                    (taxaFiadoRegistroCent(p) > 0 ? '<div class="text-[11px] font-bold mt-1">Inclui taxa do fiado de ' + formatarReais(taxaFiadoRegistroCent(p)) + ' (valor sem a taxa: ' + formatarReais(valorSemTaxaFiadoCent(p)) + ')</div>' : '') +
                     (sinalPedidoCent(p) > 0 ? '<div class="text-[11px] font-bold mt-1">Sinal: ' + formatarReais(sinalPedidoCent(p)) + ' · Restante: ' + formatarReais(restantePedidoCent(p)) + '</div>' : '') +
                     '</div>' +
                     '<div class="lista-item-acoes flex w-full min-w-0 max-w-full flex-wrap items-center justify-between gap-2 sm:w-auto sm:justify-end">' +
@@ -575,12 +576,20 @@
                 alert('Informe as parcelas do fiado entre 1 e 60.');
                 return;
             }
-            if (!isFinite(sinal) || sinal < 0 || sinal > valor) {
-                alert('O sinal precisa ser entre R$ 0,00 e o valor total do pedido.');
+            // Passo 60: campo Valor é sem a taxa; pedido fiado novo soma
+            // R$ 5 uma vez. Edição segue a regra de taxaFiadoAoSalvarCent.
+            var pedidoOriginal = editandoPedidoId
+                ? pedidos.find(function (x) { return x.id === editandoPedidoId; }) : null;
+            var taxaPedidoCent = taxaFiadoAoSalvarCent(pedidoOriginal, pagamento);
+            var totalPedidoCent = Math.round(valor * 100) + taxaPedidoCent;
+            if (!isFinite(sinal) || sinal < 0 || Math.round(sinal * 100) > totalPedidoCent) {
+                alert('O sinal precisa ser entre R$ 0,00 e o valor total do pedido' +
+                    (taxaPedidoCent > 0 ? ' com a taxa do fiado (' + formatarReais(totalPedidoCent) + ')' : '') + '.');
                 return;
             }
             var dadosPedido = {
-                cliente: cliente, obs: obs, valor: Math.round(valor * 100) / 100, entrega: entrega, horaEntrega: horaEntrega,
+                cliente: cliente, obs: obs, valor: totalPedidoCent / 100, taxaFiado: taxaPedidoCent / 100,
+                entrega: entrega, horaEntrega: horaEntrega,
                 pagamento: pagamento, parcelasFiado: parcelasFiado, prioridade: prioridade, etapa: etapa,
                 sinal: Math.round(sinal * 100) / 100, sinalPagamento: sinalPagamento
             };
@@ -648,7 +657,7 @@
             editandoPedidoId = id;
             document.getElementById('pedidoCliente').value = p.cliente || '';
             document.getElementById('pedidoObs').value = p.obs || '';
-            document.getElementById('pedidoValor').value = Number(p.valor).toFixed(2).replace('.', ',');
+            document.getElementById('pedidoValor').value = (valorSemTaxaFiadoCent(p) / 100).toFixed(2).replace('.', ',');
             document.getElementById('pedidoEntrega').value = p.entrega || '';
             document.getElementById('pedidoPagamento').value = p.pagamento || 'pix';
             document.getElementById('pedidoParcelas').value = parcelasTotalFiado({ parcelasTotal: p.parcelasFiado });
@@ -666,9 +675,13 @@
             var p = pedidos.find(function (x) { return x.id === id; });
             if (!p || p.status === 'entregue') return;
             var restanteCent = restantePedidoCent(p);
+            var taxaEntregaCent = p.pagamento === 'fiado'
+                ? Math.min(taxaFiadoRegistroCent(p), restanteCent) : 0;
+            var textoTaxaEntrega = taxaEntregaCent > 0
+                ? ' (inclui a taxa do fiado de ' + formatarReais(taxaFiadoRegistroCent(p)) + ', sem somar de novo)' : '';
             var textoEntrega = sinalPedidoCent(p) > 0
-                ? 'Entregar o pedido de ' + p.cliente + '? Sinal já recebido: ' + formatarReais(sinalPedidoCent(p)) + '. Restante: ' + formatarReais(restanteCent) + (restanteCent > 0 ? ' como ' + nomePagamento(p.pagamento) + '.' : '.')
-                : 'Entregar o pedido de ' + p.cliente + ' e registrar a venda de ' + formatarReais(toCentavos(p.valor)) + ' como ' + nomePagamento(p.pagamento) + '?';
+                ? 'Entregar o pedido de ' + p.cliente + '? Sinal já recebido: ' + formatarReais(sinalPedidoCent(p)) + '. Restante: ' + formatarReais(restanteCent) + (restanteCent > 0 ? ' como ' + nomePagamento(p.pagamento) + textoTaxaEntrega + '.' : '.')
+                : 'Entregar o pedido de ' + p.cliente + ' e registrar a venda de ' + formatarReais(toCentavos(p.valor)) + ' como ' + nomePagamento(p.pagamento) + textoTaxaEntrega + '?';
             if (!confirm(textoEntrega)) return;
             if (restanteCent <= 0) {
                 db.collection('pedidos').doc(id).update({ status: 'entregue', etapa: 'pronto', vendaId: p.sinalVendaId || '' })
@@ -677,6 +690,7 @@
             }
             db.collection('vendas').add({
                 valor: restanteCent / 100,
+                taxaFiado: taxaEntregaCent / 100,
                 obs: p.obs,
                 pagamento: p.pagamento || 'pix',
                 cliente: p.pagamento === 'fiado' ? p.cliente : '',
@@ -788,7 +802,9 @@
                     return '<div class="lista-item-card flex flex-col gap-2 py-3 border-b border-subtle sm:flex-row sm:items-center sm:gap-3">' +
                         '<div class="lista-item-texto min-w-0 w-full flex-1">' +
                         '<div class="font-semibold text-sm break-words">' + escapeHtml(v.obs) + '</div>' +
-                        '<div class="text-[11px] text-subtle font-mono mt-0.5 break-words">' + dataCSV(v.data) + ' · venda de ' + formatarReais(toCentavos(v.valor)) + ' · ' + pagas + '/' + totalParcelas + ' parcela(s) paga(s)</div>' +
+                        '<div class="text-[11px] text-subtle font-mono mt-0.5 break-words">' + dataCSV(v.data) + ' · venda de ' + formatarReais(toCentavos(v.valor)) +
+                        (taxaFiadoRegistroCent(v) > 0 ? ' (inclui taxa do fiado de ' + formatarReais(taxaFiadoRegistroCent(v)) + ')' : '') +
+                        ' · ' + pagas + '/' + totalParcelas + ' parcela(s) paga(s)</div>' +
                         '</div>' +
                         '<div class="flex w-full items-center justify-between gap-2 sm:w-auto sm:justify-end">' +
                         '<div class="text-left shrink-0 sm:text-right"><div class="font-mono font-bold text-sm whitespace-nowrap">' + formatarReais(saldo) + '</div><div class="text-[10px] text-subtle">falta receber</div></div>' +

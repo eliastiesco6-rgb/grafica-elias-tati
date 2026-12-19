@@ -949,10 +949,13 @@
             if (!totaisEl) return;
             var totais = totaisBalcao();
             function htmlTotais(vendedor) {
+                // Passo 60: fiado soma a taxa uma vez no checkout inteiro.
+                var taxaCent = pagamentoBalcao === 'fiado' && totais.totalCent > 0 ? TAXA_FIADO_CENT : 0;
                 return '<div class="flex flex-wrap justify-between gap-2"><span class="text-subtle font-bold">Subtotal</span><span class="font-mono font-bold">' + formatarReais(totais.brutoCent) + '</span></div>' +
                     (totais.descontoCent > 0 ? '<div class="flex flex-wrap justify-between gap-2"><span class="text-subtle font-bold">Descontos por quantidade</span><span class="font-mono font-bold">-' + formatarReais(totais.descontoCent) + '</span></div>' : '') +
-                    '<div class="flex flex-wrap items-end justify-between gap-2 ' + (vendedor ? '' : 'text-base') + '"><span class="font-black">Total</span><span class="font-mono font-black' +
-                    (vendedor ? ' vendedor-total' : '') + '">' + formatarReais(totais.totalCent) + '</span></div>';
+                    (taxaCent > 0 ? '<div class="flex flex-wrap justify-between gap-2"><span class="text-subtle font-bold">Taxa do fiado</span><span class="font-mono font-bold">' + formatarReais(taxaCent) + '</span></div>' : '') +
+                    '<div class="flex flex-wrap items-end justify-between gap-2 ' + (vendedor ? '' : 'text-base') + '"><span class="font-black">Total' + (taxaCent > 0 ? ' com a taxa' : '') + '</span><span class="font-mono font-black' +
+                    (vendedor ? ' vendedor-total' : '') + '">' + formatarReais(totais.totalCent + taxaCent) + '</span></div>';
             }
             totaisEl.innerHTML = htmlTotais(false);
             var totaisVendedor = document.getElementById('vendedorTotais');
@@ -1136,17 +1139,23 @@
                 .map(function (l) { return { item: l.item, quantidade: l.calc.quantidade }; }));
             var semTrocoFinal = !!(document.getElementById('balcaoSemTroco') && document.getElementById('balcaoSemTroco').checked);
             var extraCent = extraSemTrocoCent(pagamentoBalcao, totais.totalCent, recebidoCent, semTrocoFinal);
+            // Passo 60: taxa do fiado uma vez no checkout, na primeira venda
+            // do carrinho (como o extra sem troco), identificada em taxaFiado.
+            var taxaCent = pagamentoBalcao === 'fiado' ? TAXA_FIADO_CENT : 0;
             var extraAplicado = false;
             linhas.forEach(function (linha) {
                 if (linha.calc.total > 0) {
                     var ref = db.collection('vendas').doc();
                     refsVendas.push(ref);
                     var extraLinha = extraAplicado ? 0 : extraCent;
+                    var taxaLinha = extraAplicado ? 0 : taxaCent;
                     extraAplicado = true;
                     batch.set(ref, {
-                        valor: valorVendaComExtraCent(linha.calc.total, extraLinha) / 100,
+                        valor: (valorVendaComExtraCent(linha.calc.total, extraLinha) + taxaLinha) / 100,
                         extraSemTroco: extraLinha / 100,
+                        taxaFiado: taxaLinha / 100,
                         obs: (((linha.calc.quantidade > 1 ? linha.calc.quantidade + 'x ' : '') + (linha.item.nome || '')) +
+                            (taxaLinha > 0 ? ' (+ taxa do fiado ' + formatarReais(taxaLinha) + ')' : '') +
                             (extraLinha > 0 ? ' (+ extra sem troco ' + formatarReais(extraLinha) + ')' : '')).slice(0, 200),
                         pagamento: pagamentoBalcao,
                         cliente: cliente,
@@ -1168,7 +1177,8 @@
             batch.commit().catch(function (err) {
                 alert('Erro ao guardar a venda do balcão na nuvem: ' + err.message + ' Confira em Vendas se ela entrou; se não entrou, registre de novo.');
             });
-            mostrarToast('✓ Balcão · ' + formatarReais(valorVendaComExtraCent(totalCent, extraCent)) + ' · ' + pagamentoNome +
+            mostrarToast('✓ Balcão · ' + formatarReais(valorVendaComExtraCent(totalCent, extraCent) + taxaCent) + ' · ' + pagamentoNome +
+                (taxaCent > 0 ? ' · inclui taxa do fiado ' + formatarReais(taxaCent) : '') +
                 (extraCent > 0 ? ' · extra sem troco ' + formatarReais(extraCent)
                     : (troco !== null && troco > 0 ? ' · troco ' + formatarReais(troco) : '')), function () {
                 var desfazer = db.batch();

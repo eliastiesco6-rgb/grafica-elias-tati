@@ -110,7 +110,7 @@ e sincronizam com a nuvem quando a conexão volta.
   e fechamento de caixa, com autor e data.
 - **Ajustes:** temas azul/roxo/preto, opção para ativar ou desativar as
   animações, taxa de atualização atual do aparelho, instalação do app,
-  versão visível (Passo 59), lixeira/auditoria e backup completo em JSON
+  versão visível (Passo 60), lixeira/auditoria e backup completo em JSON
   com conferência de integridade e lembrete do último backup gerado.
 
 ## Visual e animações
@@ -184,7 +184,7 @@ desligadas.
      lixeira.
 - `sw.js` — service worker: deixa o app abrir offline e mais rápido,
   guardando no cache todos os scripts acima.
-- `testes.js` — testes automáticos do Passo 59. Não é carregado pelo
+- `testes.js` — testes automáticos do Passo 60. Não é carregado pelo
   `index.html` nem entra no cache do PWA; serve só para conferir o código
   no computador, com `node testes.js`.
 - `manifest.json`, `icon-192.png`, `icon-512.png` — instalação como app.
@@ -221,7 +221,7 @@ desligadas.
   coleções ficarem grandes demais para carregar inteiras, o passo futuro
   é busca/consulta no servidor por período/status, sem esconder registro
   aberto ou antigo importante.
-- **Testes automáticos (Passo 59):** na raiz do repositório, rode
+- **Testes automáticos (Passo 60):** na raiz do repositório, rode
   `node testes.js`. Não precisa instalar nada; a saída mostra cada teste
   em português, a contagem de aprovados/falhados e retorna erro se algo
   falhar. Os testes carregam os oito scripts reais na ordem do
@@ -641,6 +641,26 @@ desligadas.
   venda manual no Pix com nome de cliente e conferir no histórico;
   lançar outra sem nome; e conferir que no fiado sem nome o app pede
   o cliente.
+
+- **Passo 60:** taxa do fiado de R$ 5,00. Toda compra fiada **nova**
+  soma R$ 5,00 uma única vez ao valor final: lançamento manual e
+  produtos rápidos em **Vendas**, **Balcão/Modo Vendedor** (uma vez no
+  checkout inteiro, mesmo com vários itens) e **Pedidos** (inclusive
+  orçamento aprovado que vira pedido fiado). A tela mostra antes de
+  confirmar (ex.: Valor R$ 30,00 + taxa do fiado R$ 5,00 = R$ 35,00),
+  as parcelas são calculadas sobre o total com a taxa e, ao receber,
+  o valor entra na regra de 50% lucro / 50% reposição. O registro
+  guarda `taxaFiado: 5` e o valor já com a taxa; histórico, Fiados e
+  recibo mostram a taxa. Fiados e pedidos **antigos** não ganham taxa
+  ao editar mantendo fiado; trocar outro pagamento para fiado na
+  edição adiciona a taxa e sair do fiado remove. Na edição, o campo
+  Valor é o valor sem a taxa. Entregar pedido fiado gera a venda com
+  o total já com a taxa, sem somar de novo.
+  Para testar: atualizar (Ajustes deve mostrar Passo 60), lançar um
+  fiado manual de R$ 30,00 em 2x e conferir total R$ 35,00 e parcelas
+  de cerca de R$ 17,50; vender fiado no Balcão com dois itens e
+  conferir a taxa uma vez só; criar pedido fiado de R$ 30,00 com
+  sinal de R$ 10,00 e conferir total R$ 35,00 e restante R$ 25,00.
 
 ## Revisão final do Passo 42
 

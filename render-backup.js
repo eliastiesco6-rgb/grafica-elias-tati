@@ -855,7 +855,9 @@
             var paginaVendas = paginarLista('vendas', lista, mesSelecionado() + '|' + termoBusca);
             alvo.innerHTML = paginaVendas.itens.map(function (v) {
                 var detalheFiado = v.pagamento === 'fiado'
-                    ? ' · ' + escapeHtml(v.cliente || 'Sem cliente') + ' · ' + parcelasPagasFiado(v) + '/' + parcelasTotalFiado(v) + ' parcela(s) paga(s)' + (saldoFiadoCent(v) > 0 ? ' · falta ' + formatarReais(saldoFiadoCent(v)) : ' · quitado')
+                    ? ' · ' + escapeHtml(v.cliente || 'Sem cliente') +
+                      (taxaFiadoRegistroCent(v) > 0 ? ' · inclui taxa do fiado de ' + formatarReais(taxaFiadoRegistroCent(v)) : '') +
+                      ' · ' + parcelasPagasFiado(v) + '/' + parcelasTotalFiado(v) + ' parcela(s) paga(s)' + (saldoFiadoCent(v) > 0 ? ' · falta ' + formatarReais(saldoFiadoCent(v)) : ' · quitado')
                     : (v.cliente ? ' · Cliente: ' + escapeHtml(v.cliente) : '');
                 var botoesRecibo = '<button type="button" data-id="' + escapeHtml(v.id) + '" class="btn-venda-recibo no-print input-bg border text-xs font-bold px-2.5 py-1.5 rounded-lg" title="Imprimir recibo"><i class="fa-solid fa-receipt"></i> Recibo</button>' +
                     linkWhatsAppRecibo(v.cliente, textoReciboVenda(v));

@@ -13,6 +13,10 @@
                 'Pagamento: ' + nomePagamento(v.pagamento)
             ];
             if (v.cliente) linhas.push('Cliente: ' + v.cliente);
+            if (taxaFiadoRegistroCent(v) > 0) {
+                linhas.push('Valor sem a taxa: ' + formatarReais(valorSemTaxaFiadoCent(v)));
+                linhas.push('Taxa do fiado: ' + formatarReais(taxaFiadoRegistroCent(v)));
+            }
             if (v.pagamento === 'fiado') {
                 linhas.push('Parcelas pagas: ' + parcelasPagasFiado(v) + '/' + parcelasTotalFiado(v));
                 linhas.push('Saldo a receber: ' + formatarReais(saldoFiadoCent(v)));
@@ -32,6 +36,10 @@
                 'Status: ' + nomeStatusPedido(p.status) + ' · ' + nomeEtapaPedido(p.etapa),
                 'Pagamento: ' + nomePagamento(p.pagamento) + (p.pagamento === 'fiado' ? ' em ' + parcelasTotalFiado({ parcelasTotal: p.parcelasFiado }) + 'x' : '')
             ];
+            if (taxaFiadoRegistroCent(p) > 0) {
+                linhas.push('Valor sem a taxa: ' + formatarReais(valorSemTaxaFiadoCent(p)));
+                linhas.push('Taxa do fiado: ' + formatarReais(taxaFiadoRegistroCent(p)));
+            }
             if (sinalPedidoCent(p) > 0) {
                 linhas.push('Sinal recebido: ' + formatarReais(sinalPedidoCent(p)));
                 linhas.push('Restante: ' + formatarReais(restantePedidoCent(p)));
@@ -55,6 +63,10 @@
             if (!v) return;
             var linhas = [['Data', formatarDataHora(v.data)], ['Descrição', v.obs || ''], ['Pagamento', nomePagamento(v.pagamento)]];
             if (v.cliente) linhas.push(['Cliente', v.cliente]);
+            if (taxaFiadoRegistroCent(v) > 0) {
+                linhas.push(['Valor sem a taxa', formatarReais(valorSemTaxaFiadoCent(v))]);
+                linhas.push(['Taxa do fiado', formatarReais(taxaFiadoRegistroCent(v))]);
+            }
             if (v.pagamento === 'fiado') {
                 linhas.push(['Parcelas pagas', parcelasPagasFiado(v) + '/' + parcelasTotalFiado(v)]);
                 linhas.push(['Saldo a receber', formatarReais(saldoFiadoCent(v))]);
@@ -71,6 +83,10 @@
                 ['Status', nomeStatusPedido(p.status) + ' · ' + nomeEtapaPedido(p.etapa)],
                 ['Pagamento', nomePagamento(p.pagamento) + (p.pagamento === 'fiado' ? ' em ' + parcelasTotalFiado({ parcelasTotal: p.parcelasFiado }) + 'x' : '')]
             ];
+            if (taxaFiadoRegistroCent(p) > 0) {
+                linhas.push(['Valor sem a taxa', formatarReais(valorSemTaxaFiadoCent(p))]);
+                linhas.push(['Taxa do fiado', formatarReais(taxaFiadoRegistroCent(p))]);
+            }
             if (sinalPedidoCent(p) > 0) {
                 linhas.push(['Sinal recebido', formatarReais(sinalPedidoCent(p))]);
                 linhas.push(['Restante', formatarReais(restantePedidoCent(p))]);

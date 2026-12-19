@@ -1477,7 +1477,7 @@
                             </div>
                             <div>
                                 <label class="block text-xs font-bold text-subtle mb-1">Valor (R$)</label>
-                                <input type="text" inputmode="decimal" id="pedidoValor" placeholder="0,00" required autocomplete="off"
+                                <input type="text" inputmode="decimal" id="pedidoValor" placeholder="0,00" required autocomplete="off" oninput="atualizarCampoPedidoParcelas()"
                                     class="w-full input-bg accent-ring border rounded-xl px-3.5 py-2 text-sm focus:outline-none focus:ring-2 font-mono font-bold">
                             </div>
                             <div class="sm:col-span-2">
@@ -1500,8 +1500,9 @@
                             </div>
                             <div id="campoPedidoParcelas" class="hidden-app">
                                 <label class="block text-xs font-bold text-subtle mb-1">Parcelas do fiado</label>
-                                <input type="number" id="pedidoParcelas" value="1" min="1" max="60" step="1" inputmode="numeric"
+                                <input type="number" id="pedidoParcelas" value="1" min="1" max="60" step="1" inputmode="numeric" oninput="atualizarCampoPedidoParcelas()"
                                     class="w-full input-bg accent-ring border rounded-xl px-3.5 py-2 text-sm focus:outline-none focus:ring-2 font-mono font-bold">
+                                <p id="ajudaTaxaFiadoPedido" class="text-[11px] font-bold mt-1" aria-live="polite"></p>
                                 <p class="text-[11px] text-subtle mt-1">Cada parcela entra no mês em que for paga.</p>
                             </div>
                             <div>
@@ -2299,7 +2300,7 @@
                     <div class="hidden md:block">
                         <h2 class="text-2xl font-black tracking-tight">Ajustes</h2>
                         <p class="text-xs text-subtle">Aparência, instalação, conta, lixeira e auditoria</p>
-                        <p class="text-xs font-black accent-text">Versão do app: Passo 59</p>
+                        <p class="text-xs font-black accent-text">Versão do app: Passo 60</p>
                     </div>
 
                     <section class="card-bg p-5 rounded-2xl shadow-sm border space-y-4">
@@ -2550,13 +2551,13 @@
         </div>
     </div>
 
-    <script src="./base.js?v=64"></script>
-    <script src="./dados.js?v=64"></script>
-    <script src="./operacao.js?v=64"></script>
-    <script src="./vendas-catalogo.js?v=64"></script>
-    <script src="./recibos-saidas.js?v=64"></script>
-    <script src="./render-backup.js?v=64"></script>
-    <script src="./caixa-balcao.js?v=64"></script>
-    <script src="./app.js?v=64"></script>
+    <script src="./base.js?v=65"></script>
+    <script src="./dados.js?v=65"></script>
+    <script src="./operacao.js?v=65"></script>
+    <script src="./vendas-catalogo.js?v=65"></script>
+    <script src="./recibos-saidas.js?v=65"></script>
+    <script src="./render-backup.js?v=65"></script>
+    <script src="./caixa-balcao.js?v=65"></script>
+    <script src="./app.js?v=65"></script>
 </body>
 </html>
