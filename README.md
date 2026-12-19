@@ -110,7 +110,7 @@ e sincronizam com a nuvem quando a conexão volta.
   e fechamento de caixa, com autor e data.
 - **Ajustes:** temas azul/roxo/preto, opção para ativar ou desativar as
   animações, taxa de atualização atual do aparelho, instalação do app,
-  versão visível (Passo 57), lixeira/auditoria e backup completo em JSON
+  versão visível (Passo 58), lixeira/auditoria e backup completo em JSON
   com conferência de integridade e lembrete do último backup gerado.
 
 ## Visual e animações
@@ -184,7 +184,7 @@ desligadas.
      lixeira.
 - `sw.js` — service worker: deixa o app abrir offline e mais rápido,
   guardando no cache todos os scripts acima.
-- `testes.js` — testes automáticos do Passo 57. Não é carregado pelo
+- `testes.js` — testes automáticos do Passo 58. Não é carregado pelo
   `index.html` nem entra no cache do PWA; serve só para conferir o código
   no computador, com `node testes.js`.
 - `manifest.json`, `icon-192.png`, `icon-512.png` — instalação como app.
@@ -221,7 +221,7 @@ desligadas.
   coleções ficarem grandes demais para carregar inteiras, o passo futuro
   é busca/consulta no servidor por período/status, sem esconder registro
   aberto ou antigo importante.
-- **Testes automáticos (Passo 57):** na raiz do repositório, rode
+- **Testes automáticos (Passo 58):** na raiz do repositório, rode
   `node testes.js`. Não precisa instalar nada; a saída mostra cada teste
   em português, a contagem de aprovados/falhados e retorna erro se algo
   falhar. Os testes carregam os oito scripts reais na ordem do
@@ -608,6 +608,26 @@ desligadas.
   testar: atualizar (Ajustes deve mostrar Passo 57), marcar dois ou
   três produtos, escrever/alterar as descrições, salvar todas e
   conferir nos cards de Produtos.
+
+- **Passo 58:** calculadora flutuante. Na aba **Calculadora**, o botão
+  **Flutuar sobre as abas** transforma a mesma calculadora (conta em
+  andamento preservada) numa janela fixa por cima das outras abas
+  (Vendas, Balcão, Catálogo etc.), utilizável em qualquer uma. Dá para
+  **arrastar pelo cabeçalho** (mouse ou toque, sem sair da tela),
+  **minimizar/reabrir**, **fechar voltando para a aba Calculadora** e
+  **redimensionar pela alça do canto inferior direito**: visor, fontes,
+  teclas e espaçamentos crescem/encolhem juntos, mantendo a proporção,
+  com limites mínimo/máximo e nunca maior que a tela. Posição e tamanho
+  ficam salvos no aparelho (`grafica_calculadora_flutuante`) e são
+  restaurados ao flutuar de novo, recolocados dentro da tela se ela
+  mudou. O teclado físico funciona com ela flutuante em qualquer aba,
+  sem roubar a digitação de campos de texto. Ela fica abaixo dos
+  modais (scanner, painel do mês) e do Modo Vendedor em tela cheia —
+  nesses casos some por baixo e volta ao fechar — e não imprime.
+  Para testar: atualizar (Ajustes deve mostrar Passo 58), fazer uma
+  conta, flutuar, trocar de aba e continuar a conta, arrastar,
+  redimensionar maior/menor, minimizar, fechar e flutuar de novo
+  conferindo posição/tamanho lembrados.
 
 ## Revisão final do Passo 42
 

@@ -735,6 +735,63 @@
             .calculadora-teclado { gap: .5rem; }
             .calculadora-tecla { min-height: 3.35rem; font-size: 1.05rem; }
         }
+
+        /* Passo 58: calculadora flutuante sobre as abas, redimensionável com proporção */
+        #calculadoraFlutuante {
+            position: fixed; z-index: 65; box-sizing: border-box;
+            border-radius: 1.1rem; overflow: hidden;
+            box-shadow: 0 1.2rem 3rem rgba(0,0,0,.45);
+            --calc-escala: 1;
+        }
+        #calculadoraFlutuanteCabecalho {
+            display: flex; align-items: center; gap: .5rem;
+            padding: .45rem .6rem; cursor: grab; touch-action: none;
+            user-select: none; -webkit-user-select: none;
+        }
+        #calculadoraFlutuanteCabecalho:active { cursor: grabbing; }
+        #calculadoraFlutuanteCabecalho .calc-flut-titulo {
+            flex: 1 1 auto; min-width: 0; font-size: .85rem; font-weight: 900;
+            white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+        }
+        .calc-flut-botao {
+            flex: 0 0 auto; width: 2rem; height: 2rem; border-radius: .6rem;
+            display: flex; align-items: center; justify-content: center; font-size: .85rem;
+        }
+        #calculadoraFlutuante .calculadora-comum {
+            width: 100%; max-width: none; margin: 0; border-radius: 0; border: none;
+            box-shadow: none;
+            padding: calc(1rem * var(--calc-escala));
+            display: flex; flex-direction: column; gap: calc(1rem * var(--calc-escala));
+        }
+        #calculadoraFlutuante .calculadora-visor {
+            padding: calc(.9rem * var(--calc-escala)) calc(1rem * var(--calc-escala));
+            border-radius: calc(1rem * var(--calc-escala));
+        }
+        #calculadoraFlutuante .calculadora-expressao {
+            font-size: calc(.875rem * var(--calc-escala));
+            min-height: calc(1.25rem * var(--calc-escala));
+        }
+        #calculadoraFlutuante .calculadora-resultado {
+            font-size: calc(2.6rem * var(--calc-escala));
+            margin-top: calc(.25rem * var(--calc-escala));
+        }
+        #calculadoraFlutuante .calculadora-teclado { gap: calc(.6rem * var(--calc-escala)); }
+        #calculadoraFlutuante .calculadora-tecla {
+            min-height: calc(3.6rem * var(--calc-escala));
+            padding: calc(.7rem * var(--calc-escala)) calc(.2rem * var(--calc-escala));
+            border-radius: calc(.95rem * var(--calc-escala));
+            font-size: calc(1.15rem * var(--calc-escala));
+        }
+        #calculadoraFlutuante .calculadora-ajuda { display: none; }
+        #calculadoraFlutuanteAlca {
+            position: absolute; right: 0; bottom: 0; width: 1.9rem; height: 1.9rem;
+            cursor: nwse-resize; touch-action: none; z-index: 2;
+            display: flex; align-items: flex-end; justify-content: flex-end;
+            padding: .25rem; opacity: .65; font-size: .8rem;
+        }
+        #calculadoraFlutuante.minimizada #calculadoraFlutuanteCorpo,
+        #calculadoraFlutuante.minimizada #calculadoraFlutuanteAlca { display: none; }
+        @media print { #calculadoraFlutuante { display: none !important; } }
         /* Passo 51: busca e grupos recolhíveis na barra lateral */
         .menu-busca-wrap { flex: 0 0 auto; min-width: 0; }
         .menu-busca { position: relative; min-width: 0; }
@@ -2114,7 +2171,19 @@
                         <p class="text-xs text-subtle font-medium">Calculadora comum para contas rápidas</p>
                     </div>
 
-                    <section class="calculadora-comum card-bg p-4 sm:p-5 rounded-2xl shadow-sm border space-y-4" aria-label="Calculadora comum">
+                    <div id="calculadoraBarraFlutuar" class="no-print flex flex-wrap items-center justify-center gap-2">
+                        <button type="button" onclick="flutuarCalculadoraComum()" class="accent-bg text-white text-sm font-bold px-4 py-2.5 rounded-xl flex items-center gap-2">
+                            <i class="fa-solid fa-window-restore" aria-hidden="true"></i> Flutuar sobre as abas
+                        </button>
+                        <span class="text-[11px] text-subtle">A calculadora fica por cima das outras abas; dá para arrastar e redimensionar mantendo a proporção.</span>
+                    </div>
+                    <div id="calculadoraFlutuandoAviso" class="hidden-app no-print card-bg border rounded-2xl p-5 text-center space-y-3">
+                        <p class="text-sm font-bold"><i class="fa-solid fa-window-restore accent-text" aria-hidden="true"></i> A calculadora está flutuando sobre as abas.</p>
+                        <p class="text-xs text-subtle">Arraste pelo cabeçalho dela e redimensione pela alça do canto inferior direito.</p>
+                        <button type="button" onclick="voltarCalculadoraComum()" class="input-bg border text-sm font-bold px-4 py-2.5 rounded-xl">Trazer de volta para esta aba</button>
+                    </div>
+                    <div id="calculadoraLocalOriginal">
+                    <section id="calculadoraComumSecao" class="calculadora-comum card-bg p-4 sm:p-5 rounded-2xl shadow-sm border space-y-4" aria-label="Calculadora comum">
                         <div class="calculadora-visor input-bg border rounded-2xl px-4 py-4 text-right" aria-live="polite">
                             <div id="calculadoraExpressao" class="calculadora-expressao min-h-5 text-sm font-bold text-subtle">&nbsp;</div>
                             <div id="calculadoraResultado" class="calculadora-resultado mt-1 text-4xl sm:text-5xl font-black font-mono tracking-tight">0</div>
@@ -2146,8 +2215,9 @@
                             <button type="button" class="calculadora-tecla input-bg border" onclick="teclaCalculadoraComum(',')" aria-label="Vírgula decimal">,</button>
                             <button type="button" class="calculadora-tecla accent-bg text-white" onclick="teclaCalculadoraComum('=')" aria-label="Igual">=</button>
                         </div>
-                        <p class="text-[11px] text-subtle text-center">No computador, você também pode usar o teclado físico nesta aba.</p>
+                        <p class="calculadora-ajuda text-[11px] text-subtle text-center">No computador, você também pode usar o teclado físico nesta aba.</p>
                     </section>
+                    </div>
                 </div>
 
 <!-- ============ PÁGINA: RELATÓRIOS (Passo 41) ============ -->
@@ -2229,7 +2299,7 @@
                     <div class="hidden md:block">
                         <h2 class="text-2xl font-black tracking-tight">Ajustes</h2>
                         <p class="text-xs text-subtle">Aparência, instalação, conta, lixeira e auditoria</p>
-                        <p class="text-xs font-black accent-text">Versão do app: Passo 57</p>
+                        <p class="text-xs font-black accent-text">Versão do app: Passo 58</p>
                     </div>
 
                     <section class="card-bg p-5 rounded-2xl shadow-sm border space-y-4">
@@ -2309,6 +2379,17 @@
 
             </div>
         </main>
+    </div>
+
+    <!-- CALCULADORA FLUTUANTE (Passo 58): a mesma calculadora, por cima das abas -->
+    <div id="calculadoraFlutuante" class="hidden-app no-print card-bg border" role="dialog" aria-label="Calculadora flutuante">
+        <div id="calculadoraFlutuanteCabecalho" class="input-bg border-b">
+            <span class="calc-flut-titulo"><i class="fa-solid fa-calculator accent-text" aria-hidden="true"></i> Calculadora</span>
+            <button type="button" id="btnMinimizarCalculadora" class="calc-flut-botao input-bg border" onclick="alternarMinimizarCalculadoraFlutuante()" aria-label="Minimizar calculadora" title="Minimizar"><i class="fa-solid fa-minus" aria-hidden="true"></i></button>
+            <button type="button" class="calc-flut-botao input-bg border" onclick="voltarCalculadoraComum()" aria-label="Fechar flutuante e voltar para a aba Calculadora" title="Voltar para a aba Calculadora"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+        </div>
+        <div id="calculadoraFlutuanteCorpo"></div>
+        <div id="calculadoraFlutuanteAlca" role="slider" aria-label="Redimensionar calculadora" title="Arraste para redimensionar"><i class="fa-solid fa-up-right-and-down-left-from-center" aria-hidden="true"></i></div>
     </div>
 
     <!-- AVISO COM "DESFAZER" -->
@@ -2469,13 +2550,13 @@
         </div>
     </div>
 
-    <script src="./base.js?v=62"></script>
-    <script src="./dados.js?v=62"></script>
-    <script src="./operacao.js?v=62"></script>
-    <script src="./vendas-catalogo.js?v=62"></script>
-    <script src="./recibos-saidas.js?v=62"></script>
-    <script src="./render-backup.js?v=62"></script>
-    <script src="./caixa-balcao.js?v=62"></script>
-    <script src="./app.js?v=62"></script>
+    <script src="./base.js?v=63"></script>
+    <script src="./dados.js?v=63"></script>
+    <script src="./operacao.js?v=63"></script>
+    <script src="./vendas-catalogo.js?v=63"></script>
+    <script src="./recibos-saidas.js?v=63"></script>
+    <script src="./render-backup.js?v=63"></script>
+    <script src="./caixa-balcao.js?v=63"></script>
+    <script src="./app.js?v=63"></script>
 </body>
 </html>

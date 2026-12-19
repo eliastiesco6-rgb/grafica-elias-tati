@@ -571,6 +571,188 @@
             aplicarTeclaCalculadoraComum(calculadoraComumEstado, tecla);
             renderCalculadoraComum();
         }
+
+        // ---------- PASSO 58: CALCULADORA FLUTUANTE ----------
+        // A MESMA calculadora (mesmo nó/estado) sai da aba e vira janela
+        // fixa por cima das outras abas. Arrasta pelo cabeçalho e
+        // redimensiona pela alça do canto escalando tudo junto
+        // (largura + --calc-escala), mantendo a proporção.
+        var CALC_FLUT_LARGURA_BASE = 320;
+        var CALC_FLUT_LARGURA_MIN = 220;
+        var CALC_FLUT_LARGURA_MAX = 560;
+        var CALC_FLUT_MARGEM = 8;
+        var calculadoraFlutuanteAtiva = false;
+        var calculadoraFlutuanteMinimizada = false;
+        var calculadoraFlutuantePos = { x: null, y: null, largura: CALC_FLUT_LARGURA_BASE };
+
+        function alturaEstimadaCalculadoraFlutuante(largura) {
+            // Cabeçalho (~44px) + corpo proporcional à largura.
+            return 44 + largura * 1.52;
+        }
+        function limitarLarguraCalculadoraFlutuante(largura, larguraTela, alturaTela) {
+            var maxTela = Math.max(CALC_FLUT_LARGURA_MIN,
+                Math.min(larguraTela - CALC_FLUT_MARGEM * 2,
+                    (alturaTela - CALC_FLUT_MARGEM * 2 - 44) / 1.52));
+            var maximo = Math.min(CALC_FLUT_LARGURA_MAX, maxTela);
+            var minimo = Math.min(CALC_FLUT_LARGURA_MIN, maximo);
+            var valor = Number(largura);
+            if (!isFinite(valor)) valor = CALC_FLUT_LARGURA_BASE;
+            return Math.round(Math.max(minimo, Math.min(maximo, valor)));
+        }
+        function limitarPosicaoCalculadoraFlutuante(x, y, largura, altura, larguraTela, alturaTela) {
+            var maxX = Math.max(CALC_FLUT_MARGEM, larguraTela - largura - CALC_FLUT_MARGEM);
+            var maxY = Math.max(CALC_FLUT_MARGEM, alturaTela - altura - CALC_FLUT_MARGEM);
+            var nx = Number(x), ny = Number(y);
+            if (!isFinite(nx)) nx = maxX;
+            if (!isFinite(ny)) ny = CALC_FLUT_MARGEM;
+            return {
+                x: Math.round(Math.max(CALC_FLUT_MARGEM, Math.min(maxX, nx))),
+                y: Math.round(Math.max(CALC_FLUT_MARGEM, Math.min(maxY, ny)))
+            };
+        }
+        function escalaCalculadoraFlutuante(largura) {
+            return largura / CALC_FLUT_LARGURA_BASE;
+        }
+        function salvarPosicaoCalculadoraFlutuante() {
+            try {
+                localStorage.setItem('grafica_calculadora_flutuante',
+                    JSON.stringify(calculadoraFlutuantePos));
+            } catch (e) {}
+        }
+        function carregarPosicaoCalculadoraFlutuante() {
+            try {
+                var dados = JSON.parse(localStorage.getItem('grafica_calculadora_flutuante') || 'null');
+                if (dados && typeof dados === 'object') {
+                    if (isFinite(Number(dados.x))) calculadoraFlutuantePos.x = Number(dados.x);
+                    if (isFinite(Number(dados.y))) calculadoraFlutuantePos.y = Number(dados.y);
+                    if (isFinite(Number(dados.largura))) calculadoraFlutuantePos.largura = Number(dados.largura);
+                }
+            } catch (e) {}
+        }
+        function aplicarGeometriaCalculadoraFlutuante() {
+            var janela = document.getElementById('calculadoraFlutuante');
+            if (!janela) return;
+            var larguraTela = window.innerWidth || 1024;
+            var alturaTela = window.innerHeight || 768;
+            calculadoraFlutuantePos.largura = limitarLarguraCalculadoraFlutuante(
+                calculadoraFlutuantePos.largura, larguraTela, alturaTela);
+            var altura = calculadoraFlutuanteMinimizada ? 44
+                : alturaEstimadaCalculadoraFlutuante(calculadoraFlutuantePos.largura);
+            var pos = limitarPosicaoCalculadoraFlutuante(
+                calculadoraFlutuantePos.x, calculadoraFlutuantePos.y,
+                calculadoraFlutuantePos.largura, altura, larguraTela, alturaTela);
+            calculadoraFlutuantePos.x = pos.x;
+            calculadoraFlutuantePos.y = pos.y;
+            janela.style.width = calculadoraFlutuantePos.largura + 'px';
+            janela.style.left = pos.x + 'px';
+            janela.style.top = pos.y + 'px';
+            if (janela.style.setProperty) {
+                janela.style.setProperty('--calc-escala',
+                    String(escalaCalculadoraFlutuante(calculadoraFlutuantePos.largura)));
+            }
+        }
+        function flutuarCalculadoraComum() {
+            var secao = document.getElementById('calculadoraComumSecao');
+            var corpo = document.getElementById('calculadoraFlutuanteCorpo');
+            var janela = document.getElementById('calculadoraFlutuante');
+            if (!secao || !corpo || !janela) return;
+            carregarPosicaoCalculadoraFlutuante();
+            corpo.appendChild(secao);
+            calculadoraFlutuanteAtiva = true;
+            calculadoraFlutuanteMinimizada = false;
+            janela.classList.remove('hidden-app');
+            janela.classList.remove('minimizada');
+            var barra = document.getElementById('calculadoraBarraFlutuar');
+            var aviso = document.getElementById('calculadoraFlutuandoAviso');
+            if (barra) barra.classList.add('hidden-app');
+            if (aviso) aviso.classList.remove('hidden-app');
+            aplicarGeometriaCalculadoraFlutuante();
+            renderCalculadoraComum();
+        }
+        function voltarCalculadoraComum() {
+            var secao = document.getElementById('calculadoraComumSecao');
+            var local = document.getElementById('calculadoraLocalOriginal');
+            var janela = document.getElementById('calculadoraFlutuante');
+            if (secao && local) local.appendChild(secao);
+            calculadoraFlutuanteAtiva = false;
+            calculadoraFlutuanteMinimizada = false;
+            if (janela) { janela.classList.add('hidden-app'); janela.classList.remove('minimizada'); }
+            var barra = document.getElementById('calculadoraBarraFlutuar');
+            var aviso = document.getElementById('calculadoraFlutuandoAviso');
+            if (barra) barra.classList.remove('hidden-app');
+            if (aviso) aviso.classList.add('hidden-app');
+            salvarPosicaoCalculadoraFlutuante();
+            renderCalculadoraComum();
+        }
+        function alternarMinimizarCalculadoraFlutuante() {
+            var janela = document.getElementById('calculadoraFlutuante');
+            if (!janela || !calculadoraFlutuanteAtiva) return;
+            calculadoraFlutuanteMinimizada = !calculadoraFlutuanteMinimizada;
+            janela.classList.toggle('minimizada', calculadoraFlutuanteMinimizada);
+            var botao = document.getElementById('btnMinimizarCalculadora');
+            if (botao) {
+                botao.innerHTML = calculadoraFlutuanteMinimizada
+                    ? '<i class="fa-solid fa-plus" aria-hidden="true"></i>'
+                    : '<i class="fa-solid fa-minus" aria-hidden="true"></i>';
+                botao.setAttribute('aria-label', calculadoraFlutuanteMinimizada
+                    ? 'Reabrir calculadora' : 'Minimizar calculadora');
+            }
+            aplicarGeometriaCalculadoraFlutuante();
+        }
+        function iniciarArrastoCalculadoraFlutuante(evento, modo) {
+            if (!calculadoraFlutuanteAtiva) return;
+            if (modo === 'mover' && evento.target && evento.target.closest &&
+                evento.target.closest('button')) return;
+            evento.preventDefault();
+            var inicioX = evento.clientX, inicioY = evento.clientY;
+            var posInicial = { x: calculadoraFlutuantePos.x, y: calculadoraFlutuantePos.y,
+                largura: calculadoraFlutuantePos.largura };
+            var alvo = evento.currentTarget;
+            if (alvo && alvo.setPointerCapture && evento.pointerId != null) {
+                try { alvo.setPointerCapture(evento.pointerId); } catch (e) {}
+            }
+            function mover(ev) {
+                if (modo === 'mover') {
+                    calculadoraFlutuantePos.x = posInicial.x + (ev.clientX - inicioX);
+                    calculadoraFlutuantePos.y = posInicial.y + (ev.clientY - inicioY);
+                } else {
+                    // Redimensiona pela diagonal: largura manda, altura
+                    // acompanha na mesma proporção via escala.
+                    var delta = Math.max(ev.clientX - inicioX, ev.clientY - inicioY);
+                    calculadoraFlutuantePos.largura = posInicial.largura + delta;
+                }
+                aplicarGeometriaCalculadoraFlutuante();
+            }
+            function soltar() {
+                document.removeEventListener('pointermove', mover);
+                document.removeEventListener('pointerup', soltar);
+                document.removeEventListener('pointercancel', soltar);
+                salvarPosicaoCalculadoraFlutuante();
+            }
+            document.addEventListener('pointermove', mover);
+            document.addEventListener('pointerup', soltar);
+            document.addEventListener('pointercancel', soltar);
+        }
+        (function ligarCalculadoraFlutuante() {
+            var cabecalho = document.getElementById('calculadoraFlutuanteCabecalho');
+            var alca = document.getElementById('calculadoraFlutuanteAlca');
+            if (cabecalho && cabecalho.addEventListener) {
+                cabecalho.addEventListener('pointerdown', function (e) {
+                    iniciarArrastoCalculadoraFlutuante(e, 'mover');
+                });
+            }
+            if (alca && alca.addEventListener) {
+                alca.addEventListener('pointerdown', function (e) {
+                    iniciarArrastoCalculadoraFlutuante(e, 'redimensionar');
+                });
+            }
+            if (typeof window !== 'undefined' && window.addEventListener) {
+                window.addEventListener('resize', function () {
+                    if (calculadoraFlutuanteAtiva) aplicarGeometriaCalculadoraFlutuante();
+                });
+            }
+        })();
+
         function teclaTecladoCalculadoraComum(chave) {
             if (/^[0-9]$/.test(chave)) return chave;
             if (chave === ',' || chave === '.') return ',';
@@ -581,7 +763,8 @@
             return null;
         }
         document.addEventListener('keydown', function (e) {
-            if (abaAtual !== 'calculadora' || e.ctrlKey || e.metaKey || e.altKey) return;
+            var flutuanteUsavel = calculadoraFlutuanteAtiva && !calculadoraFlutuanteMinimizada;
+            if ((abaAtual !== 'calculadora' && !flutuanteUsavel) || e.ctrlKey || e.metaKey || e.altKey) return;
             var telaApp = document.getElementById('telaApp');
             if (telaApp && telaApp.classList.contains('hidden-app')) return;
             var alvo = e.target;

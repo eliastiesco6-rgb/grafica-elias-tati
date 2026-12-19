@@ -1,4 +1,4 @@
-// Testes automáticos da Gráfica e Papelaria Elias & Tati (Passo 57).
+// Testes automáticos da Gráfica e Papelaria Elias & Tati (Passo 58).
 //
 // Como rodar, na raiz do repositório:
 //   node testes.js
@@ -963,6 +963,39 @@ async function executarTestes() {
         igual(app.idsDescricoesSelecionados().length, 2, 'selecionar visíveis marca os da busca atual');
         app.limparSelecaoDescricoes();
         definirEstado('catalogo', []);
+    });
+
+
+    await teste('calculadora flutuante limita posição, tamanho e mantém proporção', function () {
+        // Largura: mínimo, máximo e nunca maior que a tela (PC e celular).
+        igual(app.limitarLarguraCalculadoraFlutuante(100, 1400, 900), 220, 'largura mínima');
+        igual(app.limitarLarguraCalculadoraFlutuante(900, 1400, 1100), 560, 'largura máxima');
+        afirmar(app.limitarLarguraCalculadoraFlutuante(560, 360, 640) <= 344,
+            'no celular não estoura a largura da tela');
+        afirmar(app.alturaEstimadaCalculadoraFlutuante(
+            app.limitarLarguraCalculadoraFlutuante(560, 1400, 500)) <= 500,
+            'altura proporcional cabe na tela baixa');
+        igual(app.limitarLarguraCalculadoraFlutuante('abc', 1400, 900), 320, 'valor inválido volta ao padrão');
+        // Proporção: escala é linear com a largura.
+        igual(app.escalaCalculadoraFlutuante(320), 1, 'escala 1 na largura base');
+        igual(app.escalaCalculadoraFlutuante(640), 2, 'dobrar a largura dobra a escala');
+        afirmar(Math.abs(app.alturaEstimadaCalculadoraFlutuante(640) - 44 -
+            2 * (app.alturaEstimadaCalculadoraFlutuante(320) - 44)) < 0.001,
+            'altura do corpo acompanha a largura na mesma proporção');
+        // Posição: clamp nas quatro bordas.
+        var p1 = app.limitarPosicaoCalculadoraFlutuante(-500, -500, 320, 530, 1400, 900);
+        igual(p1.x, 8, 'não sai pela esquerda'); igual(p1.y, 8, 'não sai pelo topo');
+        var p2 = app.limitarPosicaoCalculadoraFlutuante(9999, 9999, 320, 530, 1400, 900);
+        igual(p2.x, 1400 - 320 - 8, 'não sai pela direita');
+        igual(p2.y, 900 - 530 - 8, 'não sai por baixo');
+        var p3 = app.limitarPosicaoCalculadoraFlutuante(null, null, 320, 530, 1400, 900);
+        afirmar(p3.x >= 8 && p3.y >= 8, 'sem posição salva abre dentro da tela');
+        // Estrutura no HTML.
+        var html = fs.readFileSync(path.join(RAIZ, 'index.html'), 'utf8');
+        afirmar(html.indexOf('Flutuar sobre as abas') !== -1, 'botão de flutuar existe');
+        afirmar(html.indexOf('id="calculadoraFlutuante"') !== -1, 'janela flutuante existe');
+        afirmar(html.indexOf('id="calculadoraFlutuanteAlca"') !== -1, 'alça de redimensionar existe');
+        afirmar(html.indexOf('Passo 58') !== -1, 'versão Passo 58 visível');
     });
 
     console.log('\nResultado: ' + aprovados + ' aprovado(s), ' + falhados + ' falhado(s).');
