@@ -675,13 +675,29 @@
                 '<div class="text-base sm:text-xl font-black font-mono break-words mt-1"' + (cor ? ' style="color:' + cor + '"' : '') + '>' + formatarReais(valor) + '</div>' +
                 '<div class="text-[11px] text-subtle mt-1">' + escapeHtml(detalhe) + '</div></div>';
         }
-        function renderPainelMes(mes, comparacao, erroGrafico) {
+        // Passo 61: mesmos dados/cálculos do painel, reaproveitados na impressão.
+        function dadosPlanilhaMes(mes) {
             var entradas = entradasRecebidasMes(mes);
             var ent = entradas.reduce(function (acc, e) { return acc + e.valorCent; }, 0);
             var sai = somaCent(saidasMes);
             var lucro = metadeCentavos(ent);
             var reposicao = ent - lucro;
             var saldo = ent - sai;
+            var todos = [];
+            entradas.forEach(function (e) { todos.push({ tipo: e.tipo, data: e.data, obs: e.obs, cliente: e.cliente || '', detalhe: e.detalhe, forma: e.forma || '', valor: e.valorCent }); });
+            saidasMes.forEach(function (saida) { todos.push({ tipo: 'Saída', data: saida.data, obs: saida.obs, cliente: '', detalhe: nomeCategoria(saida.categoria), forma: saida.forma === 'dinheiro' ? 'Dinheiro do caixa' : 'Pix / Cartão / Conta', valor: -toCentavos(saida.valor) }); });
+            todos.sort(function (a, b) { return new Date(a.data) - new Date(b.data); });
+            return { mes: mes, entradas: entradas, ent: ent, sai: sai, lucro: lucro,
+                reposicao: reposicao, saldo: saldo, todos: todos };
+        }
+        function renderPainelMes(mes, comparacao, erroGrafico) {
+            var dados = dadosPlanilhaMes(mes);
+            var entradas = dados.entradas;
+            var ent = dados.ent;
+            var sai = dados.sai;
+            var lucro = dados.lucro;
+            var reposicao = dados.reposicao;
+            var saldo = dados.saldo;
 
             document.getElementById('painelMesTitulo').textContent = 'Planilha de ' + nomeMesPainel(mes).toLowerCase();
             document.getElementById('painelMesSubtitulo').textContent = entradas.length + ' entrada(s) recebida(s) · ' + saidasMes.length + ' saída(s) · fiado só entra quando a parcela é paga';
@@ -692,10 +708,7 @@
                 metricaPainel('Saídas', sai, 'Total de saídas', '#dc2626') +
                 metricaPainel('Saldo do mês', saldo, 'Entradas − saídas', saldo < 0 ? '#dc2626' : '#16a34a');
 
-            var todos = [];
-            entradas.forEach(function (e) { todos.push({ tipo: e.tipo, data: e.data, obs: e.obs, cliente: e.cliente || '', detalhe: e.detalhe, forma: e.forma || '', valor: e.valorCent }); });
-            saidasMes.forEach(function (s) { todos.push({ tipo: 'Saída', data: s.data, obs: s.obs, cliente: '', detalhe: nomeCategoria(s.categoria), forma: s.forma === 'dinheiro' ? 'Dinheiro do caixa' : 'Pix / Cartão / Conta', valor: -toCentavos(s.valor) }); });
-            todos.sort(function (a, b) { return new Date(a.data) - new Date(b.data); });
+            var todos = dados.todos;
 
             document.getElementById('painelMesTabela').innerHTML = todos.length === 0
                 ? '<tr><td colspan="7" class="text-center text-subtle italic py-8">Nenhum lançamento neste mês.</td></tr>'
@@ -745,6 +758,85 @@
                     '<div class="painel-mes-rotulo">' + escapeHtml(rotulo) + (m.mes === mes ? '<br><span style="color:#C724B1">consultado</span>' : '') + '</div>' +
                     '</div>';
             }).join('');
+        }
+        // Passo 61: impressão da planilha do mês (A4 paisagem, sem gráfico).
+        function htmlImpressaoPlanilhaMes(mes, emitidoEm) {
+            var dados = dadosPlanilhaMes(mes);
+            var emissao = emitidoEm && typeof emitidoEm.getDate === 'function' && !isNaN(emitidoEm) ? emitidoEm : new Date();
+            var emissaoTexto = pad(emissao.getDate()) + '/' + pad(emissao.getMonth() + 1) + '/' + emissao.getFullYear() +
+                ' às ' + pad(emissao.getHours()) + ':' + pad(emissao.getMinutes());
+            function resumo(rotulo, valor, detalhe, cor) {
+                return '<div class="resumo-item"><div class="resumo-rotulo">' + escapeHtml(rotulo) + '</div>' +
+                    '<div class="resumo-valor"' + (cor ? ' style="color:' + cor + '"' : '') + '>' + formatarReais(valor) + '</div>' +
+                    '<div class="resumo-detalhe">' + escapeHtml(detalhe) + '</div></div>';
+            }
+            var linhas = dados.todos.length === 0
+                ? '<tr><td colspan="7" class="vazio">Nenhum lançamento neste mês.</td></tr>'
+                : dados.todos.map(function (r) {
+                    return '<tr>' +
+                        '<td class="data">' + escapeHtml(dataCSV(r.data)) + '</td>' +
+                        '<td class="tipo">' + escapeHtml(r.tipo) + '</td>' +
+                        '<td>' + escapeHtml(r.obs || '') + '</td>' +
+                        '<td>' + escapeHtml(r.cliente || '—') + '</td>' +
+                        '<td>' + escapeHtml(r.detalhe || '—') + '</td>' +
+                        '<td>' + escapeHtml(r.forma || '—') + '</td>' +
+                        '<td class="valor" style="color:' + (r.valor < 0 ? '#b91c1c' : '#15803d') + '">' + formatarReais(r.valor) + '</td>' +
+                        '</tr>';
+                }).join('');
+            function total(rotulo, valor, cor) {
+                return '<tr><td>' + escapeHtml(rotulo) + '</td>' +
+                    '<td class="valor"' + (cor ? ' style="color:' + cor + '"' : '') + '>' + formatarReais(valor) + '</td></tr>';
+            }
+            return '<header class="cabecalho"><div><h1>Gráfica e Papelaria Elias &amp; Tati</h1>' +
+                '<div class="titulo-planilha">Planilha de ' + escapeHtml(nomeMesPainel(mes).toLowerCase()) + '</div>' +
+                '<div class="muted">' + dados.entradas.length + ' entrada(s) recebida(s) · ' + saidasMes.length +
+                ' saída(s) · fiado só entra quando a parcela é paga</div></div>' +
+                '<div class="emissao">Emitido em<br><strong>' + escapeHtml(emissaoTexto) + '</strong></div></header>' +
+                '<section class="resumo">' +
+                resumo('Entradas', dados.ent, 'Total recebido no mês', '#15803d') +
+                resumo('Caixa de reposição', dados.reposicao, '50% do recebido', '#4A74A7') +
+                resumo('Lucro', dados.lucro, '50% do recebido', '#C724B1') +
+                resumo('Saídas', dados.sai, 'Total de saídas', '#b91c1c') +
+                resumo('Saldo do mês', dados.saldo, 'Entradas − saídas', dados.saldo < 0 ? '#b91c1c' : '#15803d') +
+                '</section>' +
+                '<table class="planilha"><thead><tr><th>Data</th><th>Tipo</th><th>Descrição</th><th>Cliente</th>' +
+                '<th>Pagamento / Categoria</th><th>Forma</th><th class="valor">Valor (R$)</th></tr></thead>' +
+                '<tbody>' + linhas + '</tbody></table>' +
+                '<table class="totais"><tbody>' +
+                total('Total de entradas', dados.ent, '#15803d') +
+                total('Total de saídas', -dados.sai, '#b91c1c') +
+                total('Caixa de reposição (50% do recebido)', dados.reposicao, '#4A74A7') +
+                total('Lucro do mês (50% do recebido)', dados.lucro, '#C724B1') +
+                total('Saldo do mês (entradas − saídas)', dados.saldo, dados.saldo < 0 ? '#b91c1c' : '#15803d') +
+                '</tbody></table>' +
+                '<p class="rodape">Regra do lucro: metade do valor recebido é lucro e a outra metade vai para o caixa de reposição. ' +
+                'Fiado só entra nesta planilha no mês em que cada parcela for paga.</p>';
+        }
+        function imprimirPlanilhaMes() {
+            var mes = mesSelecionado() || (new Date().getFullYear() + '-' + pad(new Date().getMonth() + 1));
+            abrirJanelaImpressao('Planilha de ' + nomeMesPainel(mes).toLowerCase() + ' — Gráfica e Papelaria Elias & Tati',
+                htmlImpressaoPlanilhaMes(mes, new Date()),
+                '@page{size:A4 landscape;margin:10mm}' +
+                'body{margin:0;font-size:11px}' +
+                '.cabecalho{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;border-bottom:2px solid #111827;padding-bottom:8px;margin-bottom:10px}' +
+                '.cabecalho h1{font-size:18px;margin:0}.titulo-planilha{font-size:14px;font-weight:800;margin:2px 0}' +
+                '.emissao{text-align:right;font-size:11px;color:#475569;white-space:nowrap}' +
+                '.resumo{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-bottom:12px}' +
+                '.resumo-item{border:1px solid #cbd5e1;border-radius:6px;padding:7px 9px}' +
+                '.resumo-rotulo{font-size:9px;font-weight:800;text-transform:uppercase;letter-spacing:.04em;color:#64748b}' +
+                '.resumo-valor{font-size:15px;font-weight:800;font-family:monospace;margin:2px 0}' +
+                '.resumo-detalhe{font-size:9px;color:#64748b}' +
+                'table.planilha{font-size:10.5px}table.planilha thead{display:table-header-group}' +
+                'table.planilha th{background:#f1f5f9;border-bottom:2px solid #94a3b8;padding:5px 6px}' +
+                'table.planilha td{border-bottom:1px solid #e2e8f0;padding:4px 6px;vertical-align:top}' +
+                'table.planilha tr{break-inside:avoid;page-break-inside:avoid}' +
+                'td.data{white-space:nowrap}td.tipo{font-weight:700;white-space:nowrap}' +
+                'td.valor,th.valor{text-align:right;font-family:monospace;font-weight:700;white-space:nowrap}' +
+                'td.vazio{text-align:center;font-style:italic;color:#64748b;padding:18px}' +
+                'table.totais{width:46%;margin:12px 0 0 auto;font-size:11px}' +
+                'table.totais td{border-bottom:1px solid #cbd5e1;padding:5px 6px;font-weight:700}' +
+                'table.totais tr:last-child td{border-bottom:2px solid #111827;font-size:12px}' +
+                '.rodape{font-size:9.5px;color:#64748b;margin-top:10px}');
         }
         function abrirPainelMes() {
             var mes = mesSelecionado() || (new Date().getFullYear() + '-' + pad(new Date().getMonth() + 1));

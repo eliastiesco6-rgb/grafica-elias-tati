@@ -997,7 +997,7 @@ async function executarTestes() {
         afirmar(html.indexOf('Flutuar sobre as abas') !== -1, 'botão de flutuar existe');
         afirmar(html.indexOf('id="calculadoraFlutuante"') !== -1, 'janela flutuante existe');
         afirmar(html.indexOf('id="calculadoraFlutuanteAlca"') !== -1, 'alça de redimensionar existe');
-        afirmar(html.indexOf('Passo 60') !== -1, 'versão Passo 60 visível');
+        afirmar(html.indexOf('Passo 61') !== -1, 'versão Passo 61 visível');
     });
 
     await teste('nome do cliente no lançamento manual para qualquer pagamento (Passo 59)', function () {
@@ -1287,6 +1287,49 @@ async function executarTestes() {
         definirEstado('itensBalcao', []);
         definirEstado('pagamentoSelecionado', 'pix');
         definirEstado('pagamentoBalcao', 'pix');
+    });
+
+
+    console.log('\nImpressão da planilha do mês (Passo 61)');
+    await teste('planilha impressa usa os mesmos dados do painel, com escape e totais', function () {
+        definirEstado('vendasMes', [{ id: 'v1', valor: 30, obs: 'Caneca <script>alert(1)</script>',
+            cliente: 'Maria <b>Silva</b>', pagamento: 'pix', data: '2026-12-05T12:00:00.000Z' }]);
+        definirEstado('vendasFiadoTodas', [{ id: 'f1', valor: 35, taxaFiado: 5, obs: 'Convites',
+            cliente: 'João', pagamento: 'fiado', parcelasTotal: 2,
+            pagamentosFiado: [{ valor: 17.5, data: '2026-12-10T12:00:00.000Z', parcela: 1 }],
+            quitado: false, data: '2026-12-01T12:00:00.000Z' }]);
+        definirEstado('saidasMes', [{ id: 's1', valor: 10, obs: 'Papel <i>fotográfico</i>',
+            categoria: 'material', forma: 'dinheiro', data: '2026-12-06T12:00:00.000Z' }]);
+        var dados = app.dadosPlanilhaMes('2026-12');
+        igual(dados.ent, 4750, 'entradas recebidas (pix + parcela fiado paga)');
+        igual(dados.sai, 1000, 'saídas');
+        igual(dados.lucro, 2375, 'lucro 50%');
+        igual(dados.reposicao, 2375, 'reposição 50%');
+        igual(dados.saldo, 3750, 'saldo');
+        igual(dados.todos.length, 3, 'todos os lançamentos, sem corte');
+        var impressao = app.htmlImpressaoPlanilhaMes('2026-12', new Date(2026, 11, 19, 11, 30));
+        afirmar(impressao.indexOf('Gráfica e Papelaria Elias &amp; Tati') !== -1, 'cabeçalho com a gráfica');
+        afirmar(impressao.indexOf('Planilha de dezembro de 2026') !== -1, 'mês/ano no título');
+        afirmar(impressao.indexOf('19/12/2026 às 11:30') !== -1, 'data de emissão');
+        afirmar(impressao.indexOf('R$ 47,50') !== -1, 'resumo/total de entradas');
+        afirmar(impressao.indexOf('R$ 37,50') !== -1, 'saldo impresso');
+        afirmar(impressao.indexOf('Recebimento fiado') !== -1, 'parcela fiado paga entra');
+        afirmar(impressao.indexOf('&lt;script&gt;') !== -1, 'descrição escapada');
+        afirmar(impressao.indexOf('<script>alert') === -1, 'sem HTML cru da descrição');
+        afirmar(impressao.indexOf('Maria &lt;b&gt;Silva&lt;/b&gt;') !== -1, 'cliente escapado');
+        afirmar(impressao.indexOf('Total de saídas') !== -1 && impressao.indexOf('R$ -10,00') !== -1,
+            'total de saídas negativo como no painel');
+        afirmar(html.indexOf('onclick="imprimirPlanilhaMes()"') !== -1, 'botão imprimir no HTML');
+        igual((html.match(/imprimirPlanilhaMes\(\)/g) || []).length, 2, 'botão no Início e no painel');
+    });
+    await teste('planilha impressa de mês vazio mostra resumo zerado e aviso', function () {
+        definirEstado('vendasMes', []);
+        definirEstado('vendasFiadoTodas', []);
+        definirEstado('saidasMes', []);
+        var impressao = app.htmlImpressaoPlanilhaMes('2026-12', new Date(2026, 11, 19, 11, 30));
+        afirmar(impressao.indexOf('Nenhum lançamento neste mês.') !== -1, 'aviso de mês vazio');
+        afirmar(impressao.indexOf('R$ 0,00') !== -1, 'resumo zerado');
+        afirmar(impressao.indexOf('Saldo do mês') !== -1, 'saldo presente mesmo vazio');
     });
 
     console.log('\nResultado: ' + aprovados + ' aprovado(s), ' + falhados + ' falhado(s).');

@@ -4,8 +4,8 @@
 // usam cache primeiro: o app abre na hora, mesmo com internet fraca, e a
 // cópia é atualizada em segundo plano. Chamadas ao Firebase nunca passam
 // pelo cache do service worker.
-const VERSAO = 'grafica-v61';
-const ARQUIVOS = ['./', './index.html', './base.js?v=65', './dados.js?v=65', './operacao.js?v=65', './vendas-catalogo.js?v=65', './recibos-saidas.js?v=65', './render-backup.js?v=65', './caixa-balcao.js?v=65', './app.js?v=65', './manifest.json', './manifest-branco.json', './manifest-preto.json', './manifest-marinho.json', './manifest-preto-puro.json', './icon-192.png?v=13', './icon-512.png?v=13'];
+const VERSAO = 'grafica-v62';
+const ARQUIVOS = ['./', './index.html', './base.js?v=66', './dados.js?v=66', './operacao.js?v=66', './vendas-catalogo.js?v=66', './recibos-saidas.js?v=66', './render-backup.js?v=66', './caixa-balcao.js?v=66', './app.js?v=66', './manifest.json', './manifest-branco.json', './manifest-preto.json', './manifest-marinho.json', './manifest-preto-puro.json', './icon-192.png?v=13', './icon-512.png?v=13'];
 const CACHE_TEMA_BARRAS = 'grafica-tema-barras';
 const CORES_TEMA_BARRAS = { branco: '#DCEAF7', preto: '#130F40', marinho: '#081426', 'preto-puro': '#000000' };
 

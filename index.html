@@ -1096,9 +1096,12 @@
                             <div class="text-[11px] font-bold uppercase text-subtle mb-1.5">Entradas por forma de pagamento</div>
                             <div class="flex flex-wrap gap-2 text-xs font-bold" id="resumoPagamento"></div>
                         </div>
-                        <div class="no-print">
+                        <div class="no-print flex flex-wrap gap-2">
                             <button type="button" onclick="abrirPainelMes()" class="accent-bg text-white text-xs font-bold px-3 py-2 rounded-xl flex items-center gap-2">
                                 <i class="fa-solid fa-table"></i> Ver planilha do mês
+                            </button>
+                            <button type="button" onclick="imprimirPlanilhaMes()" class="input-bg border text-xs font-bold px-3 py-2 rounded-xl flex items-center gap-2">
+                                <i class="fa-solid fa-print"></i> Imprimir planilha
                             </button>
                         </div>
                     </section>
@@ -2300,7 +2303,7 @@
                     <div class="hidden md:block">
                         <h2 class="text-2xl font-black tracking-tight">Ajustes</h2>
                         <p class="text-xs text-subtle">Aparência, instalação, conta, lixeira e auditoria</p>
-                        <p class="text-xs font-black accent-text">Versão do app: Passo 60</p>
+                        <p class="text-xs font-black accent-text">Versão do app: Passo 61</p>
                     </div>
 
                     <section class="card-bg p-5 rounded-2xl shadow-sm border space-y-4">
@@ -2409,9 +2412,14 @@
                     <h2 id="painelMesTitulo" class="text-xl font-black tracking-tight">Planilha do mês</h2>
                     <p id="painelMesSubtitulo" class="text-xs text-subtle font-medium mt-1"></p>
                 </div>
-                <button type="button" id="btnFecharPainelMes" onclick="fecharPainelMes()" class="input-bg border rounded-xl px-3 py-2 text-xs font-bold flex items-center gap-2" aria-label="Fechar painel do mês">
-                    <i class="fa-solid fa-xmark"></i> Fechar
-                </button>
+                <div class="flex flex-wrap gap-2">
+                    <button type="button" onclick="imprimirPlanilhaMes()" class="accent-bg text-white rounded-xl px-3 py-2 text-xs font-bold flex items-center gap-2">
+                        <i class="fa-solid fa-print"></i> Imprimir planilha
+                    </button>
+                    <button type="button" id="btnFecharPainelMes" onclick="fecharPainelMes()" class="input-bg border rounded-xl px-3 py-2 text-xs font-bold flex items-center gap-2" aria-label="Fechar painel do mês">
+                        <i class="fa-solid fa-xmark"></i> Fechar
+                    </button>
+                </div>
             </div>
 
             <div id="painelMesResumo" class="painel-mes-resumo mb-5"></div>
@@ -2551,13 +2559,13 @@
         </div>
     </div>
 
-    <script src="./base.js?v=65"></script>
-    <script src="./dados.js?v=65"></script>
-    <script src="./operacao.js?v=65"></script>
-    <script src="./vendas-catalogo.js?v=65"></script>
-    <script src="./recibos-saidas.js?v=65"></script>
-    <script src="./render-backup.js?v=65"></script>
-    <script src="./caixa-balcao.js?v=65"></script>
-    <script src="./app.js?v=65"></script>
+    <script src="./base.js?v=66"></script>
+    <script src="./dados.js?v=66"></script>
+    <script src="./operacao.js?v=66"></script>
+    <script src="./vendas-catalogo.js?v=66"></script>
+    <script src="./recibos-saidas.js?v=66"></script>
+    <script src="./render-backup.js?v=66"></script>
+    <script src="./caixa-balcao.js?v=66"></script>
+    <script src="./app.js?v=66"></script>
 </body>
 </html>

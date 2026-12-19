@@ -110,7 +110,7 @@ e sincronizam com a nuvem quando a conexão volta.
   e fechamento de caixa, com autor e data.
 - **Ajustes:** temas azul/roxo/preto, opção para ativar ou desativar as
   animações, taxa de atualização atual do aparelho, instalação do app,
-  versão visível (Passo 60), lixeira/auditoria e backup completo em JSON
+  versão visível (Passo 61), lixeira/auditoria e backup completo em JSON
   com conferência de integridade e lembrete do último backup gerado.
 
 ## Visual e animações
@@ -184,7 +184,7 @@ desligadas.
      lixeira.
 - `sw.js` — service worker: deixa o app abrir offline e mais rápido,
   guardando no cache todos os scripts acima.
-- `testes.js` — testes automáticos do Passo 60. Não é carregado pelo
+- `testes.js` — testes automáticos do Passo 61. Não é carregado pelo
   `index.html` nem entra no cache do PWA; serve só para conferir o código
   no computador, com `node testes.js`.
 - `manifest.json`, `icon-192.png`, `icon-512.png` — instalação como app.
@@ -221,7 +221,7 @@ desligadas.
   coleções ficarem grandes demais para carregar inteiras, o passo futuro
   é busca/consulta no servidor por período/status, sem esconder registro
   aberto ou antigo importante.
-- **Testes automáticos (Passo 60):** na raiz do repositório, rode
+- **Testes automáticos (Passo 61):** na raiz do repositório, rode
   `node testes.js`. Não precisa instalar nada; a saída mostra cada teste
   em português, a contagem de aprovados/falhados e retorna erro se algo
   falhar. Os testes carregam os oito scripts reais na ordem do
@@ -661,6 +661,24 @@ desligadas.
   de cerca de R$ 17,50; vender fiado no Balcão com dois itens e
   conferir a taxa uma vez só; criar pedido fiado de R$ 30,00 com
   sinal de R$ 10,00 e conferir total R$ 35,00 e restante R$ 25,00.
+
+- **Passo 61:** impressão da planilha do mês da aba **Início**. Botão
+  **Imprimir planilha** ao lado de **Ver planilha do mês** e também
+  dentro do painel do mês, ao lado de Fechar. Abre janela de impressão
+  limpa em **A4 paisagem** (a tabela tem 7 colunas): cabeçalho da
+  gráfica, mês/ano, data de emissão, resumo (Entradas, Caixa de
+  reposição, Lucro, Saídas, Saldo), tabela completa com todos os
+  lançamentos do mês selecionado (cabeçalho repetindo em cada página,
+  linhas sem quebrar), totais iguais aos do painel e a regra do
+  lucro/fiado no rodapé. Sem gráfico, menu ou botões. Usa exatamente
+  os mesmos dados e cálculos do painel (fiado só quando a parcela é
+  paga); mês vazio imprime resumo zerado com aviso. Se o navegador
+  bloquear a janela, o app avisa para permitir pop-ups.
+  Para testar: atualizar (Ajustes deve mostrar Passo 61), na aba
+  Início clicar **Imprimir planilha** e conferir a prévia (resumo,
+  lançamentos e totais batendo com **Ver planilha do mês**); repetir
+  pelo botão dentro do painel; trocar o mês e conferir que imprime o
+  mês selecionado.
 
 ## Revisão final do Passo 42
 
