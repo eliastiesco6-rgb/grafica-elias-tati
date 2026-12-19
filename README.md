@@ -110,7 +110,7 @@ e sincronizam com a nuvem quando a conexão volta.
   e fechamento de caixa, com autor e data.
 - **Ajustes:** temas azul/roxo/preto, opção para ativar ou desativar as
   animações, taxa de atualização atual do aparelho, instalação do app,
-  versão visível (Passo 58), lixeira/auditoria e backup completo em JSON
+  versão visível (Passo 59), lixeira/auditoria e backup completo em JSON
   com conferência de integridade e lembrete do último backup gerado.
 
 ## Visual e animações
@@ -184,7 +184,7 @@ desligadas.
      lixeira.
 - `sw.js` — service worker: deixa o app abrir offline e mais rápido,
   guardando no cache todos os scripts acima.
-- `testes.js` — testes automáticos do Passo 58. Não é carregado pelo
+- `testes.js` — testes automáticos do Passo 59. Não é carregado pelo
   `index.html` nem entra no cache do PWA; serve só para conferir o código
   no computador, com `node testes.js`.
 - `manifest.json`, `icon-192.png`, `icon-512.png` — instalação como app.
@@ -221,7 +221,7 @@ desligadas.
   coleções ficarem grandes demais para carregar inteiras, o passo futuro
   é busca/consulta no servidor por período/status, sem esconder registro
   aberto ou antigo importante.
-- **Testes automáticos (Passo 58):** na raiz do repositório, rode
+- **Testes automáticos (Passo 59):** na raiz do repositório, rode
   `node testes.js`. Não precisa instalar nada; a saída mostra cada teste
   em português, a contagem de aprovados/falhados e retorna erro se algo
   falhar. Os testes carregam os oito scripts reais na ordem do
@@ -628,6 +628,19 @@ desligadas.
   conta, flutuar, trocar de aba e continuar a conta, arrastar,
   redimensionar maior/menor, minimizar, fechar e flutuar de novo
   conferindo posição/tamanho lembrados.
+
+- **Passo 59:** nome do cliente no lançamento manual. Na aba
+  **Vendas**, em **Ou lance manualmente**, o campo **Nome do cliente
+  (opcional)** fica sempre visível para qualquer pagamento (Pix,
+  dinheiro, cartão e fiado), com autocomplete de clientes. No fiado o
+  nome continua obrigatório e as parcelas/ajuda do fiado só aparecem
+  nele; nos outros pagamentos pode deixar vazio. O nome é salvo na
+  venda (inclusive ao editar), aparece no histórico de entradas e já
+  entra na busca e no recibo. Produtos rápidos e Balcão não mudam.
+  Para testar: atualizar (Ajustes deve mostrar Passo 59), lançar uma
+  venda manual no Pix com nome de cliente e conferir no histórico;
+  lançar outra sem nome; e conferir que no fiado sem nome o app pede
+  o cliente.
 
 ## Revisão final do Passo 42
 

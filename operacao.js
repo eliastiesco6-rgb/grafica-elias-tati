@@ -910,8 +910,15 @@
         }
 
         function atualizarCampoCliente() {
-            var campo = document.getElementById('campoCliente');
-            if (campo) campo.classList.toggle('hidden-app', pagamentoSelecionado !== 'fiado');
+            // Passo 59: nome do cliente sempre visível no lançamento manual;
+            // só parcelas e ajuda do fiado aparecem no fiado.
+            var fiado = pagamentoSelecionado === 'fiado';
+            var campoParcelas = document.getElementById('campoParcelasFiado');
+            if (campoParcelas) campoParcelas.classList.toggle('hidden-app', !fiado);
+            var ajuda = document.getElementById('ajudaParcelasFiado');
+            if (ajuda) ajuda.classList.toggle('hidden-app', !fiado);
+            var rotulo = document.getElementById('rotuloClienteVenda');
+            if (rotulo) rotulo.textContent = fiado ? 'Nome do cliente (obrigatório no fiado)' : 'Nome do cliente (opcional)';
             atualizarAjudaParcelasFiado();
             atualizarExtraVenda();
         }

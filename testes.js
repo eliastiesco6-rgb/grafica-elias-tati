@@ -1,4 +1,4 @@
-// Testes automáticos da Gráfica e Papelaria Elias & Tati (Passo 58).
+// Testes automáticos da Gráfica e Papelaria Elias & Tati (Passo 59).
 //
 // Como rodar, na raiz do repositório:
 //   node testes.js
@@ -21,6 +21,7 @@ const RAIZ = __dirname;
 // ---------------------------------------------------------------------------
 
 const registrosEscuta = [];
+const escritasTeste = [];
 let sequenciaDocAutomatico = 0;
 
 function criarConsulta(colecao, caminho, operacoes) {
@@ -46,7 +47,7 @@ function criarConsulta(colecao, caminho, operacoes) {
                 forEach: function () {}
             });
         },
-        add: function () { return Promise.resolve({ id: 'automatico-' + (++sequenciaDocAutomatico) }); }
+        add: function (dados) { escritasTeste.push({ tipo: 'add', colecao: colecao, dados: dados }); return Promise.resolve({ id: 'automatico-' + (++sequenciaDocAutomatico) }); }
     };
     return consulta;
 }
@@ -63,7 +64,7 @@ function criarDocumento(colecao, caminho, id) {
         },
         get: function () { return Promise.resolve({ exists: false, id: id, data: function () { return {}; } }); },
         set: function () { return Promise.resolve(); },
-        update: function () { return Promise.resolve(); },
+        update: function (dados) { escritasTeste.push({ tipo: 'update', colecao: colecao, id: id, dados: dados }); return Promise.resolve(); },
         delete: function () { return Promise.resolve(); }
     };
 }
@@ -122,6 +123,7 @@ function criarElemento(id) {
         querySelectorAll: function () { return []; },
         closest: function () { return null; },
         focus: function () {},
+        scrollIntoView: function () {},
         click: function () {}
     };
     return elemento;
@@ -995,7 +997,64 @@ async function executarTestes() {
         afirmar(html.indexOf('Flutuar sobre as abas') !== -1, 'botão de flutuar existe');
         afirmar(html.indexOf('id="calculadoraFlutuante"') !== -1, 'janela flutuante existe');
         afirmar(html.indexOf('id="calculadoraFlutuanteAlca"') !== -1, 'alça de redimensionar existe');
-        afirmar(html.indexOf('Passo 58') !== -1, 'versão Passo 58 visível');
+        afirmar(html.indexOf('Passo 59') !== -1, 'versão Passo 59 visível');
+    });
+
+    await teste('nome do cliente no lançamento manual para qualquer pagamento (Passo 59)', function () {
+        var html = fs.readFileSync(path.join(RAIZ, 'index.html'), 'utf8');
+        afirmar(html.indexOf('Nome do cliente (opcional)') !== -1, 'rótulo opcional existe');
+        afirmar(html.indexOf('id="campoCliente" class="sm:col-span-3"') !== -1, 'campo cliente não nasce oculto');
+        afirmar(html.indexOf('id="campoParcelasFiado" class="hidden-app"') !== -1, 'parcelas nascem ocultas');
+        var el = function (id) { return documentoFalso.getElementById(id); };
+        var evento = { preventDefault: function () {} };
+        // Pix: campo visível, parcelas ocultas, salva cliente e limpa.
+        definirEstado('pagamentoSelecionado', 'pix');
+        app.atualizarCampoCliente();
+        afirmar(el('campoParcelasFiado').classList.contains('hidden-app'), 'parcelas ocultas fora do fiado');
+        afirmar(el('ajudaParcelasFiado').classList.contains('hidden-app'), 'ajuda oculta fora do fiado');
+        igual(el('rotuloClienteVenda').textContent, 'Nome do cliente (opcional)', 'rótulo opcional no Pix');
+        el('valorInput').value = '30,00'; el('obsInput').value = 'Caneca teste';
+        el('clienteInput').value = 'Maria Silva'; el('dataInput').value = '2026-12-19';
+        el('vendaRecebido').value = ''; el('vendaSemTroco').checked = false;
+        var antes = escritasTeste.length;
+        app.registrarVenda(evento);
+        igual(escritasTeste.length, antes + 1, 'venda Pix gravada');
+        igual(escritasTeste[antes].dados.cliente, 'Maria Silva', 'cliente salvo fora do fiado');
+        igual(el('clienteInput').value, '', 'campo limpa após salvar');
+        // Sem cliente fora do fiado: salva vazio.
+        el('valorInput').value = '10,00'; el('obsInput').value = 'Cópia teste'; el('clienteInput').value = '';
+        app.registrarVenda(evento);
+        igual(escritasTeste[antes + 1].dados.cliente, '', 'sem nome salva sem cliente');
+        // Fiado: parcelas aparecem e nome é obrigatório.
+        definirEstado('pagamentoSelecionado', 'fiado');
+        app.atualizarCampoCliente();
+        afirmar(!el('campoParcelasFiado').classList.contains('hidden-app'), 'parcelas visíveis no fiado');
+        igual(el('rotuloClienteVenda').textContent, 'Nome do cliente (obrigatório no fiado)', 'rótulo obrigatório no fiado');
+        el('valorInput').value = '50,00'; el('obsInput').value = 'Fiado teste'; el('clienteInput').value = '';
+        var antesFiado = escritasTeste.length;
+        app.registrarVenda(evento);
+        igual(escritasTeste.length, antesFiado, 'fiado sem cliente não grava');
+        el('clienteInput').value = 'João'; el('parcelasFiadoInput').value = '2';
+        app.registrarVenda(evento);
+        igual(escritasTeste[antesFiado].dados.cliente, 'João', 'fiado com cliente grava');
+        // Edição de venda não-fiado mostra e altera o nome.
+        definirEstado('vendasMes', [{ id: 'v1', valor: 30, obs: 'Caneca', pagamento: 'pix',
+            cliente: 'Maria Silva', parcelasTotal: 1, pagamentosFiado: [], quitado: false,
+            data: '2026-12-19T12:00:00.000Z' }]);
+        app.iniciarEdicaoVenda('v1');
+        igual(el('clienteInput').value, 'Maria Silva', 'edição mostra nome preenchido');
+        el('clienteInput').value = 'Maria Souza';
+        var antesEdicao = escritasTeste.length;
+        app.registrarVenda(evento);
+        igual(escritasTeste[antesEdicao].tipo, 'update', 'edição grava update');
+        igual(escritasTeste[antesEdicao].dados.cliente, 'Maria Souza', 'edição altera cliente fora do fiado');
+        // Histórico mostra cliente em venda não-fiado.
+        el('buscaVendas').value = '';
+        app.renderEntradas();
+        afirmar(el('listaVendas').innerHTML.indexOf('Cliente: Maria Silva') !== -1,
+            'histórico mostra cliente fora do fiado');
+        definirEstado('vendasMes', []);
+        definirEstado('pagamentoSelecionado', 'pix');
     });
 
     console.log('\nResultado: ' + aprovados + ' aprovado(s), ' + falhados + ' falhado(s).');
