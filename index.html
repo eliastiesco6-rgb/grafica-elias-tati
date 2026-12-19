@@ -1845,6 +1845,51 @@
                         </form>
                     </section>
 
+                    <section class="no-print card-bg p-5 rounded-2xl shadow-sm border space-y-4">
+                        <div>
+                            <h3 class="text-sm font-black"><i class="fa-solid fa-tags"></i> Ajuste de preços</h3>
+                            <p class="text-xs text-subtle mt-1">Para facilitar os aumentos: ajuste um produto por vez ou marque vários nos cards abaixo e coloque o mesmo novo preço em todos de uma vez. Só o preço muda — estoque, descontos e código de barras ficam como estão.</p>
+                        </div>
+                        <div class="input-bg border rounded-2xl p-3 space-y-3">
+                            <h4 class="text-xs font-black uppercase tracking-wider">Um produto por vez</h4>
+                            <div class="grid grid-cols-1 sm:grid-cols-[1fr_auto_auto] gap-2 items-end">
+                                <label class="block">
+                                    <span class="block text-xs font-bold text-subtle mb-1.5">Produto/serviço (preço atual)</span>
+                                    <select id="ajustePrecoItem" class="w-full input-bg border rounded-xl px-3 py-2 text-sm">
+                                        <option value="">Escolha um produto/serviço...</option>
+                                    </select>
+                                </label>
+                                <label class="block">
+                                    <span class="block text-xs font-bold text-subtle mb-1.5">Novo preço (R$)</span>
+                                    <input type="text" id="ajustePrecoIndividual" inputmode="decimal" placeholder="Ex: 35,00" class="w-full sm:w-32 input-bg border rounded-xl px-3 py-2 text-sm">
+                                </label>
+                                <button type="button" onclick="aplicarAjustePrecoIndividual()" class="accent-bg text-white text-sm font-bold px-4 py-2.5 rounded-xl">
+                                    <i class="fa-solid fa-check"></i> Aplicar neste
+                                </button>
+                            </div>
+                        </div>
+                        <div class="input-bg border rounded-2xl p-3 space-y-3">
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <h4 class="text-xs font-black uppercase tracking-wider">Vários com o mesmo preço</h4>
+                                <span id="ajustePrecoContador" class="text-xs font-mono font-semibold text-subtle">0 selecionado(s) para ajuste em lote</span>
+                            </div>
+                            <p class="text-[11px] text-subtle">Marque a caixinha "Selecionar para ajuste de preço em lote" nos cards do catálogo abaixo. A seleção continua mesmo se você buscar outro nome.</p>
+                            <div class="flex flex-wrap gap-2">
+                                <button type="button" onclick="selecionarVisiveisAjustePreco()" class="input-bg border text-xs font-bold px-3 py-2 rounded-xl">Selecionar todos da busca atual</button>
+                                <button type="button" onclick="limparSelecaoAjustePreco()" class="input-bg border text-xs font-bold px-3 py-2 rounded-xl">Limpar seleção</button>
+                            </div>
+                            <div class="grid grid-cols-1 sm:grid-cols-[auto_auto] gap-2 items-end sm:justify-start">
+                                <label class="block">
+                                    <span class="block text-xs font-bold text-subtle mb-1.5">Novo preço para todos os selecionados (R$)</span>
+                                    <input type="text" id="ajustePrecoVarios" inputmode="decimal" placeholder="Ex: 35,00" class="w-full sm:w-40 input-bg border rounded-xl px-3 py-2 text-sm">
+                                </label>
+                                <button type="button" onclick="aplicarAjustePrecoVarios()" class="accent-bg text-white text-sm font-bold px-4 py-2.5 rounded-xl">
+                                    <i class="fa-solid fa-tags"></i> Aplicar aos selecionados
+                                </button>
+                            </div>
+                        </div>
+                    </section>
+
                     <section class="card-bg p-5 rounded-2xl shadow-sm border space-y-3">
                         <div class="flex flex-wrap items-center justify-between gap-2">
                             <div>
@@ -2143,7 +2188,7 @@
                     <div class="hidden md:block">
                         <h2 class="text-2xl font-black tracking-tight">Ajustes</h2>
                         <p class="text-xs text-subtle">Aparência, instalação, conta, lixeira e auditoria</p>
-                        <p class="text-xs font-black accent-text">Versão do app: Passo 54</p>
+                        <p class="text-xs font-black accent-text">Versão do app: Passo 55</p>
                     </div>
 
                     <section class="card-bg p-5 rounded-2xl shadow-sm border space-y-4">
@@ -2383,13 +2428,13 @@
         </div>
     </div>
 
-    <script src="./base.js?v=59"></script>
-    <script src="./dados.js?v=59"></script>
-    <script src="./operacao.js?v=59"></script>
-    <script src="./vendas-catalogo.js?v=59"></script>
-    <script src="./recibos-saidas.js?v=59"></script>
-    <script src="./render-backup.js?v=59"></script>
-    <script src="./caixa-balcao.js?v=59"></script>
-    <script src="./app.js?v=59"></script>
+    <script src="./base.js?v=60"></script>
+    <script src="./dados.js?v=60"></script>
+    <script src="./operacao.js?v=60"></script>
+    <script src="./vendas-catalogo.js?v=60"></script>
+    <script src="./recibos-saidas.js?v=60"></script>
+    <script src="./render-backup.js?v=60"></script>
+    <script src="./caixa-balcao.js?v=60"></script>
+    <script src="./app.js?v=60"></script>
 </body>
 </html>

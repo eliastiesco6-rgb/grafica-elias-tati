@@ -110,7 +110,7 @@ e sincronizam com a nuvem quando a conexão volta.
   e fechamento de caixa, com autor e data.
 - **Ajustes:** temas azul/roxo/preto, opção para ativar ou desativar as
   animações, taxa de atualização atual do aparelho, instalação do app,
-  versão visível (Passo 54), lixeira/auditoria e backup completo em JSON
+  versão visível (Passo 55), lixeira/auditoria e backup completo em JSON
   com conferência de integridade e lembrete do último backup gerado.
 
 ## Visual e animações
@@ -184,7 +184,7 @@ desligadas.
      lixeira.
 - `sw.js` — service worker: deixa o app abrir offline e mais rápido,
   guardando no cache todos os scripts acima.
-- `testes.js` — testes automáticos do Passo 54. Não é carregado pelo
+- `testes.js` — testes automáticos do Passo 55. Não é carregado pelo
   `index.html` nem entra no cache do PWA; serve só para conferir o código
   no computador, com `node testes.js`.
 - `manifest.json`, `icon-192.png`, `icon-512.png` — instalação como app.
@@ -221,7 +221,7 @@ desligadas.
   coleções ficarem grandes demais para carregar inteiras, o passo futuro
   é busca/consulta no servidor por período/status, sem esconder registro
   aberto ou antigo importante.
-- **Testes automáticos (Passo 54):** na raiz do repositório, rode
+- **Testes automáticos (Passo 55):** na raiz do repositório, rode
   `node testes.js`. Não precisa instalar nada; a saída mostra cada teste
   em português, a contagem de aprovados/falhados e retorna erro se algo
   falhar. Os testes carregam os oito scripts reais na ordem do
@@ -557,6 +557,23 @@ desligadas.
   de R$ 30 no Balcão em dinheiro com recebido R$ 50 e a opção marcada
   (a venda entra R$ 50, com extra de R$ 20), repetir no Pix e na aba
   Vendas, e conferir que sem marcar continua só o troco de R$ 20.
+
+- **Passo 55:** na aba **Catálogo**, novo painel **Ajuste de preços**
+  para facilitar os aumentos. No modo **um produto por vez**, escolha o
+  item na lista (mostra o preço atual), digite o novo preço e toque em
+  **Aplicar neste**. No modo **vários com o mesmo preço**, marque a
+  caixinha "Selecionar para ajuste de preço em lote" nos cards do
+  catálogo (a seleção continua mesmo buscando outro nome; há botões para
+  selecionar todos da busca atual e limpar a seleção, com contador),
+  digite um único novo preço e toque em **Aplicar aos selecionados** —
+  todos os marcados ficam com esse mesmo preço, gravados de uma vez em
+  batch. Nos dois modos o app pede confirmação mostrando o novo preço
+  (e a quantidade, no lote), aceita só preço maior que zero e atualiza
+  apenas o campo `preco`: estoque, descontos por quantidade, código de
+  barras e descrição não mudam. Não precisa mexer nas regras do
+  Firestore. Para testar: atualizar (Ajustes deve mostrar Passo 55),
+  ajustar um produto sozinho, depois marcar dois ou três cards, aplicar
+  um preço único e conferir nos cards, no Balcão e nos produtos rápidos.
 
 ## Revisão final do Passo 42
 

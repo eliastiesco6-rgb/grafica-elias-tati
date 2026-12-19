@@ -1,4 +1,4 @@
-// Testes automáticos da Gráfica e Papelaria Elias & Tati (Passo 54).
+// Testes automáticos da Gráfica e Papelaria Elias & Tati (Passo 55).
 //
 // Como rodar, na raiz do repositório:
 //   node testes.js
@@ -852,6 +852,42 @@ async function executarTestes() {
         igual(app.extraSemTrocoCent('dinheiro', 3000, null, true), 0, 'sem valor recebido: sem extra');
         igual(app.valorVendaComExtraCent(3000, 2000), 5000, 'valor da venda soma o extra (divide 50/50)');
         igual(app.valorVendaComExtraCent(3000, 0), 3000, 'sem extra, valor da venda é o total');
+    });
+
+    await teste('ajuste de preços valida valor e mantém seleção em lote', function () {
+        igual(app.precoAjusteCentavos('35,00'), 3500, 'preço com vírgula vira centavos');
+        igual(app.precoAjusteCentavos('1.234,56'), 123456, 'preço com milhar vira centavos');
+        igual(app.precoAjusteCentavos('0'), 0, 'zero não é preço válido');
+        igual(app.precoAjusteCentavos('-5'), 0, 'negativo não é preço válido');
+        igual(app.precoAjusteCentavos(''), 0, 'vazio não é preço válido');
+        igual(app.precoAjusteCentavos('abc'), 0, 'texto não é preço válido');
+        definirEstado('catalogo', [
+            { id: 'caneca', nome: 'Caneca', preco: 30, tipo: 'produto', codigoBarras: '7890000000017', descricao: '', controlarEstoque: false, estoqueAtual: 0, estoqueMinimo: 0, estoqueCompartilhadoId: '' },
+            { id: 'ima', nome: 'Imã', preco: 1, tipo: 'produto', codigoBarras: '7890000000024', descricao: '', controlarEstoque: false, estoqueAtual: 0, estoqueMinimo: 0, estoqueCompartilhadoId: '' }
+        ]);
+        documentoFalso.getElementById('buscaCatalogo').value = '';
+        app.renderCatalogo();
+        afirmar(documentoFalso.getElementById('listaCatalogo').innerHTML.indexOf('check-ajuste-preco') !== -1,
+            'cards do catálogo devem ter caixa de seleção para ajuste em lote');
+        afirmar(documentoFalso.getElementById('ajustePrecoItem').innerHTML.indexOf('Caneca') !== -1,
+            'select individual deve listar o produto com preço atual');
+        app.alternarSelecaoAjustePreco({ checked: true, dataset: { id: 'caneca' } });
+        app.alternarSelecaoAjustePreco({ checked: true, dataset: { id: 'ima' } });
+        igual(app.idsAjustePrecoSelecionados().length, 2, 'dois produtos selecionados');
+        documentoFalso.getElementById('buscaCatalogo').value = 'caneca';
+        app.renderCatalogo();
+        igual(app.idsAjustePrecoSelecionados().length, 2, 'seleção sobrevive à busca/re-renderização');
+        afirmar(documentoFalso.getElementById('ajustePrecoContador').textContent.indexOf('2 selecionado') !== -1,
+            'contador mostra os selecionados');
+        app.alternarSelecaoAjustePreco({ checked: false, dataset: { id: 'ima' } });
+        igual(app.idsAjustePrecoSelecionados().length, 1, 'desmarcar remove da seleção');
+        documentoFalso.getElementById('buscaCatalogo').value = '';
+        app.limparSelecaoAjustePreco();
+        igual(app.idsAjustePrecoSelecionados().length, 0, 'limpar seleção zera');
+        app.selecionarVisiveisAjustePreco();
+        igual(app.idsAjustePrecoSelecionados().length, 2, 'selecionar visíveis marca os da busca atual');
+        app.limparSelecaoAjustePreco();
+        definirEstado('catalogo', []);
     });
 
     console.log('\nResultado: ' + aprovados + ' aprovado(s), ' + falhados + ' falhado(s).');

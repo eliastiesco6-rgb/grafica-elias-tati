@@ -434,6 +434,84 @@
                     (digitos && String(p.codigoBarras || '').indexOf(digitos) !== -1);
             });
         }
+        // Passo 55: ajuste de preços do catálogo (um por vez ou vários com
+        // o mesmo novo preço). Só o campo preco é atualizado.
+        var ajustePrecoSelecionados = {};
+        function precoAjusteCentavos(texto) {
+            var valor = parseValor(texto);
+            if (!isFinite(valor) || valor <= 0) return 0;
+            return Math.round(valor * 100);
+        }
+        function idsAjustePrecoSelecionados() {
+            return Object.keys(ajustePrecoSelecionados).filter(function (id) {
+                return ajustePrecoSelecionados[id] && itemCatalogoPorId(id);
+            });
+        }
+        function atualizarPainelAjustePrecos() {
+            var select = document.getElementById('ajustePrecoItem');
+            if (select) {
+                var atual = select.value;
+                var ordenado = catalogo.slice().sort(function (a, b) {
+                    return String(a.nome || '').localeCompare(String(b.nome || ''), 'pt-BR');
+                });
+                select.innerHTML = '<option value="">Escolha um produto/serviço...</option>' + ordenado.map(function (item) {
+                    return '<option value="' + escapeHtml(item.id) + '">' + escapeHtml(item.nome) + ' — ' +
+                        formatarReais(toCentavos(item.preco)) + '</option>';
+                }).join('');
+                if (atual && itemCatalogoPorId(atual)) select.value = atual;
+            }
+            var contador = document.getElementById('ajustePrecoContador');
+            if (contador) {
+                var qtd = idsAjustePrecoSelecionados().length;
+                contador.textContent = qtd + ' selecionado(s) para ajuste em lote';
+            }
+        }
+        function alternarSelecaoAjustePreco(checkbox) {
+            if (!checkbox) return;
+            if (checkbox.checked) ajustePrecoSelecionados[checkbox.dataset.id] = true;
+            else delete ajustePrecoSelecionados[checkbox.dataset.id];
+            atualizarPainelAjustePrecos();
+        }
+        function selecionarVisiveisAjustePreco() {
+            var termo = document.getElementById('buscaCatalogo').value;
+            filtrarCatalogo(termo).forEach(function (item) { ajustePrecoSelecionados[item.id] = true; });
+            renderCatalogo();
+        }
+        function limparSelecaoAjustePreco() {
+            ajustePrecoSelecionados = {};
+            renderCatalogo();
+        }
+        function aplicarAjustePrecoIndividual() {
+            var id = document.getElementById('ajustePrecoItem').value;
+            var item = itemCatalogoPorId(id);
+            if (!item) { alert('Escolha o produto/serviço que vai mudar de preço.'); return; }
+            var centavos = precoAjusteCentavos(document.getElementById('ajustePrecoIndividual').value);
+            if (!centavos) { alert('Informe um novo preço válido, maior que zero. Ex: 35,00'); return; }
+            if (!confirm('Mudar o preço de "' + item.nome + '" de ' + formatarReais(toCentavos(item.preco)) +
+                ' para ' + formatarReais(centavos) + '?')) return;
+            db.collection('catalogo').doc(item.id).update({ preco: centavos / 100 }).then(function () {
+                document.getElementById('ajustePrecoIndividual').value = '';
+                mostrarToast('Preço de "' + item.nome + '" atualizado para ' + formatarReais(centavos) + '.');
+            }).catch(function (err) { alert('Erro ao ajustar o preço: ' + err.message); });
+        }
+        function aplicarAjustePrecoVarios() {
+            var ids = idsAjustePrecoSelecionados();
+            if (!ids.length) { alert('Marque pelo menos um produto nos cards do catálogo para ajustar em lote.'); return; }
+            var centavos = precoAjusteCentavos(document.getElementById('ajustePrecoVarios').value);
+            if (!centavos) { alert('Informe um novo preço válido, maior que zero. Ex: 35,00'); return; }
+            if (!confirm('Colocar o preço de ' + formatarReais(centavos) + ' em ' + ids.length +
+                ' produto(s) selecionado(s)? Todos ficarão com esse mesmo preço.')) return;
+            var batch = db.batch();
+            ids.forEach(function (id) {
+                batch.update(db.collection('catalogo').doc(id), { preco: centavos / 100 });
+            });
+            batch.commit().then(function () {
+                ajustePrecoSelecionados = {};
+                document.getElementById('ajustePrecoVarios').value = '';
+                renderCatalogo();
+                mostrarToast(ids.length + ' produto(s) atualizado(s) para ' + formatarReais(centavos) + '.');
+            }).catch(function (err) { alert('Erro ao ajustar os preços: ' + err.message); });
+        }
         function adicionarLinhaDesconto(quantidade, percentual) {
             var alvo = document.getElementById('descontosQuantidade');
             if (!alvo) return;
@@ -833,6 +911,7 @@
             var alvo = document.getElementById('listaCatalogo');
             if (!alvo) return;
             atualizarOpcoesEstoqueCompartilhado();
+            atualizarPainelAjustePrecos();
             var termo = document.getElementById('buscaCatalogo').value;
             var lista = filtrarCatalogo(termo);
             var emAlerta = catalogo.filter(function (p) {
@@ -844,6 +923,10 @@
                 ? '<div class="py-8 text-center text-subtle text-xs italic">Nenhum produto/serviço encontrado. Cadastre o primeiro acima.</div>'
                 : paginaCatalogo.itens.map(function (p) {
                     return '<article class="catalogo-card input-bg border rounded-2xl p-3">' +
+                        '<label class="flex items-center gap-2 text-xs font-bold mb-2 cursor-pointer">' +
+                            '<input type="checkbox" class="check-ajuste-preco w-4 h-4" data-id="' + escapeHtml(p.id) + '"' +
+                            (ajustePrecoSelecionados[p.id] ? ' checked' : '') +
+                            ' onchange="alternarSelecaoAjustePreco(this)"> Selecionar para ajuste de preço em lote</label>' +
                         '<div class="flex flex-wrap justify-between gap-2">' +
                             '<div class="min-w-0"><div class="font-black text-sm break-words">' + escapeHtml(p.nome) + '</div>' +
                             '<div class="text-[11px] text-subtle font-bold mt-0.5">' + nomeTipoCatalogo(p.tipo) + ' · ' + escapeHtml(p.codigoBarras || '') + '</div></div>' +
