@@ -628,6 +628,7 @@
             ativarEscutasDaAba(aba);
             if (aba === 'ajustes') iniciarMedicaoTaxaAtualizacao();
             else pararMedicaoTaxaAtualizacao();
+            if (aba === 'catalogo' && typeof trocarSubabaCatalogo === 'function') trocarSubabaCatalogo('produtos');
             if (aba === 'balcao') renderBalcao();
             if (aba === 'relatorios') { carregarRelatorio(false); renderMeta(); }
             if (aba === 'ajustes') { renderLixeira(); renderAuditoria(); renderUltimoBackup(); }

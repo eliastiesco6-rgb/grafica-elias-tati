@@ -434,6 +434,47 @@
                     (digitos && String(p.codigoBarras || '').indexOf(digitos) !== -1);
             });
         }
+        // Passo 56: sub-abas dentro da aba Catálogo (Produtos, Cadastrar,
+        // Ajuste de preços e Estoque). Só organização: nenhum dado muda.
+        var SUBABAS_CATALOGO = ['produtos', 'cadastrar', 'ajuste', 'estoque'];
+        var subabaCatalogoAtual = 'produtos';
+        function trocarSubabaCatalogo(nome) {
+            if (SUBABAS_CATALOGO.indexOf(nome) === -1) nome = 'produtos';
+            subabaCatalogoAtual = nome;
+            SUBABAS_CATALOGO.forEach(function (sub) {
+                var painel = document.getElementById('subabaCatalogoPainel-' + sub);
+                if (painel) painel.classList.toggle('hidden-app', sub !== nome);
+                var btn = document.getElementById('subabaCatalogoBtn-' + sub);
+                if (btn) {
+                    var ativo = sub === nome;
+                    btn.classList.toggle('accent-bg', ativo);
+                    btn.classList.toggle('text-white', ativo);
+                    btn.classList.toggle('text-subtle', !ativo);
+                    btn.setAttribute('aria-selected', ativo ? 'true' : 'false');
+                }
+            });
+            if (nome === 'ajuste') { atualizarPainelAjustePrecos(); renderListaAjustePrecos(); }
+            if (nome === 'estoque' && typeof renderHistoricoEstoque === 'function') renderHistoricoEstoque();
+        }
+        function renderListaAjustePrecos() {
+            var alvo = document.getElementById('listaAjustePrecos');
+            if (!alvo) return;
+            var campoBusca = document.getElementById('buscaAjustePreco');
+            var lista = filtrarCatalogo(campoBusca ? campoBusca.value : '').slice().sort(function (a, b) {
+                return String(a.nome || '').localeCompare(String(b.nome || ''), 'pt-BR');
+            });
+            alvo.innerHTML = lista.length === 0
+                ? '<div class="py-6 text-center text-subtle text-xs italic">Nenhum produto/serviço encontrado para selecionar.</div>'
+                : lista.map(function (p) {
+                    return '<label class="flex items-center gap-3 input-bg border rounded-2xl px-3 py-2.5 cursor-pointer">' +
+                        '<input type="checkbox" class="check-ajuste-preco w-4 h-4 shrink-0" data-id="' + escapeHtml(p.id) + '"' +
+                        (ajustePrecoSelecionados[p.id] ? ' checked' : '') +
+                        ' onchange="alternarSelecaoAjustePreco(this)">' +
+                        '<span class="min-w-0 flex-1"><span class="block font-bold text-sm break-words">' + escapeHtml(p.nome) + '</span>' +
+                        '<span class="block text-[11px] text-subtle font-bold">' + nomeTipoCatalogo(p.tipo) + '</span></span>' +
+                        '<span class="font-mono font-black accent-text whitespace-nowrap">' + formatarReais(toCentavos(p.preco)) + '</span></label>';
+                }).join('');
+        }
         // Passo 55: ajuste de preços do catálogo (um por vez ou vários com
         // o mesmo novo preço). Só o campo preco é atualizado.
         var ajustePrecoSelecionados = {};
@@ -473,13 +514,15 @@
             atualizarPainelAjustePrecos();
         }
         function selecionarVisiveisAjustePreco() {
-            var termo = document.getElementById('buscaCatalogo').value;
-            filtrarCatalogo(termo).forEach(function (item) { ajustePrecoSelecionados[item.id] = true; });
-            renderCatalogo();
+            var campoBusca = document.getElementById('buscaAjustePreco');
+            filtrarCatalogo(campoBusca ? campoBusca.value : '').forEach(function (item) { ajustePrecoSelecionados[item.id] = true; });
+            atualizarPainelAjustePrecos();
+            renderListaAjustePrecos();
         }
         function limparSelecaoAjustePreco() {
             ajustePrecoSelecionados = {};
-            renderCatalogo();
+            atualizarPainelAjustePrecos();
+            renderListaAjustePrecos();
         }
         function aplicarAjustePrecoIndividual() {
             var id = document.getElementById('ajustePrecoItem').value;
@@ -496,7 +539,7 @@
         }
         function aplicarAjustePrecoVarios() {
             var ids = idsAjustePrecoSelecionados();
-            if (!ids.length) { alert('Marque pelo menos um produto nos cards do catálogo para ajustar em lote.'); return; }
+            if (!ids.length) { alert('Marque pelo menos um produto na lista para ajustar em lote.'); return; }
             var centavos = precoAjusteCentavos(document.getElementById('ajustePrecoVarios').value);
             if (!centavos) { alert('Informe um novo preço válido, maior que zero. Ex: 35,00'); return; }
             if (!confirm('Colocar o preço de ' + formatarReais(centavos) + ' em ' + ids.length +
@@ -508,6 +551,8 @@
             batch.commit().then(function () {
                 ajustePrecoSelecionados = {};
                 document.getElementById('ajustePrecoVarios').value = '';
+                atualizarPainelAjustePrecos();
+                renderListaAjustePrecos();
                 renderCatalogo();
                 mostrarToast(ids.length + ' produto(s) atualizado(s) para ' + formatarReais(centavos) + '.');
             }).catch(function (err) { alert('Erro ao ajustar os preços: ' + err.message); });
@@ -780,6 +825,10 @@
             document.getElementById('btnSalvarCatalogo').innerHTML = '<i class="fa-solid fa-barcode"></i> Cadastrar e gerar código';
             document.getElementById('btnCancelarCatalogo').classList.add('hidden-app');
         }
+        function cancelarEdicaoCatalogo() {
+            limparFormularioCatalogo();
+            trocarSubabaCatalogo('produtos');
+        }
         function salvarCatalogo(event) {
             event.preventDefault();
             var nome = document.getElementById('catalogoNome').value.trim();
@@ -865,6 +914,7 @@
             batch.commit().then(function () {
                 alert((existente ? 'Item atualizado. ' : 'Item cadastrado. ') + 'Código de barras: ' + codigo);
                 limparFormularioCatalogo();
+                trocarSubabaCatalogo('produtos');
             }).catch(function (err) { alert('Erro ao salvar no catálogo: ' + err.message); });
         }
         function editarCatalogo(id) {
@@ -888,7 +938,9 @@
             document.getElementById('btnSalvarCatalogo').innerHTML = '<i class="fa-solid fa-check"></i> Salvar alterações';
             document.getElementById('btnCancelarCatalogo').classList.remove('hidden-app');
             trocarAba('catalogo');
-            document.getElementById('formCatalogo').scrollIntoView({ behavior: 'smooth', block: 'start' });
+            trocarSubabaCatalogo('cadastrar');
+            var formCatalogoEl = document.getElementById('formCatalogo');
+            if (formCatalogoEl.scrollIntoView) formCatalogoEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
         }
         function excluirCatalogo(id) {
             var item = itemCatalogoPorId(id);
@@ -920,13 +972,9 @@
             document.getElementById('qtdCatalogo').textContent = lista.length + ' item(ns)' + (emAlerta ? ' · ⚠️ ' + emAlerta + ' em alerta de estoque' : '');
             var paginaCatalogo = paginarLista('catalogo', lista, termo);
             alvo.innerHTML = lista.length === 0
-                ? '<div class="py-8 text-center text-subtle text-xs italic">Nenhum produto/serviço encontrado. Cadastre o primeiro acima.</div>'
+                ? '<div class="py-8 text-center text-subtle text-xs italic">Nenhum produto/serviço encontrado. Cadastre o primeiro na sub-aba Cadastrar.</div>'
                 : paginaCatalogo.itens.map(function (p) {
                     return '<article class="catalogo-card input-bg border rounded-2xl p-3">' +
-                        '<label class="flex items-center gap-2 text-xs font-bold mb-2 cursor-pointer">' +
-                            '<input type="checkbox" class="check-ajuste-preco w-4 h-4" data-id="' + escapeHtml(p.id) + '"' +
-                            (ajustePrecoSelecionados[p.id] ? ' checked' : '') +
-                            ' onchange="alternarSelecaoAjustePreco(this)"> Selecionar para ajuste de preço em lote</label>' +
                         '<div class="flex flex-wrap justify-between gap-2">' +
                             '<div class="min-w-0"><div class="font-black text-sm break-words">' + escapeHtml(p.nome) + '</div>' +
                             '<div class="text-[11px] text-subtle font-bold mt-0.5">' + nomeTipoCatalogo(p.tipo) + ' · ' + escapeHtml(p.codigoBarras || '') + '</div></div>' +

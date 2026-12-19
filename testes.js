@@ -1,4 +1,4 @@
-// Testes automáticos da Gráfica e Papelaria Elias & Tati (Passo 55).
+// Testes automáticos da Gráfica e Papelaria Elias & Tati (Passo 56).
 //
 // Como rodar, na raiz do repositório:
 //   node testes.js
@@ -189,6 +189,7 @@ contexto.window = contexto;
 contexto.self = contexto;
 contexto.globalThis = contexto;
 contexto.addEventListener = function () {};
+contexto.scrollTo = function () {};
 contexto.removeEventListener = function () {};
 vm.createContext(contexto);
 
@@ -866,27 +867,54 @@ async function executarTestes() {
             { id: 'ima', nome: 'Imã', preco: 1, tipo: 'produto', codigoBarras: '7890000000024', descricao: '', controlarEstoque: false, estoqueAtual: 0, estoqueMinimo: 0, estoqueCompartilhadoId: '' }
         ]);
         documentoFalso.getElementById('buscaCatalogo').value = '';
+        documentoFalso.getElementById('buscaAjustePreco').value = '';
         app.renderCatalogo();
-        afirmar(documentoFalso.getElementById('listaCatalogo').innerHTML.indexOf('check-ajuste-preco') !== -1,
-            'cards do catálogo devem ter caixa de seleção para ajuste em lote');
+        afirmar(documentoFalso.getElementById('listaCatalogo').innerHTML.indexOf('check-ajuste-preco') === -1,
+            'cards de Produtos não têm mais a caixa de lote (lista própria na sub-aba Ajuste)');
+        app.renderListaAjustePrecos();
+        afirmar(documentoFalso.getElementById('listaAjustePrecos').innerHTML.indexOf('check-ajuste-preco') !== -1,
+            'lista da sub-aba Ajuste deve ter caixa de seleção para ajuste em lote');
         afirmar(documentoFalso.getElementById('ajustePrecoItem').innerHTML.indexOf('Caneca') !== -1,
             'select individual deve listar o produto com preço atual');
         app.alternarSelecaoAjustePreco({ checked: true, dataset: { id: 'caneca' } });
         app.alternarSelecaoAjustePreco({ checked: true, dataset: { id: 'ima' } });
         igual(app.idsAjustePrecoSelecionados().length, 2, 'dois produtos selecionados');
-        documentoFalso.getElementById('buscaCatalogo').value = 'caneca';
-        app.renderCatalogo();
+        documentoFalso.getElementById('buscaAjustePreco').value = 'caneca';
+        app.renderListaAjustePrecos();
         igual(app.idsAjustePrecoSelecionados().length, 2, 'seleção sobrevive à busca/re-renderização');
         afirmar(documentoFalso.getElementById('ajustePrecoContador').textContent.indexOf('2 selecionado') !== -1,
             'contador mostra os selecionados');
         app.alternarSelecaoAjustePreco({ checked: false, dataset: { id: 'ima' } });
         igual(app.idsAjustePrecoSelecionados().length, 1, 'desmarcar remove da seleção');
-        documentoFalso.getElementById('buscaCatalogo').value = '';
+        documentoFalso.getElementById('buscaAjustePreco').value = '';
         app.limparSelecaoAjustePreco();
         igual(app.idsAjustePrecoSelecionados().length, 0, 'limpar seleção zera');
         app.selecionarVisiveisAjustePreco();
         igual(app.idsAjustePrecoSelecionados().length, 2, 'selecionar visíveis marca os da busca atual');
         app.limparSelecaoAjustePreco();
+        definirEstado('catalogo', []);
+    });
+
+    await teste('sub-abas do catálogo alternam painéis e editar abre Cadastrar', function () {
+        definirEstado('catalogo', [
+            { id: 'caneca', nome: 'Caneca', preco: 30, tipo: 'produto', codigoBarras: '7890000000017', descricao: '', controlarEstoque: false, estoqueAtual: 0, estoqueMinimo: 0, estoqueCompartilhadoId: '' }
+        ]);
+        app.trocarSubabaCatalogo('ajuste');
+        igual(lerEstado('subabaCatalogoAtual'), 'ajuste', 'sub-aba atual vira ajuste');
+        afirmar(!documentoFalso.getElementById('subabaCatalogoPainel-ajuste').classList.contains('hidden-app'),
+            'painel Ajuste visível');
+        afirmar(documentoFalso.getElementById('subabaCatalogoPainel-produtos').classList.contains('hidden-app'),
+            'painel Produtos escondido');
+        igual(documentoFalso.getElementById('subabaCatalogoBtn-ajuste')['aria-selected'], 'true',
+            'botão Ajuste marcado aria-selected');
+        app.trocarSubabaCatalogo('inexistente');
+        igual(lerEstado('subabaCatalogoAtual'), 'produtos', 'sub-aba inválida volta para Produtos');
+        app.editarCatalogo('caneca');
+        igual(lerEstado('subabaCatalogoAtual'), 'cadastrar', 'editar abre a sub-aba Cadastrar');
+        igual(documentoFalso.getElementById('catalogoNome').value, 'Caneca', 'formulário preenchido ao editar');
+        app.cancelarEdicaoCatalogo();
+        igual(lerEstado('subabaCatalogoAtual'), 'produtos', 'cancelar edição volta para Produtos');
+        igual(lerEstado('editandoCatalogoId'), null, 'cancelar limpa a edição');
         definirEstado('catalogo', []);
     });
 

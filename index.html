@@ -1765,7 +1765,14 @@
                         <p class="text-xs text-subtle font-medium">Cadastrar produtos/serviços, descrição, código de barras, etiquetas e descontos por quantidade</p>
                     </div>
 
-                    <section class="no-print card-bg p-5 rounded-2xl shadow-sm border space-y-4">
+                    <div class="no-print flex gap-2 overflow-x-auto pb-1" role="tablist" aria-label="Sub-abas do catálogo">
+                        <button type="button" id="subabaCatalogoBtn-produtos" data-subaba="produtos" role="tab" aria-selected="true" onclick="trocarSubabaCatalogo('produtos')" class="subaba-catalogo-btn accent-bg text-white text-sm font-bold px-4 py-2.5 rounded-xl whitespace-nowrap"><i class="fa-solid fa-boxes-stacked"></i> Produtos</button>
+                        <button type="button" id="subabaCatalogoBtn-cadastrar" data-subaba="cadastrar" role="tab" aria-selected="false" onclick="trocarSubabaCatalogo('cadastrar')" class="subaba-catalogo-btn input-bg border text-subtle text-sm font-bold px-4 py-2.5 rounded-xl whitespace-nowrap"><i class="fa-solid fa-plus"></i> Cadastrar</button>
+                        <button type="button" id="subabaCatalogoBtn-ajuste" data-subaba="ajuste" role="tab" aria-selected="false" onclick="trocarSubabaCatalogo('ajuste')" class="subaba-catalogo-btn input-bg border text-subtle text-sm font-bold px-4 py-2.5 rounded-xl whitespace-nowrap"><i class="fa-solid fa-tags"></i> Ajuste de preços</button>
+                        <button type="button" id="subabaCatalogoBtn-estoque" data-subaba="estoque" role="tab" aria-selected="false" onclick="trocarSubabaCatalogo('estoque')" class="subaba-catalogo-btn input-bg border text-subtle text-sm font-bold px-4 py-2.5 rounded-xl whitespace-nowrap"><i class="fa-solid fa-warehouse"></i> Estoque</button>
+                    </div>
+
+                    <section id="subabaCatalogoPainel-cadastrar" class="subaba-catalogo-painel hidden-app no-print card-bg p-5 rounded-2xl shadow-sm border space-y-4">
                         <div>
                             <h3 class="text-sm font-black">Cadastrar produto ou serviço</h3>
                             <p class="text-xs text-subtle mt-1">Ao salvar, o app cria um código de barras interno EAN-13 para esse item.</p>
@@ -1819,7 +1826,7 @@
                                     </select>
                                     <span class="block text-[11px] text-subtle mt-1">Para o mesmo papel com preços diferentes: cadastre primeiro o item principal com estoque (ex.: “Papel fotográfico preto e branco”) e, na outra opção (“Papel fotográfico colorido”), escolha compartilhar o estoque dele. As duas opções baixam do mesmo estoque físico.</span>
                                 </label>
-                                <p class="text-[11px] text-subtle">Quando um orçamento aprovado virar pedido, o app dá baixa automática nas quantidades. Se vender mais do que tem, o disponível fica em zero e a falta fica registrada no controle (estoque atual negativo) até a próxima entrada cobrir. Toda mudança de saldo entra no Histórico de estoque abaixo.</p>
+                                <p class="text-[11px] text-subtle">Quando um orçamento aprovado virar pedido, o app dá baixa automática nas quantidades. Se vender mais do que tem, o disponível fica em zero e a falta fica registrada no controle (estoque atual negativo) até a próxima entrada cobrir. Toda mudança de saldo entra no Histórico de estoque na sub-aba Estoque.</p>
                             </div>
                             <div>
                                 <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
@@ -1840,15 +1847,15 @@
                                 <button type="submit" id="btnSalvarCatalogo" class="accent-bg text-white text-sm font-bold px-4 py-2.5 rounded-xl flex items-center gap-2">
                                     <i class="fa-solid fa-barcode"></i> Cadastrar e gerar código
                                 </button>
-                                <button type="button" id="btnCancelarCatalogo" onclick="limparFormularioCatalogo()" class="hidden-app input-bg border text-sm font-bold px-4 py-2.5 rounded-xl">Cancelar edição</button>
+                                <button type="button" id="btnCancelarCatalogo" onclick="cancelarEdicaoCatalogo()" class="hidden-app input-bg border text-sm font-bold px-4 py-2.5 rounded-xl">Cancelar edição</button>
                             </div>
                         </form>
                     </section>
 
-                    <section class="no-print card-bg p-5 rounded-2xl shadow-sm border space-y-4">
+                    <section id="subabaCatalogoPainel-ajuste" class="subaba-catalogo-painel hidden-app no-print card-bg p-5 rounded-2xl shadow-sm border space-y-4">
                         <div>
                             <h3 class="text-sm font-black"><i class="fa-solid fa-tags"></i> Ajuste de preços</h3>
-                            <p class="text-xs text-subtle mt-1">Para facilitar os aumentos: ajuste um produto por vez ou marque vários nos cards abaixo e coloque o mesmo novo preço em todos de uma vez. Só o preço muda — estoque, descontos e código de barras ficam como estão.</p>
+                            <p class="text-xs text-subtle mt-1">Para facilitar os aumentos: ajuste um produto por vez ou marque vários na lista abaixo e coloque o mesmo novo preço em todos de uma vez. Só o preço muda — estoque, descontos e código de barras ficam como estão.</p>
                         </div>
                         <div class="input-bg border rounded-2xl p-3 space-y-3">
                             <h4 class="text-xs font-black uppercase tracking-wider">Um produto por vez</h4>
@@ -1873,11 +1880,14 @@
                                 <h4 class="text-xs font-black uppercase tracking-wider">Vários com o mesmo preço</h4>
                                 <span id="ajustePrecoContador" class="text-xs font-mono font-semibold text-subtle">0 selecionado(s) para ajuste em lote</span>
                             </div>
-                            <p class="text-[11px] text-subtle">Marque a caixinha "Selecionar para ajuste de preço em lote" nos cards do catálogo abaixo. A seleção continua mesmo se você buscar outro nome.</p>
+                            <p class="text-[11px] text-subtle">Marque os produtos na lista abaixo. A seleção continua mesmo se você buscar outro nome.</p>
                             <div class="flex flex-wrap gap-2">
                                 <button type="button" onclick="selecionarVisiveisAjustePreco()" class="input-bg border text-xs font-bold px-3 py-2 rounded-xl">Selecionar todos da busca atual</button>
                                 <button type="button" onclick="limparSelecaoAjustePreco()" class="input-bg border text-xs font-bold px-3 py-2 rounded-xl">Limpar seleção</button>
                             </div>
+                            <input type="search" id="buscaAjustePreco" placeholder="Buscar produto para selecionar por nome, descrição ou código de barras..."
+                                   oninput="renderListaAjustePrecos()" class="w-full input-bg border rounded-xl px-3 py-2 text-sm">
+                            <div id="listaAjustePrecos" class="space-y-2 max-h-80 overflow-y-auto pr-1"></div>
                             <div class="grid grid-cols-1 sm:grid-cols-[auto_auto] gap-2 items-end sm:justify-start">
                                 <label class="block">
                                     <span class="block text-xs font-bold text-subtle mb-1.5">Novo preço para todos os selecionados (R$)</span>
@@ -1890,10 +1900,10 @@
                         </div>
                     </section>
 
-                    <section class="card-bg p-5 rounded-2xl shadow-sm border space-y-3">
+                    <section id="subabaCatalogoPainel-produtos" class="subaba-catalogo-painel card-bg p-5 rounded-2xl shadow-sm border space-y-3">
                         <div class="flex flex-wrap items-center justify-between gap-2">
                             <div>
-                                <h3 class="text-sm font-black">Catálogo</h3>
+                                <h3 class="text-sm font-black">Produtos</h3>
                                 <span class="text-xs font-mono font-semibold text-subtle" id="qtdCatalogo"></span>
                             </div>
                             <button type="button" onclick="imprimirTodasEtiquetas()" class="no-print input-bg border text-xs font-bold px-3 py-2 rounded-xl">
@@ -1905,7 +1915,7 @@
                         <div id="listaCatalogo"></div>
                     </section>
 
-                    <section class="no-print card-bg p-5 rounded-2xl shadow-sm border space-y-3 min-w-0">
+                    <section id="subabaCatalogoPainel-estoque" class="subaba-catalogo-painel hidden-app no-print card-bg p-5 rounded-2xl shadow-sm border space-y-3 min-w-0">
                         <div>
                             <h3 class="text-sm font-black">Histórico de estoque</h3>
                             <p class="text-xs text-subtle mt-1">Últimas movimentações de saldo: vendas, balcão, pedidos, compras e ajustes. Mostra até 50 aqui.</p>
@@ -2188,7 +2198,7 @@
                     <div class="hidden md:block">
                         <h2 class="text-2xl font-black tracking-tight">Ajustes</h2>
                         <p class="text-xs text-subtle">Aparência, instalação, conta, lixeira e auditoria</p>
-                        <p class="text-xs font-black accent-text">Versão do app: Passo 55</p>
+                        <p class="text-xs font-black accent-text">Versão do app: Passo 56</p>
                     </div>
 
                     <section class="card-bg p-5 rounded-2xl shadow-sm border space-y-4">
@@ -2428,13 +2438,13 @@
         </div>
     </div>
 
-    <script src="./base.js?v=60"></script>
-    <script src="./dados.js?v=60"></script>
-    <script src="./operacao.js?v=60"></script>
-    <script src="./vendas-catalogo.js?v=60"></script>
-    <script src="./recibos-saidas.js?v=60"></script>
-    <script src="./render-backup.js?v=60"></script>
-    <script src="./caixa-balcao.js?v=60"></script>
-    <script src="./app.js?v=60"></script>
+    <script src="./base.js?v=61"></script>
+    <script src="./dados.js?v=61"></script>
+    <script src="./operacao.js?v=61"></script>
+    <script src="./vendas-catalogo.js?v=61"></script>
+    <script src="./recibos-saidas.js?v=61"></script>
+    <script src="./render-backup.js?v=61"></script>
+    <script src="./caixa-balcao.js?v=61"></script>
+    <script src="./app.js?v=61"></script>
 </body>
 </html>
