@@ -1,4 +1,4 @@
-// Testes automáticos da Gráfica e Papelaria Elias & Tati (Passo 56).
+// Testes automáticos da Gráfica e Papelaria Elias & Tati (Passo 57).
 //
 // Como rodar, na raiz do repositório:
 //   node testes.js
@@ -915,6 +915,53 @@ async function executarTestes() {
         app.cancelarEdicaoCatalogo();
         igual(lerEstado('subabaCatalogoAtual'), 'produtos', 'cancelar edição volta para Produtos');
         igual(lerEstado('editandoCatalogoId'), null, 'cancelar limpa a edição');
+        definirEstado('catalogo', []);
+    });
+
+
+    await teste('sub-aba Descrições seleciona, guarda rascunho e só salva alteradas', function () {
+        definirEstado('catalogo', [
+            { id: 'caneca', nome: 'Caneca', preco: 30, tipo: 'produto', codigoBarras: '7890000000017', descricao: 'Cerâmica 325 ml', controlarEstoque: false, estoqueAtual: 0, estoqueMinimo: 0, estoqueCompartilhadoId: '' },
+            { id: 'ima', nome: 'Imã', preco: 1, tipo: 'produto', codigoBarras: '7890000000024', descricao: '', controlarEstoque: false, estoqueAtual: 0, estoqueMinimo: 0, estoqueCompartilhadoId: '' }
+        ]);
+        documentoFalso.getElementById('buscaDescricoes').value = '';
+        app.trocarSubabaCatalogo('descricoes');
+        igual(lerEstado('subabaCatalogoAtual'), 'descricoes', 'sub-aba atual vira descricoes');
+        afirmar(!documentoFalso.getElementById('subabaCatalogoPainel-descricoes').classList.contains('hidden-app'),
+            'painel Descrições visível');
+        var listaHtml = documentoFalso.getElementById('listaDescricoes').innerHTML;
+        afirmar(listaHtml.indexOf('check-descricao') !== -1, 'lista tem caixa de seleção');
+        afirmar(listaHtml.indexOf('Com descrição') !== -1, 'indica quem já tem descrição');
+        afirmar(listaHtml.indexOf('Sem descrição') !== -1, 'indica quem está sem descrição');
+        app.alternarSelecaoDescricao({ checked: true, dataset: { id: 'caneca' } });
+        app.alternarSelecaoDescricao({ checked: true, dataset: { id: 'ima' } });
+        igual(app.idsDescricoesSelecionados().length, 2, 'dois produtos selecionados');
+        var editorHtml = documentoFalso.getElementById('editorDescricoes').innerHTML;
+        afirmar(editorHtml.indexOf('Cerâmica 325 ml') !== -1, 'textarea pré-preenchido com a descrição atual');
+        afirmar(editorHtml.indexOf('maxlength="500"') !== -1, 'textarea com limite de 500 caracteres');
+        igual(app.descricoesAlteradas().length, 0, 'sem mexer, nenhuma descrição alterada');
+        app.atualizarRascunhoDescricao({ dataset: { id: 'ima' }, value: 'Ímã de geladeira 5x5 com calendário' });
+        igual(app.descricoesAlteradas().length, 1, 'só a descrição mexida entra para salvar');
+        igual(app.descricoesAlteradas()[0].id, 'ima', 'alterada é a do imã');
+        documentoFalso.getElementById('buscaDescricoes').value = 'caneca';
+        app.renderListaDescricoes();
+        igual(app.idsDescricoesSelecionados().length, 2, 'seleção sobrevive à busca');
+        igual(app.textoRascunhoDescricao('ima'), 'Ímã de geladeira 5x5 com calendário', 'rascunho sobrevive à busca/re-renderização');
+        app.alternarSelecaoDescricao({ checked: false, dataset: { id: 'ima' } });
+        afirmar(documentoFalso.getElementById('editorDescricoes').innerHTML.indexOf('Ímã de geladeira') === -1,
+            'desmarcar remove a área de edição do produto');
+        app.alternarSelecaoDescricao({ checked: true, dataset: { id: 'ima' } });
+        igual(app.textoRascunhoDescricao('ima'), 'Ímã de geladeira 5x5 com calendário', 'remarcar devolve o rascunho digitado');
+        app.atualizarRascunhoDescricao({ dataset: { id: 'caneca' }, value: '' });
+        igual(app.descricoesAlteradas().length, 2, 'apagar a descrição também conta como alteração');
+        app.atualizarRascunhoDescricao({ dataset: { id: 'caneca' }, value: 'x'.repeat(600) });
+        igual(app.textoRascunhoDescricao('caneca').length, 500, 'rascunho é cortado no limite de 500');
+        documentoFalso.getElementById('buscaDescricoes').value = '';
+        app.limparSelecaoDescricoes();
+        igual(app.idsDescricoesSelecionados().length, 0, 'limpar seleção zera');
+        app.selecionarVisiveisDescricoes();
+        igual(app.idsDescricoesSelecionados().length, 2, 'selecionar visíveis marca os da busca atual');
+        app.limparSelecaoDescricoes();
         definirEstado('catalogo', []);
     });
 

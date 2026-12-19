@@ -436,7 +436,8 @@
         }
         // Passo 56: sub-abas dentro da aba Catálogo (Produtos, Cadastrar,
         // Ajuste de preços e Estoque). Só organização: nenhum dado muda.
-        var SUBABAS_CATALOGO = ['produtos', 'cadastrar', 'ajuste', 'estoque'];
+        // Passo 57: quinta sub-aba, Descrições (editar várias de uma vez).
+        var SUBABAS_CATALOGO = ['produtos', 'cadastrar', 'ajuste', 'descricoes', 'estoque'];
         var subabaCatalogoAtual = 'produtos';
         function trocarSubabaCatalogo(nome) {
             if (SUBABAS_CATALOGO.indexOf(nome) === -1) nome = 'produtos';
@@ -454,6 +455,7 @@
                 }
             });
             if (nome === 'ajuste') { atualizarPainelAjustePrecos(); renderListaAjustePrecos(); }
+            if (nome === 'descricoes') { renderListaDescricoes(); renderEditorDescricoes(); }
             if (nome === 'estoque' && typeof renderHistoricoEstoque === 'function') renderHistoricoEstoque();
         }
         function renderListaAjustePrecos() {
@@ -556,6 +558,140 @@
                 renderCatalogo();
                 mostrarToast(ids.length + ' produto(s) atualizado(s) para ' + formatarReais(centavos) + '.');
             }).catch(function (err) { alert('Erro ao ajustar os preços: ' + err.message); });
+        }
+// Passo 57: sub-aba Descrições — editar a descrição de vários
+        // produtos ao mesmo tempo e salvar todas de uma vez (batch, só o
+        // campo descricao). Seleção e rascunhos ficam em memória e
+        // sobrevivem à busca/re-renderização enquanto estiver na sub-aba.
+        var LIMITE_DESCRICAO = 500;
+        var descricoesSelecionados = {};
+        var descricoesRascunhos = {};
+        function descricaoAtualItem(item) { return String((item && item.descricao) || ''); }
+        function textoRascunhoDescricao(id) {
+            if (Object.prototype.hasOwnProperty.call(descricoesRascunhos, id)) return descricoesRascunhos[id];
+            return descricaoAtualItem(itemCatalogoPorId(id));
+        }
+        function idsDescricoesSelecionados() {
+            return Object.keys(descricoesSelecionados).filter(function (id) {
+                return descricoesSelecionados[id] && itemCatalogoPorId(id);
+            });
+        }
+        function descricoesAlteradas() {
+            return idsDescricoesSelecionados().map(function (id) {
+                var item = itemCatalogoPorId(id);
+                return { id: id, item: item, descricao: textoRascunhoDescricao(id).trim().slice(0, LIMITE_DESCRICAO) };
+            }).filter(function (d) {
+                return d.descricao !== descricaoAtualItem(d.item).trim();
+            });
+        }
+        function atualizarPainelDescricoes() {
+            var contador = document.getElementById('descricoesContador');
+            if (contador) contador.textContent = idsDescricoesSelecionados().length + ' selecionado(s) para editar descrição';
+            var resumo = document.getElementById('descricoesResumo');
+            if (resumo) {
+                var alteradas = descricoesAlteradas().length;
+                resumo.textContent = alteradas ? alteradas + ' descrição(ões) alterada(s) para salvar' : 'nenhuma alteração para salvar';
+            }
+        }
+        function renderListaDescricoes() {
+            var alvo = document.getElementById('listaDescricoes');
+            if (!alvo) return;
+            var campoBusca = document.getElementById('buscaDescricoes');
+            var lista = filtrarCatalogo(campoBusca ? campoBusca.value : '').slice().sort(function (a, b) {
+                return String(a.nome || '').localeCompare(String(b.nome || ''), 'pt-BR');
+            });
+            alvo.innerHTML = lista.length === 0
+                ? '<div class="py-6 text-center text-subtle text-xs italic">Nenhum produto/serviço encontrado para selecionar.</div>'
+                : lista.map(function (p) {
+                    var temDescricao = descricaoAtualItem(p).trim() !== '';
+                    return '<label class="flex items-center gap-3 input-bg border rounded-2xl px-3 py-2.5 cursor-pointer">' +
+                        '<input type="checkbox" class="check-descricao w-4 h-4 shrink-0" data-id="' + escapeHtml(p.id) + '"' +
+                        (descricoesSelecionados[p.id] ? ' checked' : '') +
+                        ' onchange="alternarSelecaoDescricao(this)">' +
+                        '<span class="min-w-0 flex-1"><span class="block font-bold text-sm break-words">' + escapeHtml(p.nome) + '</span>' +
+                        '<span class="block text-[11px] text-subtle font-bold">' + nomeTipoCatalogo(p.tipo) + '</span></span>' +
+                        '<span class="text-[11px] font-bold whitespace-nowrap ' + (temDescricao ? 'accent-text' : 'text-subtle') + '">' +
+                        (temDescricao ? 'Com descrição' : 'Sem descrição') + '</span></label>';
+                }).join('');
+            atualizarPainelDescricoes();
+        }
+        function renderEditorDescricoes() {
+            var alvo = document.getElementById('editorDescricoes');
+            if (!alvo) return;
+            var itens = idsDescricoesSelecionados().map(itemCatalogoPorId).sort(function (a, b) {
+                return String(a.nome || '').localeCompare(String(b.nome || ''), 'pt-BR');
+            });
+            alvo.innerHTML = itens.length === 0
+                ? '<div class="py-4 text-center text-subtle text-xs italic">Marque pelo menos um produto na lista acima para escrever a descrição dele aqui.</div>'
+                : itens.map(function (p) {
+                    var texto = textoRascunhoDescricao(p.id);
+                    return '<div class="card-bg border rounded-2xl p-3 space-y-2">' +
+                        '<div class="font-black text-sm break-words">' + escapeHtml(p.nome) + '</div>' +
+                        '<textarea rows="4" maxlength="' + LIMITE_DESCRICAO + '" data-id="' + escapeHtml(p.id) + '"' +
+                        ' oninput="atualizarRascunhoDescricao(this)"' +
+                        ' placeholder="Ex: Caneca de cerâmica 325 ml, personalizada com foto e nome. Prazo de produção: 2 dias úteis."' +
+                        ' class="w-full input-bg border rounded-xl px-3 py-2 text-sm">' + escapeHtml(texto) + '</textarea>' +
+                        '<div class="text-[11px] text-subtle text-right">' + texto.length + '/' + LIMITE_DESCRICAO + ' caracteres</div></div>';
+                }).join('');
+            atualizarPainelDescricoes();
+        }
+        function atualizarRascunhoDescricao(textarea) {
+            if (!textarea || !textarea.dataset) return;
+            var texto = String(textarea.value || '').slice(0, LIMITE_DESCRICAO);
+            descricoesRascunhos[textarea.dataset.id] = texto;
+            var contador = textarea.nextElementSibling;
+            if (contador) contador.textContent = texto.length + '/' + LIMITE_DESCRICAO + ' caracteres';
+            atualizarPainelDescricoes();
+        }
+        function alternarSelecaoDescricao(checkbox) {
+            if (!checkbox) return;
+            var id = checkbox.dataset.id;
+            if (checkbox.checked) {
+                descricoesSelecionados[id] = true;
+                if (!Object.prototype.hasOwnProperty.call(descricoesRascunhos, id)) {
+                    descricoesRascunhos[id] = descricaoAtualItem(itemCatalogoPorId(id));
+                }
+            } else {
+                delete descricoesSelecionados[id];
+            }
+            renderEditorDescricoes();
+        }
+        function selecionarVisiveisDescricoes() {
+            var campoBusca = document.getElementById('buscaDescricoes');
+            filtrarCatalogo(campoBusca ? campoBusca.value : '').forEach(function (item) {
+                descricoesSelecionados[item.id] = true;
+                if (!Object.prototype.hasOwnProperty.call(descricoesRascunhos, item.id)) {
+                    descricoesRascunhos[item.id] = descricaoAtualItem(item);
+                }
+            });
+            renderListaDescricoes();
+            renderEditorDescricoes();
+        }
+        function limparSelecaoDescricoes() {
+            descricoesSelecionados = {};
+            renderListaDescricoes();
+            renderEditorDescricoes();
+        }
+        function salvarTodasDescricoes() {
+            if (!idsDescricoesSelecionados().length) { alert('Marque pelo menos um produto na lista para editar a descrição.'); return; }
+            var alteradas = descricoesAlteradas();
+            if (!alteradas.length) { alert('Nenhuma descrição foi alterada. Escreva ou apague o texto de pelo menos um produto selecionado.'); return; }
+            if (!confirm('Salvar ' + alteradas.length + ' descrição(ões) alterada(s) de uma vez? ' +
+                'Só a descrição desses produtos muda.')) return;
+            var batch = db.batch();
+            alteradas.forEach(function (d) {
+                batch.update(db.collection('catalogo').doc(d.id), { descricao: d.descricao });
+            });
+            batch.commit().then(function () {
+                alteradas.forEach(function (d) {
+                    d.item.descricao = d.descricao;
+                    descricoesRascunhos[d.id] = d.descricao;
+                });
+                renderListaDescricoes();
+                renderEditorDescricoes();
+                renderCatalogo();
+                mostrarToast(alteradas.length + ' descrição(ões) salva(s) com sucesso.');
+            }).catch(function (err) { alert('Erro ao salvar as descrições: ' + err.message); });
         }
         function adicionarLinhaDesconto(quantidade, percentual) {
             var alvo = document.getElementById('descontosQuantidade');
@@ -964,6 +1100,7 @@
             if (!alvo) return;
             atualizarOpcoesEstoqueCompartilhado();
             atualizarPainelAjustePrecos();
+            renderListaDescricoes();
             var termo = document.getElementById('buscaCatalogo').value;
             var lista = filtrarCatalogo(termo);
             var emAlerta = catalogo.filter(function (p) {

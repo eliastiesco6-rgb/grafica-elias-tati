@@ -110,7 +110,7 @@ e sincronizam com a nuvem quando a conexão volta.
   e fechamento de caixa, com autor e data.
 - **Ajustes:** temas azul/roxo/preto, opção para ativar ou desativar as
   animações, taxa de atualização atual do aparelho, instalação do app,
-  versão visível (Passo 56), lixeira/auditoria e backup completo em JSON
+  versão visível (Passo 57), lixeira/auditoria e backup completo em JSON
   com conferência de integridade e lembrete do último backup gerado.
 
 ## Visual e animações
@@ -184,7 +184,7 @@ desligadas.
      lixeira.
 - `sw.js` — service worker: deixa o app abrir offline e mais rápido,
   guardando no cache todos os scripts acima.
-- `testes.js` — testes automáticos do Passo 56. Não é carregado pelo
+- `testes.js` — testes automáticos do Passo 57. Não é carregado pelo
   `index.html` nem entra no cache do PWA; serve só para conferir o código
   no computador, com `node testes.js`.
 - `manifest.json`, `icon-192.png`, `icon-512.png` — instalação como app.
@@ -221,7 +221,7 @@ desligadas.
   coleções ficarem grandes demais para carregar inteiras, o passo futuro
   é busca/consulta no servidor por período/status, sem esconder registro
   aberto ou antigo importante.
-- **Testes automáticos (Passo 56):** na raiz do repositório, rode
+- **Testes automáticos (Passo 57):** na raiz do repositório, rode
   `node testes.js`. Não precisa instalar nada; a saída mostra cada teste
   em português, a contagem de aprovados/falhados e retorna erro se algo
   falhar. Os testes carregam os oito scripts reais na ordem do
@@ -591,6 +591,23 @@ desligadas.
   produto a partir de Produtos e do scanner, cancelar, cadastrar um
   item de teste e conferir que volta para Produtos, e marcar itens na
   lista da sub-aba Ajuste de preços sem aplicar em preço real sem querer.
+
+- **Passo 57:** nova sub-aba **Descrições** no Catálogo (agora são 5:
+  Produtos, Cadastrar, Ajuste de preços, Descrições e Estoque) para
+  editar a descrição de vários produtos ao mesmo tempo. Marque os
+  produtos na lista (com busca própria, contador, selecionar todos da
+  busca atual e limpar seleção; cada item mostra se já tem descrição ou
+  está sem), escreva a descrição de cada um na área que aparece abaixo
+  (pré-preenchida com a atual, limite de 500 caracteres com contador) e
+  toque em **Salvar todas as descrições**: o app pede confirmação
+  mostrando quantas foram alteradas e grava só as que mudaram, de uma
+  vez em batch, atualizando apenas o campo `descricao`. Deixar a área
+  vazia apaga a descrição. Seleção e textos digitados sobrevivem à
+  busca enquanto estiver na sub-aba. Preço, estoque, descontos e código
+  de barras não mudam; não precisa mexer nas regras do Firestore. Para
+  testar: atualizar (Ajustes deve mostrar Passo 57), marcar dois ou
+  três produtos, escrever/alterar as descrições, salvar todas e
+  conferir nos cards de Produtos.
 
 ## Revisão final do Passo 42
 
